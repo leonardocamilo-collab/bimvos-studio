@@ -16,9 +16,18 @@ export const CLASSES = {
   object: { nome: 'Objeto', ifc: 'IfcFurniture' },
   mesh: { nome: 'Peça importada', ifc: 'IfcBuildingElementProxy' },
   mass: { nome: 'Forma', ifc: 'IfcBuildingElementProxy' },
+  column: { nome: 'Pilar', ifc: 'IfcColumn' },
+  beam: { nome: 'Viga', ifc: 'IfcBeam' },
+  zone: { nome: 'Ambiente', ifc: 'IfcSpace' },
 };
 
-export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR' };
+export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB' };
+
+// categorias de ambiente (cor de fundo na planta)
+export const CATEGORIAS_AMBIENTE = [
+  ['social', 'Social', '#e8f1dc'], ['intimo', 'Íntimo', '#e3ebf6'], ['servico', 'Serviço', '#f4ecdc'],
+  ['molhado', 'Área molhada', '#dcefee'], ['circulacao', 'Circulação', '#efefef'], ['externo', 'Externo', '#edf3e2'],
+];
 
 // Materiais de construção, com prioridade de interseção (como no ArchiCAD: o de maior prioridade "corta" o outro)
 export const MATERIAIS_PADRAO = [
@@ -72,6 +81,8 @@ export function migrar(doc) {
   for (const l of n.layers) if (!doc.layers.some((x) => x.id === l.id)) doc.layers.push(l);
   doc.materials ||= n.materials;
   doc.objectTypes ||= n.objectTypes;
+  doc.columnTypes ||= n.columnTypes;
+  doc.beamTypes ||= n.beamTypes;
   for (const e of Object.values(doc.elements || {})) {
     if (CAMADA_PADRAO[e.cls] && !e.layer) e.layer = CAMADA_PADRAO[e.cls];
   }
@@ -96,6 +107,21 @@ export function novoDocumento() {
       { id: 'L-MOB', name: 'Mobiliário', visible: true, locked: false },
       { id: 'L-REF', name: 'Referência', visible: true, locked: false },
       { id: 'L-FOR', name: 'Formas (estudo)', visible: true, locked: false },
+      { id: 'L-EST', name: 'Estrutura', visible: true, locked: false },
+      { id: 'L-AMB', name: 'Ambientes', visible: true, locked: false },
+    ],
+    columnTypes: [
+      { id: 'PIL-14x30', name: 'Pilar 14 × 30', shape: 'ret', w: 0.14, d: 0.30, material: 'M-CON' },
+      { id: 'PIL-20x20', name: 'Pilar 20 × 20', shape: 'ret', w: 0.20, d: 0.20, material: 'M-CON' },
+      { id: 'PIL-20x40', name: 'Pilar 20 × 40', shape: 'ret', w: 0.20, d: 0.40, material: 'M-CON' },
+      { id: 'PIL-D30', name: 'Pilar circular Ø 30', shape: 'cir', w: 0.30, d: 0.30, material: 'M-CON' },
+      { id: 'PIL-MET', name: 'Pilar metálico 15 × 15', shape: 'ret', w: 0.15, d: 0.15, material: 'M-ACO' },
+    ],
+    beamTypes: [
+      { id: 'VIG-14x30', name: 'Viga 14 × 30', w: 0.14, h: 0.30, material: 'M-CON' },
+      { id: 'VIG-14x40', name: 'Viga 14 × 40', w: 0.14, h: 0.40, material: 'M-CON' },
+      { id: 'VIG-20x50', name: 'Viga 20 × 50', w: 0.20, h: 0.50, material: 'M-CON' },
+      { id: 'VIG-MET', name: 'Viga metálica W200', w: 0.10, h: 0.20, material: 'M-ACO' },
     ],
     materials: MATERIAIS_PADRAO.map(([id, name, color, priority, category]) => ({ id, name, color, priority, category })),
     objectTypes: OBJETOS_PADRAO.map(([id, cat, name, shape, w, d, h, ifc, material]) => ({ id, cat, name, shape, w, d, h, ifc, material })),
@@ -186,6 +212,13 @@ export class Modelo {
   nivel(id) { return this.doc.levels.find((l) => l.id === id) || this.doc.levels[0]; }
   tipoParede(id) { return this.doc.wallTypes.find((t) => t.id === id) || this.doc.wallTypes[0]; }
   tipoLaje(id) { return this.doc.slabTypes.find((t) => t.id === id) || this.doc.slabTypes[0]; }
+  tipoPilar(id) { return this.doc.columnTypes.find((t) => t.id === id) || this.doc.columnTypes[0]; }
+  tipoViga(id) { return this.doc.beamTypes.find((t) => t.id === id) || this.doc.beamTypes[0]; }
+  // cota do nível de cima (ou a altura do nível, no último)
+  topoNivel(id) {
+    const ns = this.niveisOrdenados(), i = ns.findIndex((l) => l.id === id);
+    return ns[i + 1] ? ns[i + 1].elevation : ns[i].elevation + ns[i].height;
+  }
   tipoObjeto(id) { return this.doc.objectTypes.find((t) => t.id === id) || this.doc.objectTypes[0]; }
   camada(id) { return this.doc.layers.find((l) => l.id === id); }
   material(nomeOuId) { return this.doc.materials.find((m) => m.id === nomeOuId || m.name === nomeOuId); }
@@ -259,6 +292,30 @@ export class Modelo {
     const id = this.novoId('FOR');
     d.elements[id] = { id, cls: 'mass', level: props.level || d.levels[0].id, pts: pts.map((p) => [r4(p[0]), r4(p[1])]),
       z: props.z || 0, h: props.h || 0, color: props.color || '#e6e4de', name: '', layer: props.layer || CAMADA_PADRAO.mass };
+    return id;
+  }
+
+  criarPilar(d, p, props = {}) {
+    const id = this.novoId('PIL');
+    d.elements[id] = { id, cls: 'column', level: props.level || d.levels[0].id, type: props.type || d.columnTypes[0].id, p: [r4(p[0]), r4(p[1])],
+      rot: props.rot || 0, height: props.height ?? null, name: '', layer: props.layer || CAMADA_PADRAO.column };
+    return id;
+  }
+
+  // viga: eixo a→b, topo no nível de cima (offset para baixo/cima)
+  criarViga(d, a, b, props = {}) {
+    const id = this.novoId('VIG');
+    d.elements[id] = { id, cls: 'beam', level: props.level || d.levels[0].id, type: props.type || d.beamTypes[0].id,
+      a: [r4(a[0]), r4(a[1])], b: [r4(b[0]), r4(b[1])], offset: props.offset || 0, name: '', layer: props.layer || CAMADA_PADRAO.beam };
+    return id;
+  }
+
+  criarAmbiente(d, pts, props = {}) {
+    const id = this.novoId('AMB');
+    const n = Object.values(d.elements).filter((e) => e.cls === 'zone').length + 1;
+    d.elements[id] = { id, cls: 'zone', level: props.level || d.levels[0].id, pts: pts.map((p) => [r4(p[0]), r4(p[1])]),
+      name: props.name || `Ambiente ${n}`, number: props.number || String(n).padStart(2, '0'), cat: props.cat || 'social',
+      floor: props.floor || '', layer: props.layer || CAMADA_PADRAO.zone };
     return id;
   }
 

@@ -2,6 +2,7 @@
 // esquadrias, mobiliário, norte e carimbo. Sem bibliotecas.
 
 import { caminho } from './geom.js';
+import { pontoRotulo } from './ambientes.js';
 
 export const FORMATOS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594] };
 export const ESCALAS = [25, 50, 75, 100, 125, 200, 250, 500];
@@ -57,6 +58,10 @@ function prancha(modelo, geos, nivel, op, num, total) {
   const linha = (a, b) => c.push(`${X(a)} ${Y(a)} m ${X(b)} ${Y(b)} l S`);
   c.push('1 J 1 j');
 
+  // ambientes: fundo claro da categoria
+  const CAT = { social: [0.91, 0.945, 0.863], intimo: [0.89, 0.92, 0.965], servico: [0.957, 0.925, 0.863], molhado: [0.863, 0.937, 0.933], circulacao: [0.937, 0.937, 0.937], externo: [0.929, 0.953, 0.886] };
+  for (const z of els.filter((x) => x.cls === 'zone')) { const k = CAT[z.cat] || CAT.social; c.push(`${k[0]} ${k[1]} ${k[2]} rg`); poli(z.pts, 'f'); }
+  c.push('0 g');
   // lajes do nível: contorno fino cinza
   lw(0.13); cor(0.55);
   for (const e of els.filter((x) => x.cls === 'slab')) poli(e.pts, 'S');
@@ -78,6 +83,12 @@ function prancha(modelo, geos, nivel, op, num, total) {
       for (const s of [a.s0, a.s1]) { const P = cm.P(s), T = cm.T(s); linha([P[0] - T[1] * t / 2, P[1] + T[0] * t / 2], [P[0] + T[1] * t / 2, P[1] - T[0] * t / 2]); }
     }
   }
+  // pilares cortados (cheios, escuros) e vigas acima do corte (tracejadas)
+  c.push('0.2 g 0 G'); lw(0.35);
+  for (const e of els.filter((x) => x.cls === 'column')) { const g = geos.get(e.id); if (g) poli(g.contorno, 'B'); }
+  c.push('0 g'); lw(0.18); c.push('[1.2 0.8] 0 d');
+  for (const e of els.filter((x) => x.cls === 'beam')) { const g = geos.get(e.id); if (g) poli(g.contorno, 'S'); }
+  c.push('[] 0 d');
   // esquadrias (linhas da planta da parede) e mobiliário
   c.push('0 G'); lw(0.18);
   for (const { g } of paredes) for (const [a, b] of g.plan) linha(a, b);
@@ -89,6 +100,16 @@ function prancha(modelo, geos, nivel, op, num, total) {
   // título do desenho
   c.push('0 g 0 G');
   const tx = (x, y, tam, txt, negrito = false) => c.push(`BT /${negrito ? "F2" : "F1"} ${n2(tam * PT)} Tf ${mm(x)} ${mm(y)} Td ${pdfTexto(txt)} Tj ET`);
+  // rótulos dos ambientes: nome em caixa alta e área (centralizados; Helvetica ≈ 0,5 da altura por letra)
+  for (const z of els.filter((x) => x.cls === 'zone')) {
+    const g = geos.get(z.id), q = pontoRotulo(z.pts);
+    const px = ox + (q[0] - cx) * k, py = oy + (q[1] - cy) * k;
+    const nome = String(z.name).toUpperCase(), area = `${(g ? g.area : 0).toFixed(2).replace('.', ',')} m²`;
+    const lb = Math.max(nome.length * 2.2 * 0.66, area.length * 1.9 * 0.56) + 2.4;
+    c.push(`1 g ${mm(px - lb / 2)} ${mm(py - 3.4)} ${mm(lb)} ${mm(6.9)} re f 0 g`);
+    tx(px - nome.length * 2.2 * 0.31, py + 0.6, 2.2, nome, true);
+    tx(px - area.length * 1.9 * 0.27, py - 2.4, 1.9, area);
+  }
   tx(ax0, ay0 - 4, 3.2, `PLANTA ${String(nivel.name).toUpperCase()}`, true);
   tx(ax0, ay0 - 8.2, 2.4, `Escala 1:${esc} · cota ${nivel.elevation >= 0 ? '+' : ''}${nivel.elevation.toFixed(2).replace('.', ',')}`);
   lw(0.25); c.push(`${mm(ax0)} ${mm(ay0 - 1.5)} m ${mm(ax0 + 60)} ${mm(ay0 - 1.5)} l S`);

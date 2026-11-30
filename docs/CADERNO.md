@@ -1,6 +1,6 @@
 # CADERNO DE EXERCÍCIOS · BIMVOS STUDIO
 
-> Versão do caderno: 0.3 · 30/11/2026 · para o BIMVOS Studio 0.3
+> Versão do caderno: 0.3.1 · 30/11/2026 · para o BIMVOS Studio 0.3.1
 
 Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem um objetivo, os passos e como conferir. Serve para aula, curso gravado e treinamento de escritório.
 
@@ -144,6 +144,19 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 3. Com as peças selecionadas, clique em **Reconhecer N peças**.
 4. Abra uma parede reconhecida: veja o tipo (existente ou novo, com a espessura medida) e a altura.
 5. Exporte o IFC 4: paredes e lajes vão como IfcWall e IfcSlab, e o resto como forma.
+
+## EXERCÍCIO 14 · ESTRUTURA E QUADRO DE ÁREAS (20 min)
+
+**Objetivo:** lançar pilares e vigas e tirar o quadro de áreas.
+
+1. Abra o exemplo e vá para a Planta.
+2. **I** (Pilar), tipo **20 × 20**: clique nos quatro cantos externos da casa (encaixe "Ponta").
+3. **G** (Viga), tipo **14 × 40**: ligue os pilares pela frente, em cadeia. Esc termina.
+4. **Z** (Ambiente): no inspetor, nome "Cozinha" e categoria "Serviço"; clique dentro da cozinha. Repita para o banho (área molhada), os quartos (íntimo) e a sala (social).
+5. Confira o painel **Ambientes**: o quadro de áreas com o total do nível.
+6. **Ctrl+P**: a prancha sai com os ambientes coloridos, os nomes e as áreas, os pilares cheios e a viga tracejada.
+
+**Confira:** a cozinha dá 17,09 m² (4,235 × 4,035). No IFC, os ambientes saem como IfcSpace com a área útil (NetFloorArea).
 
 ---
 

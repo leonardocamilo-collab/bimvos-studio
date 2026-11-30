@@ -3,7 +3,9 @@
 // Encaixes como no SketchUp: ponta, meio, na parede, cantos, eixos do eixo de trabalho; medida digitada (Enter).
 
 import { v2, closestOnSegment, fmt, parseNum } from './math.js';
-import { caminho, projetar } from './geom.js';
+import { caminho, projetar, contornoPilar } from './geom.js';
+import { detectarAmbiente } from './ambientes.js';
+import { dentroPoligono } from './model.js';
 import { copiar, moverElementos, girar, espelhar, paralela, estender, aparar, dividir, cortesNaParede, rotacao, reflexao } from './edicao.js';
 
 const TOL_PX = 12;
@@ -19,6 +21,7 @@ export class Ferramentas {
       objeto: new Objeto(app), girar: new Girar(app), espelhar: new Espelhar(app), paralela: new Paralela(app),
       estender: new Estender(app), aparar: new Aparar(app), dividir: new Dividir(app), eixos: new Eixos(app),
       forma: new Forma(app), empurrar: new Empurrar(app),
+      pilar: new Pilar(app), viga: new Viga(app), ambiente: new Ambiente(app),
     };
     this.lista.copiar = this.lista.mover; // copiar = mover com Ctrl
   }
@@ -62,6 +65,8 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
     if (g && g.pegada) g.pegada.forEach((q) => prop(q, 'ponta', 'Canto do objeto', 2));
   }
   for (const f of app.modelo.elementos.filter((e) => e.cls === 'mass' && e.level === nivel && app.modelo.visivel(e))) f.pts.forEach((q) => prop(q, 'ponta', 'Canto da forma', 3));
+  for (const c of app.modelo.elementos.filter((e) => e.cls === 'column' && e.level === nivel && app.modelo.visivel(e) && !(opcoes.ignorar || []).includes(e.id))) prop(c.p, 'ponta', 'Centro do pilar', 3);
+  for (const b of app.modelo.elementos.filter((e) => e.cls === 'beam' && e.level === nivel && app.modelo.visivel(e))) { prop(b.a, 'ponta', 'Ponta da viga', 3); prop(b.b, 'ponta', 'Ponta da viga', 3); }
   const ucs = app.modelo.doc.workAxes || { origin: [0, 0], angle: 0 };
   prop(ucs.origin, 'ponta', 'Origem do eixo', 2);
   if (opcoes.extra) opcoes.extra.forEach((q) => prop(q, 'ponta', 'Ponto', 3));
@@ -724,6 +729,138 @@ class Empurrar {
     if (inf) { this.alvo = { ...inf, id, h0: inf.h }; this.aplicar(inf.h + v); }
   }
   tecla(e) { if (e.key === 'Escape' && this.alvo) { this.alvo = null; this.app.temp([]); return true; } return false; }
+}
+
+// ---------- pilar (I) ----------
+class Pilar {
+  constructor(app) { this.app = app; this.rot = 0; }
+  ativar() { this.app.dica('Pilar: clique para pôr · encaixa em pontas e cantos · R gira 90° · digite o ângulo'); }
+  desativar() { this.app.temp([]); }
+  mover(ev) {
+    const e = encaixar(this.app, ev.x, ev.y);
+    if (!e) return;
+    this.ultimo = e;
+    const app = this.app, z = e.z, rot = (app.modelo.doc.workAxes?.angle || 0) + this.rot;
+    const pts = contornoPilar(app.modelo, { p: e.p, type: app.opcoesPilar.type, rot });
+    const h = app.modelo.topoNivel(app.nivelAtualId) - z;
+    const segs = [];
+    for (const zz of [z, z + h]) for (let i = 0; i < pts.length; i++) segs.push([L3(pts[i], zz), L3(pts[(i + 1) % pts.length], zz)]);
+    for (let i = 0; i < pts.length; i += Math.max(1, Math.floor(pts.length / 4))) segs.push([L3(pts[i], z), L3(pts[i], z + h)]);
+    app.temp([{ segs, cor: COR.sel }, ...marcarEncaixe(app, e)], e);
+  }
+  baixar(ev) {
+    const e = encaixar(this.app, ev.x, ev.y);
+    if (!e) return;
+    const app = this.app, m = app.modelo;
+    m.operar('Pilar', (d) => m.criarPilar(d, e.p, { level: app.nivelAtualId, type: app.opcoesPilar.type, rot: Math.round(((app.modelo.doc.workAxes?.angle || 0) + this.rot) * 100) / 100 }));
+  }
+  valor(txt) { const g = parseNum(txt); if (!isNaN(g)) { this.rot = g; this.app.aviso(`Pilar girado ${fmt(g, 1)}°`); } }
+  tecla(e) { if (e.key.toLowerCase() === 'r') { this.rot = (this.rot + 90) % 360; return true; } return false; }
+}
+
+// ---------- viga (G): como a parede, em cadeia ----------
+class Viga {
+  constructor(app) { this.app = app; this.pts = []; }
+  ativar() { this.pts = []; this.app.dica('Viga: clique no começo e em cada apoio · Esc termina · o topo fica no nível de cima'); }
+  desativar() { this.pts = []; this.app.temp([]); this.app.vcb('', ''); }
+  mover(ev) {
+    const base = this.pts[this.pts.length - 1] || null;
+    const e = encaixar(this.app, ev.x, ev.y, base);
+    if (!e) return;
+    this.ultimo = e;
+    const segs = marcarEncaixe(this.app, e);
+    if (base) {
+      const t = this.app.modelo.tipoViga(this.app.opcoesViga.type);
+      const zt = this.app.modelo.topoNivel(this.app.nivelAtualId);
+      segs.push({ segs: faixaParede(base, e.p, t.w, e.z).concat(faixaParede(base, e.p, t.w, zt - t.h)), cor: e.eixo === 'x' ? COR.eixoX : e.eixo === 'y' ? COR.eixoY : COR.prev });
+      this.app.vcb('Vão', fmt(v2.dist(base, e.p)));
+    }
+    this.app.temp(segs, e);
+  }
+  baixar(ev) {
+    const base = this.pts[this.pts.length - 1] || null;
+    const e = encaixar(this.app, ev.x, ev.y, base);
+    if (e) this.clicar(e.p);
+  }
+  clicar(p) {
+    const base = this.pts[this.pts.length - 1];
+    if (base && v2.dist(base, p) < 0.01) return;
+    if (base) { const m = this.app.modelo, o = this.app.opcoesViga; m.operar('Viga', (d) => m.criarViga(d, base, p, { level: this.app.nivelAtualId, type: o.type, offset: o.offset || 0 })); }
+    this.pts.push(p);
+  }
+  valor(txt) {
+    const base = this.pts[this.pts.length - 1];
+    if (!base || !this.ultimo) return;
+    if (txt.includes(';')) { const [dx, dy] = txt.split(';').map(parseNum); if (!isNaN(dx) && !isNaN(dy)) this.clicar(v2.add(base, [dx, dy])); return; }
+    const v = parseNum(txt);
+    if (v > 0) this.clicar(v2.add(base, v2.mul(v2.norm(v2.sub(this.ultimo.p, base)), v)));
+  }
+  tecla(e) { if (e.key === 'Escape' || e.key === 'Enter') { const tinha = this.pts.length > 0; this.pts = []; this.app.temp([]); return tinha; } return false; }
+}
+
+// ---------- ambiente (Z): um clique dentro das paredes, ou o contorno (L) ----------
+class Ambiente {
+  constructor(app) { this.app = app; this.modo = 'clique'; this.pts = []; }
+  ativar() { this.pts = []; this.dicaModo(); }
+  desativar() { this.pts = []; this.app.temp([]); }
+  dicaModo() { this.app.dica(this.modo === 'clique' ? 'Ambiente: clique dentro do espaço fechado por paredes · L desenha o contorno à mão' : 'Ambiente: clique nos cantos e feche no primeiro (ou Enter) · L volta ao clique'); }
+  obstaculos(nv = this.app.nivelAtualId) {
+    const app = this.app, m = app.modelo, obs = [];
+    for (const e of m.elementos) {
+      if (e.level !== nv || !m.visivel(e)) continue;
+      const g = app.geos.get(e.id);
+      if ((e.cls === 'wall' || e.cls === 'column') && g?.contorno) obs.push(g.contorno);
+    }
+    return obs;
+  }
+  mover(ev) {
+    if (this.modo === 'clique') {
+      const r = this.app.renderer.noPlano(ev.x, ev.y, this.app.nivelAtual().elevation);
+      if (r) this.app.temp([]);
+      return;
+    }
+    const base = this.pts[this.pts.length - 1] || null;
+    const e = encaixar(this.app, ev.x, ev.y, base, { extra: this.pts });
+    if (!e) return;
+    this.ultimo = e;
+    const segs = marcarEncaixe(this.app, e), q = [...this.pts, e.p], s2 = [];
+    for (let i = 0; i < q.length - 1; i++) s2.push([L3(q[i], e.z), L3(q[i + 1], e.z)]);
+    segs.push({ segs: s2, cor: COR.prev });
+    this.app.temp(segs, e);
+  }
+  baixar(ev) {
+    const app = this.app, m = app.modelo, z = app.nivelAtual().elevation;
+    if (this.modo === 'clique') {
+      const r = app.renderer.noPlano(ev.x, ev.y, z);
+      if (!r) return;
+      const p = [r[0], r[1]];
+      const ja = m.elementos.find((e) => e.cls === 'zone' && e.level === app.nivelAtualId && dentroPoligono(p, e.pts));
+      if (ja) { app.selecionar(ja.id); app.aviso(`Já existe: ${ja.name}`); return; }
+      const obs = this.obstaculos();
+      const res = detectarAmbiente(obs, p, obs.flat());
+      if (!res) { app.aviso('Espaço aberto: feche as paredes ou desenhe o contorno (L)'); return; }
+      this.criar(res.pts);
+      return;
+    }
+    const base = this.pts[this.pts.length - 1] || null;
+    const e = encaixar(app, ev.x, ev.y, base, { extra: this.pts });
+    if (!e) return;
+    if (this.pts.length >= 3 && v2.dist(e.p, this.pts[0]) < 0.002) { this.criar(this.pts); return; }
+    this.pts.push(e.p);
+  }
+  criar(pts) {
+    const app = this.app, m = app.modelo, o = app.opcoesAmbiente;
+    const id = m.operar('Ambiente', (d) => m.criarAmbiente(d, pts, { level: app.nivelAtualId, cat: o.cat, name: o.nome || undefined }));
+    this.pts = []; app.temp([]);
+    const z = m.el(id), g = app.geos.get(id);
+    app.aviso(`${z.name}: ${fmt(g ? g.area : 0)} m²`);
+  }
+  tecla(e) {
+    if (e.key.toLowerCase() === 'l') { this.modo = this.modo === 'clique' ? 'contorno' : 'clique'; this.pts = []; this.dicaModo(); return true; }
+    if (e.key === 'Enter' && this.modo === 'contorno') { if (this.pts.length >= 3) this.criar(this.pts); return true; }
+    if (e.key === 'Escape' && this.pts.length) { this.pts = []; this.app.temp([]); return true; }
+    return false;
+  }
 }
 
 // ---------- parede ----------

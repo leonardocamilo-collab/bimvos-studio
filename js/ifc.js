@@ -246,6 +246,41 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     psets(ent, 'BIMVOS_Objeto', [['Categoria', 'IFCLABEL', str(t.cat)], ['Largura', 'IFCPOSITIVELENGTHMEASURE', R(t.w)], ['Profundidade', 'IFCPOSITIVELENGTHMEASURE', R(t.d)], ['Altura', 'IFCPOSITIVELENGTHMEASURE', R(t.h)]]);
   }
 
+  // pilares e vigas (concreto ou aço), extrudados
+  for (const c of modelo.elementos.filter((x) => x.cls === 'column' || x.cls === 'beam')) {
+    const g = geos.get(c.id);
+    if (!g) continue;
+    const P = pav[c.level], z = modelo.nivel(c.level).elevation;
+    const col = c.cls === 'column';
+    const t = col ? modelo.tipoPilar(c.type) : modelo.tipoViga(c.type);
+    const perfil = e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${poli(g.contorno)})`);
+    const fo = col ? forma(extrusao(perfil, g.H)) : forma(extrusao(perfil, g.z1 - g.z0, g.z0 - z));
+    naCamada(c, ultimaRep);
+    const classe = col ? 'IFCCOLUMN' : 'IFCBEAM';
+    const ent = e(`${classe}(${G(c.id)},${OH},${str(c.name || t.name)},$,${str(t.name)},${lugar(P.lp)},${fo},${str(c.id)}${x3 ? '' : col ? ',.COLUMN.' : ',.BEAM.'})`);
+    P.itens.push(ent);
+    const mt = modelo.material(t.material);
+    if (mt) e(`IFCRELASSOCIATESMATERIAL(${G('mat-' + c.id)},${OH},$,$,(${ent}),${material(mt.name)})`);
+    qtos(ent, col ? 'Qto_ColumnBaseQuantities' : 'Qto_BeamBaseQuantities', [['Length', 'LENGTH', col ? g.H : g.L], ['NetVolume', 'VOLUME', g.volume]]);
+  }
+
+  // ambientes: IfcSpace agregado ao pavimento, com área útil
+  const espacos = {};
+  for (const zn of modelo.elementos.filter((x) => x.cls === 'zone')) {
+    const g = geos.get(zn.id);
+    if (!g) continue;
+    const P = pav[zn.level];
+    const pe = modelo.topoNivel(zn.level) - modelo.nivel(zn.level).elevation;
+    const perfil = e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${poli(zn.pts)})`);
+    const fo = forma(extrusao(perfil, pe));
+    naCamada(zn, ultimaRep);
+    const sp = e(`IFCSPACE(${G(zn.id)},${OH},${str(zn.number || zn.id)},$,$,${lugar(P.lp)},${fo},${str(zn.name)},.ELEMENT.,.INTERNAL.,$)`);
+    (espacos[zn.level] ||= []).push(sp);
+    qtos(sp, 'Qto_SpaceBaseQuantities', [['NetFloorArea', 'AREA', g.area], ['GrossPerimeter', 'LENGTH', g.perimetro], ['Height', 'LENGTH', pe]]);
+    if (zn.floor) psets(sp, 'Pset_SpaceCommon', [['Reference', 'IFCIDENTIFIER', str(zn.number || '')], ['FloorCovering', 'IFCLABEL', str(zn.floor)]]);
+  }
+  for (const [lid, sps] of Object.entries(espacos)) e(`IFCRELAGGREGATES(${G('esp-' + lid)},${OH},$,$,${pav[lid].ent},(${sps.join(',')}))`);
+
   // formas de estudo: proxy extrudado
   for (const f of modelo.elementos.filter((x) => x.cls === 'mass')) {
     if (!f.pts || f.pts.length < 3 || Math.abs(f.h || 0) < 1e-3) continue;

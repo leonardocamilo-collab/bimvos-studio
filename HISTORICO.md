@@ -2,6 +2,29 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.3.1 · 30/11/2026 · Pilar, viga e ambiente
+
+Pedido do Leonardo: seguir o desenvolvimento das ferramentas (o teste do plugin fica para depois).
+
+- **Pilar** (I): 5 tipos (retangulares, circular e metálico), do nível ao de cima, com rotação. Na planta é cheio, porque é cortado.
+- **Viga** (G): em cadeia, 4 tipos, com o topo no nível de cima; tracejada na planta.
+- **Ambiente** (Z), a zona do ArchiCAD:
+  - um clique dentro das paredes acha o contorno pelas faces internas;
+  - a grade de 2,5 cm é encaixada nos cantos e nas linhas das faces, então a área é exata em salas ortogonais e giradas;
+  - os vãos não vazam e os pilares soltos são descontados;
+  - o modo contorno (L) serve para áreas sem parede;
+  - tem nome, número automático, categoria com cor, piso, área útil, perímetro, pé-direito e volume.
+- **Quadro de áreas** no painel lateral, com o total do nível; rótulos com nome e área na planta.
+- **Camadas novas:** Estrutura e Ambientes.
+- **IFC (2x3, 4 e 4.3):**
+  - IfcColumn e IfcBeam, com material e quantidades;
+  - IfcSpace agregado ao pavimento, com Qto_SpaceBaseQuantities (NetFloorArea) e o piso no Pset_SpaceCommon.
+- **Pranchas:**
+  - fundo da categoria e nome e área de cada ambiente, sobre um fundo branco;
+  - pilares cheios e vigas tracejadas.
+- **Testes:** `test/estrutura.test.js` (20 verificações). Inclui a área exata de cada cômodo da casa de exemplo e o número de atributos no IFC.
+- **Manual e caderno:** seções Pilar, Viga e Ambiente; exercício 14.
+
 ## 0.3.0 · 30/11/2026 · Forma livre, empurrar/puxar e Forma → Elemento
 
 Pedido do Leonardo: seguir para o próximo passo, a criatividade do SketchUp com o BIM.

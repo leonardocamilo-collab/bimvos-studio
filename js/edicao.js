@@ -12,7 +12,9 @@ function transformar(el, f, ang = 0, esp = false) {
   if (el.cls === 'wall') {
     el.a = R2(f(el.a)); el.b = R2(f(el.b));
     if (esp) el.bulge = -(el.bulge || 0);
-  } else if (el.cls === 'slab' || el.cls === 'mass') el.pts = el.pts.map((p) => R2(f(p)));
+  } else if (el.cls === 'slab' || el.cls === 'mass' || el.cls === 'zone') el.pts = el.pts.map((p) => R2(f(p)));
+  else if (el.cls === 'beam') { el.a = R2(f(el.a)); el.b = R2(f(el.b)); }
+  else if (el.cls === 'column') { el.p = R2(f(el.p)); el.rot = norm360((esp ? -(el.rot || 0) : (el.rot || 0)) + (ang * 180) / Math.PI); }
   else if (el.cls === 'object' || el.cls === 'mesh') {
     el.p = R2(f(el.p));
     el.rot = norm360((esp ? -(el.rot || 0) : (el.rot || 0)) + (ang * 180) / Math.PI);
@@ -26,7 +28,7 @@ export function copiar(modelo, d, ids, f = (p) => p, ang = 0, esp = false) {
   const mapa = {};
   const lista = ids.map((id) => d.elements[id]).filter((e) => e && e.cls !== 'opening');
   for (const el of lista) {
-    const pref = { wall: 'PAR', slab: 'LAJ', object: 'OBJ', mesh: 'MAL', mass: 'FOR' }[el.cls];
+    const pref = { wall: 'PAR', slab: 'LAJ', object: 'OBJ', mesh: 'MAL', mass: 'FOR', column: 'PIL', beam: 'VIG', zone: 'AMB' }[el.cls];
     const novo = JSON.parse(JSON.stringify(el));
     novo.id = modelo.novoId(pref);
     transformar(novo, f, ang, esp);

@@ -1,6 +1,6 @@
 # MANUAL DE USO · BIMVOS STUDIO
 
-> Versão do manual: 0.3 · 30/11/2026 · acompanha o BIMVOS Studio 0.2 (protótipo)
+> Versão do manual: 0.3.1 · 30/11/2026 · acompanha o BIMVOS Studio 0.2 (protótipo)
 
 O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você desenha como num croqui, e cada traço já é informação: o tipo da parede, o material, a área, o volume, a porta com sua medida. Dessa informação saem a planta, os quantitativos e o arquivo IFC.
 
@@ -90,6 +90,27 @@ Selecione, tecle M, clique no ponto base e no destino, ou digite a distância.
 2. Clique no começo e em cada canto. As paredes se juntam sozinhas: em L com meia-esquadria, em T paradas na face da outra.
 3. Clique no primeiro ponto para fechar, ou Esc para terminar.
 4. **A** troca para **arco**: clique no começo, no fim e depois na curvatura (ou digite a flecha).
+
+### Pilar (I)
+- Escolha o tipo no inspetor: 14 × 30, 20 × 20, 20 × 40, circular Ø 30 ou metálico.
+- Clique para pôr. Ele encaixa em pontas de parede, cantos e centros de outros pilares.
+- **R** gira 90° antes de clicar; digite um número para outro ângulo.
+- Vai do nível atual até o de cima. No inspetor dá para fixar uma altura própria.
+
+### Viga (G)
+- Clique de apoio em apoio, em cadeia, como a parede; Esc termina.
+- O topo fica no nível de cima (o campo **Topo** sobe ou desce).
+- Na planta e na prancha aparece tracejada, porque está acima do corte.
+
+### Ambiente (Z): a zona com nome e área
+- **Clique dentro do espaço fechado por paredes:** o Studio acha o contorno sozinho, pelas faces internas. Os vãos de porta não vazam, e os pilares soltos no meio são descontados.
+- Antes de clicar, dê o **nome** e a **categoria** no inspetor. A categoria pinta o fundo: social, íntimo, serviço, área molhada, circulação ou externo.
+- **L** troca para desenhar o contorno à mão (varanda, área sem parede).
+- Clicar num ambiente que já existe seleciona ele.
+- No inspetor: nome, número, categoria, piso, área útil, perímetro, pé-direito e volume.
+- **Refazer pelo clique** recalcula o contorno depois que as paredes mudam.
+- O painel **Ambientes**, à esquerda, é o **quadro de áreas** do nível, com o total.
+- Na planta aparecem o nome e a área de cada um. No 3D os ambientes ficam ocultos, como no ArchiCAD.
 
 ### Laje (S)
 - Clique nos cantos e feche no primeiro ponto (ou Enter).
@@ -181,6 +202,9 @@ O projeto também fica guardado no navegador e volta quando você abre a página
 | R | Forma: retângulo (C círculo) | | |
 | L | Forma: contorno | | |
 | U | Empurrar/Puxar | | |
+| I | Pilar (R gira) | | |
+| G | Viga | | |
+| Z | Ambiente (L contorno) | | |
 | W | Parede (A = arco) | Espaço | Mover a vista |
 | S | Laje (R = retângulo) | | |
 | D | Porta (F = lado) | | |

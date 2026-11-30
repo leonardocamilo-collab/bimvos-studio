@@ -1,6 +1,8 @@
 // BIMVOS Studio: liga o modelo, a geometria, o renderizador, as ferramentas e a interface.
 
-import { Modelo, novoDocumento, CLASSES } from './model.js';
+import { Modelo, novoDocumento, CLASSES, CATEGORIAS_AMBIENTE } from './model.js';
+import { pontoRotulo, detectarAmbiente } from './ambientes.js';
+const detectarAmbienteApp = (obs, p) => detectarAmbiente(obs, p, obs.flat());
 import { construirTudo, quantitativos, caminho } from './geom.js';
 import { Renderer } from './renderer.js';
 import { Ferramentas } from './tools.js';
@@ -29,17 +31,20 @@ const ICONES = {
   estender: '<path d="M3 12h11M20 4v16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14 12h5M16 9.5l3 2.5-3 2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="1.5 1.5"/>',
   aparar: '<path d="M8 4v16M3 12h5M16 12h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8 12h8" stroke="currentColor" stroke-width="1.4" stroke-dasharray="1.5 2"/><circle cx="12" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M13.3 8.5L15 11M10.7 8.5L9 11" stroke="currentColor" stroke-width="1.3"/>',
   dividir: '<path d="M3 12h7M14 12h7M12 6v12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  pilar: '<path d="M8 3h8v18H8zM6 3h12M6 21h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+  viga: '<path d="M3 9h18v5H3zM5 14v6M19 14v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
+  ambiente: '<path d="M4 4h16v16H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 10h8M8 14h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
   forma: '<path d="M4 9l8-4 8 4v7l-8 4-8-4z M4 9l8 4 8-4 M12 13v7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
   empurrar: '<path d="M4 15l8 4 8-4M4 15V11l8-4 8 4v4M12 3v8M9 6l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
   apagar: '<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
 };
-const DOCK = [['selecionar', 'Selecionar', 'V'], '|', ['forma', 'Forma', 'R'], ['empurrar', 'Puxar', 'U'], '|', ['parede', 'Parede', 'W'], ['laje', 'Laje', 'S'], ['porta', 'Porta', 'D'], ['janela', 'Janela', 'J'], ['objeto', 'Objeto', 'O'], '|', ['medir', 'Medir', 'T'], ['eixos', 'Eixo', 'Y']];
+const DOCK = [['selecionar', 'Selecionar', 'V'], '|', ['forma', 'Forma', 'R'], ['empurrar', 'Puxar', 'U'], '|', ['parede', 'Parede', 'W'], ['pilar', 'Pilar', 'I'], ['viga', 'Viga', 'G'], ['laje', 'Laje', 'S'], ['porta', 'Porta', 'D'], ['janela', 'Janela', 'J'], ['objeto', 'Objeto', 'O'], ['ambiente', 'Ambiente', 'Z'], '|', ['medir', 'Medir', 'T'], ['eixos', 'Eixo', 'Y']];
 // barra de edição: aparece com algo selecionado ou com uma ferramenta de edição ativa
 const EDICAO = [['mover', 'Mover', 'M'], ['copiar', 'Copiar', 'C'], ['girar', 'Girar', 'Q'], ['espelhar', 'Espelhar', 'K'], '|',
   ['paralela', 'Paralela', 'F'], ['estender', 'Estender', 'E'], ['aparar', 'Aparar', 'X'], ['dividir', 'Dividir', 'B'], '|', ['apagar', 'Apagar', 'Del']];
 const FERR_EDICAO = new Set(['mover', 'copiar', 'girar', 'espelhar', 'paralela', 'estender', 'aparar', 'dividir']);
 const ATALHOS = { v: 'selecionar', m: 'mover', c: 'copiar', w: 'parede', s: 'laje', d: 'porta', j: 'janela', o: 'objeto', t: 'medir', y: 'eixos',
-  q: 'girar', k: 'espelhar', f: 'paralela', e: 'estender', x: 'aparar', b: 'dividir', r: 'forma', l: 'forma', u: 'empurrar' };
+  q: 'girar', k: 'espelhar', f: 'paralela', e: 'estender', x: 'aparar', b: 'dividir', r: 'forma', l: 'forma', u: 'empurrar', i: 'pilar', g: 'viga', z: 'ambiente' };
 const CHAVE_LOCAL = 'bimvos-studio:projeto';
 
 class App {
@@ -55,6 +60,9 @@ class App {
     this.opcoesPorta = { type: 'P-80' };
     this.opcoesJanela = { type: 'J-120' };
     this.opcoesObjeto = { type: 'OB-CAMA-C' };
+    this.opcoesPilar = { type: 'PIL-14x30' };
+    this.opcoesViga = { type: 'VIG-14x30', offset: 0 };
+    this.opcoesAmbiente = { cat: 'social', nome: '' };
     this.ui = new UI(this);
     this.ferramentas = new Ferramentas(this);
     this.modelo.ouvir(() => this.modeloMudou());
@@ -77,6 +85,9 @@ class App {
       const e = this.modelo.el(id);
       const cor = e.cls === 'wall' ? this.modelo.tipoParede(e.type).color : e.cls === 'slab' ? this.modelo.tipoLaje(e.type).color
         : e.cls === 'mesh' || e.cls === 'mass' ? (e.color || '#e3e1dc')
+        : e.cls === 'column' ? (this.modelo.material(this.modelo.tipoPilar(e.type).material)?.color || '#c9c9c4')
+        : e.cls === 'beam' ? (this.modelo.material(this.modelo.tipoViga(e.type).material)?.color || '#c9c9c4')
+        : e.cls === 'zone' ? ((CATEGORIAS_AMBIENTE.find((c) => c[0] === e.cat) || CATEGORIAS_AMBIENTE[0])[2])
         : (this.modelo.material(this.modelo.tipoObjeto(e.type).material)?.color || '#e8e6e1');
       itens.push({ id, geo: g, cor, nivel: e.level, dupla: e.cls === 'mesh' || (e.cls === 'mass' && !(Math.abs(e.h || 0) > 1e-4)) });
     }
@@ -129,7 +140,8 @@ class App {
     this.renderer.clip = nv.elevation + 1.2;
     const segs = [];
     for (const it of this.renderer.itens.values()) {
-      it.oculto = (planta && it.nivel !== this.nivelAtualId) || !this.modelo.visivel(this.modelo.el(it.id) || {});
+      const el = this.modelo.el(it.id) || {};
+      it.oculto = (planta && it.nivel !== this.nivelAtualId) || !this.modelo.visivel(el) || (!planta && el.cls === 'zone');
       const g = this.geos.get(it.id);
       if (planta && !it.oculto && g && g.plan) segs.push(...g.plan);
     }
@@ -238,8 +250,22 @@ class App {
     if (el) el.style.setProperty('--ang', ang.toFixed(1) + 'deg');
   }
 
+  // nome e área de cada ambiente, na planta
+  rotulosAmbientes() {
+    const box = $('#rotulosAmb');
+    if (!box) return;
+    const planta = this.renderer.modo === 'planta';
+    const zs = planta ? this.modelo.elementos.filter((e) => e.cls === 'zone' && e.level === this.nivelAtualId && this.modelo.visivel(e)) : [];
+    const z = this.nivelAtual().elevation;
+    box.innerHTML = zs.map((e) => {
+      const c = pontoRotulo(e.pts), t = this.renderer.naTela([c[0], c[1], z]), g = this.geos.get(e.id);
+      if (!t) return '';
+      return `<div class="rot-amb${this.selecao.has(e.id) ? ' sel' : ''}" style="left:${t[0]}px;top:${t[1]}px"><b>${esc(e.name)}</b><span>${fmt(g ? g.area : 0)} m²</span></div>`;
+    }).join('');
+  }
+
   loop() {
-    const f = () => { if (this.renderer.precisa) { this.renderer.desenhar(); this.bussola(); } requestAnimationFrame(f); };
+    const f = () => { if (this.renderer.precisa) { this.renderer.desenhar(); this.bussola(); this.rotulosAmbientes(); } requestAnimationFrame(f); };
     requestAnimationFrame(f);
   }
 
@@ -335,7 +361,7 @@ class App {
       if (e.key === 'Escape') { this.ferramentas.usar('selecionar'); this.selecionar(null); return; }
       if (e.key === 'Delete' || e.key === 'Backspace') { this.apagarSelecao(); return; }
       const k = e.key.toLowerCase();
-      if (ATALHOS[k] && !mod) { if (ATALHOS[k] === 'forma') this.ferramentas.lista.forma.modo = k === 'l' ? 'contorno' : 'retangulo'; this.ferramentas.usar(ATALHOS[k]); return; }
+      if (ATALHOS[k] && !mod && !e.shiftKey) { if (ATALHOS[k] === 'forma') this.ferramentas.lista.forma.modo = k === 'l' ? 'contorno' : 'retangulo'; this.ferramentas.usar(ATALHOS[k]); return; }
       if (k === 'p' && !mod) { this.modo(this.renderer.modo === 'planta' ? '3d' : 'planta'); return; }
       if (k === 'z' && e.shiftKey) { this.enquadrar(); return; }
     });
@@ -499,10 +525,17 @@ class UI {
       li.onclick = () => { this.app.selecao = new Set(m.elementos.filter((e) => e.layer === id && m.visivel(e) && !m.travado(e)).map((e) => e.id)); this.app.selecionar(null, true); };
       li.ondblclick = () => this.renomearCamada(id);
     });
+    // ambientes do nível (quadro de áreas)
+    const zs = m.elementos.filter((e) => e.cls === 'zone' && e.level === this.app.nivelAtualId).sort((a, b) => String(a.number).localeCompare(String(b.number)));
+    const geos = this.app.geos || new Map();
+    const tot = zs.reduce((s, e) => s + (geos.get(e.id)?.area || 0), 0);
+    $('#listaAmbientes').innerHTML = zs.length ? zs.map((e) => `<li data-z="${e.id}" class="${this.app.selecao.has(e.id) ? 'ativo' : ''}"><span><i class="pinta" style="background:${(CATEGORIAS_AMBIENTE.find((c) => c[0] === e.cat) || CATEGORIAS_AMBIENTE[0])[2]}"></i>${esc(e.number)} · ${esc(e.name)}</span><span class="meta">${fmt(geos.get(e.id)?.area || 0)} m²</span></li>`).join('') +
+      `<li class="total"><span>Total do nível</span><span class="meta">${fmt(tot)} m²</span></li>` : '<li class="vazia"><span>Use Ambiente (Z) e clique dentro das paredes</span></li>';
+    $('#listaAmbientes').querySelectorAll('li[data-z]').forEach((li) => (li.onclick = () => this.app.selecionar(li.dataset.z)));
     // modelo
     const cont = (c) => m.elementos.filter((e) => e.cls === c).length;
     const portas = m.elementos.filter((e) => e.cls === 'opening' && m.medidasAbertura(e).kind === 'door').length;
-    $('#listaElementos').innerHTML = [['Paredes', cont('wall'), 'wall'], ['Lajes', cont('slab'), 'slab'], ['Portas', portas, 'door'], ['Janelas', cont('opening') - portas, 'window'], ['Objetos', cont('object'), 'object'], ...(cont('mass') ? [['Formas', cont('mass'), 'mass']] : []), ...(cont('mesh') ? [['Peças do SketchUp', cont('mesh'), 'mesh']] : [])]
+    $('#listaElementos').innerHTML = [['Paredes', cont('wall'), 'wall'], ['Lajes', cont('slab'), 'slab'], ['Portas', portas, 'door'], ['Janelas', cont('opening') - portas, 'window'], ['Pilares', cont('column'), 'column'], ['Vigas', cont('beam'), 'beam'], ['Objetos', cont('object'), 'object'], ['Ambientes', cont('zone'), 'zone'], ...(cont('mass') ? [['Formas', cont('mass'), 'mass']] : []), ...(cont('mesh') ? [['Peças do SketchUp', cont('mesh'), 'mesh']] : [])]
       .map(([n, k, c]) => `<li data-c="${c}"><span>${n}</span><span class="meta">${k}</span></li>`).join('');
     $('#listaElementos').querySelectorAll('li').forEach((li) => (li.onclick = () => {
       const c = li.dataset.c;
@@ -519,6 +552,8 @@ class UI {
       ['Lajes (área)', fmt(soma((l) => l.cls === 'slab', 'area')) + ' m²'],
       ['Concreto (volume)', fmt(soma((l) => l.cls === 'slab', 'volume')) + ' m³'],
       ['Esquadrias (área)', fmt(soma((l) => l.cls === 'opening', 'area')) + ' m²'],
+      ['Estrutura (volume)', fmt(soma((l) => l.cls === 'column' || l.cls === 'beam', 'volume')) + ' m³'],
+      ['Ambientes (área útil)', fmt(soma((l) => l.cls === 'zone', 'area')) + ' m²'],
       ['Objetos', String(q.filter((l) => l.cls === 'object').length) + ' un'],
     ].map(([a, b]) => `<span class="q-rot">${a}</span><span class="q-val">${b}</span>`).join('');
     this.inspetor();
@@ -682,6 +717,15 @@ class UI {
       const cats = [...new Set(m.doc.objectTypes.map((t) => t.cat))];
       h = '<h2>Biblioteca</h2><p class="sub">Escolha e passe perto de uma parede · R gira · F espelha</p>' + cats.map((c) => `<div class="grupo-tit">${esc(c.toUpperCase())}</div><div class="biblioteca">` +
         m.doc.objectTypes.filter((t) => t.cat === c).map((t) => `<button class="item-bib${t.id === app.opcoesObjeto.type ? ' ativo' : ''}" data-obj="${t.id}"><span>${esc(t.name)}</span><small>${fmt(t.w)} × ${fmt(t.d)} × ${fmt(t.h)}</small></button>`).join('') + '</div>').join('');
+    } else if (f === 'pilar') {
+      h = '<h2>Pilar</h2><p class="sub">Clique para pôr · R gira 90° · do nível até o de cima</p>' + campoSel('Tipo', 'op_tipo', m.doc.columnTypes.map((t) => [t.id, t.name]), app.opcoesPilar.type);
+    } else if (f === 'viga') {
+      h = '<h2>Viga</h2><p class="sub">Em cadeia, de apoio em apoio · o topo fica no nível de cima</p>' + campoSel('Tipo', 'op_tipo', m.doc.beamTypes.map((t) => [t.id, t.name]), app.opcoesViga.type) +
+        campo('Topo (m)', 'op_off', fmt(app.opcoesViga.offset || 0), '0 = no nível de cima');
+    } else if (f === 'ambiente') {
+      const o = app.opcoesAmbiente;
+      h = `<h2>Ambiente</h2><p class="sub">${app.ferramentas.lista.ambiente.modo === 'clique' ? 'Clique dentro do espaço fechado por paredes · L para desenhar o contorno' : 'Contorno à mão · L volta ao clique'}</p>` +
+        campo('Nome', 'op_nome', o.nome, 'Ambiente N') + campoSel('Categoria', 'op_cat', CATEGORIAS_AMBIENTE.map(([k, n]) => [k, n]), o.cat);
     } else if (f === 'forma') {
       const md = app.ferramentas.lista.forma.modo;
       h = '<h2>Forma</h2><p class="sub">Estudo livre, como no SketchUp: desenhe, puxe (U) e depois transforme em laje ou paredes.</p>' +
@@ -742,6 +786,33 @@ class UI {
         (md.kind === 'door' ? campoSel('Abre para', 'flip', [['0', 'Um lado'], ['1', 'Outro lado']], e.flip ? '1' : '0') + campoSel('Mão', 'mao', [['esquerda', 'Esquerda'], ['direita', 'Direita']], e.hand) : '') +
         '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
     }
+    if (e.cls === 'column') {
+      const t = m.tipoPilar(e.type);
+      return `<h2>Pilar</h2><p class="sub"><span class="etiqueta">IfcColumn</span> ${e.id}</p>` +
+        campoSel('Tipo', 'tipo', m.doc.columnTypes.map((x) => [x.id, x.name]), e.type) + campoSel('Nível', 'nivel', niveis, e.level) + camadas +
+        campo('Altura', 'alt', e.height == null ? '' : fmt(e.height), `${fmt(g ? g.H : 0)} (até o nível de cima)`) + campo('Rotação (°)', 'rot', fmt(e.rot || 0, 1)) +
+        '<div class="grupo"><div class="grupo-tit">QUANTIDADES</div>' + leitura('Seção', t.shape === 'cir' ? `Ø ${fmt(t.w)}` : `${fmt(t.w)} × ${fmt(t.d)}`) +
+        leitura('Volume', fmt(g ? g.volume : 0, 3) + ' m³') + leitura('Material', m.material(t.material)?.name || '—') + '</div>' +
+        '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
+    }
+    if (e.cls === 'beam') {
+      const t = m.tipoViga(e.type);
+      return `<h2>Viga</h2><p class="sub"><span class="etiqueta">IfcBeam</span> ${e.id}</p>` +
+        campoSel('Tipo', 'tipo', m.doc.beamTypes.map((x) => [x.id, x.name]), e.type) + campoSel('Nível', 'nivel', niveis, e.level) + camadas +
+        campo('Topo (m)', 'off', fmt(e.offset || 0), '0 = no nível de cima') +
+        '<div class="grupo"><div class="grupo-tit">QUANTIDADES</div>' + leitura('Seção', `${fmt(t.w)} × ${fmt(t.h)}`) + leitura('Vão', fmt(g ? g.L : 0) + ' m') +
+        leitura('Volume', fmt(g ? g.volume : 0, 3) + ' m³') + '</div>' +
+        '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
+    }
+    if (e.cls === 'zone') {
+      const nv = m.nivel(e.level), pe = m.topoNivel(e.level) - nv.elevation;
+      return `<h2>${esc(e.name)}</h2><p class="sub"><span class="etiqueta">IfcSpace</span> ${e.id}</p>` +
+        campo('Nome', 'znome', e.name) + campo('Número', 'znum', e.number) +
+        campoSel('Categoria', 'zcat', CATEGORIAS_AMBIENTE.map(([k, n]) => [k, n]), e.cat) + campo('Piso', 'zpiso', e.floor || '', 'Ex.: porcelanato 60 × 60') + camadas +
+        '<div class="grupo"><div class="grupo-tit">QUANTIDADES</div>' + leitura('Área útil', fmt(g ? g.area : 0) + ' m²') + leitura('Perímetro', fmt(g ? g.perimetro : 0) + ' m') +
+        leitura('Pé-direito', fmt(pe) + ' m') + leitura('Volume', fmt((g ? g.area : 0) * pe) + ' m³') + '</div>' +
+        '<div class="linha-acoes"><button class="botao" data-acao="refazerAmb">Refazer pelo clique</button><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
+    }
     if (e.cls === 'mass') {
       const area = g ? g.area : 0;
       return `<h2>Forma</h2><p class="sub"><span class="etiqueta">estudo</span> ${e.id} · ${e.pts.length} cantos</p>` +
@@ -795,6 +866,11 @@ class UI {
     }));
     box.querySelectorAll('[data-acao]').forEach((b) => (b.onclick = () => {
       if (b.dataset.acao === 'apagar') app.apagarSelecao();
+      if (b.dataset.acao === 'refazerAmb') {
+        const z = sel[0];
+        const o = app.ferramentas.lista.ambiente.obstaculos(z.level), c = pontoRotulo(z.pts), r = detectarAmbienteApp(o, c);
+        if (r) m.operar('Refazer ambiente', (d) => { d.elements[z.id].pts = r.pts; }); else app.aviso('Não achei paredes fechadas em volta');
+      }
       if (b.dataset.acao === 'eixoReset') { m.operar('Eixo de trabalho', (d) => { d.workAxes = { origin: [0, 0], angle: 0 }; }); app.ferramentas.usar('selecionar'); }
       if (b.dataset.acao === 'inverter') m.operar('Inverter parede', (d) => { const w = d.elements[sel[0].id]; [w.a, w.b] = [w.b, w.a]; w.bulge = -(w.bulge || 0);
         Object.values(d.elements).forEach((o) => { if (o.cls === 'opening' && o.wall === w.id) o.s = caminho(w).L - o.s; }); });
@@ -809,6 +885,10 @@ class UI {
       ao('rot', () => mudar('Rotação', (el) => { el.rot = num('rot') ?? el.rot; }));
       ao('zob', () => mudar('Altura do objeto', (el) => { el.z = num('zob') || 0; }));
       ao('esp', (x) => mudar('Espelhar objeto', (el) => { el.mirror = x === '1'; }));
+      ao('znome', (x) => mudar('Nome do ambiente', (el) => { el.name = x.trim() || el.name; }));
+      ao('znum', (x) => mudar('Número do ambiente', (el) => { el.number = x.trim(); }));
+      ao('zcat', (x) => mudar('Categoria do ambiente', (el) => { el.cat = x; }));
+      ao('zpiso', (x) => mudar('Piso do ambiente', (el) => { el.floor = x.trim(); }));
       ao('fh', () => mudar('Altura da forma', (el) => { el.h = num('fh') ?? 0; }));
       ao('fz', () => mudar('Base da forma', (el) => { el.z = num('fz') ?? 0; }));
       ao('fcor', (x) => mudar('Cor da forma', (el) => { el.color = x; }));
@@ -830,6 +910,9 @@ class UI {
       if (f === 'laje') { ao('op_tipo', (x) => { app.opcoesLaje.type = x; }); ao('op_off', () => { app.opcoesLaje.offset = num('op_off') || 0; }); }
       if (f === 'porta') ao('op_tipo', (x) => { app.opcoesPorta.type = x; });
       if (f === 'janela') ao('op_tipo', (x) => { app.opcoesJanela.type = x; });
+      if (f === 'pilar') ao('op_tipo', (x) => { app.opcoesPilar.type = x; });
+      if (f === 'viga') { ao('op_tipo', (x) => { app.opcoesViga.type = x; }); ao('op_off', () => { app.opcoesViga.offset = num('op_off') || 0; }); }
+      if (f === 'ambiente') { ao('op_nome', (x) => { app.opcoesAmbiente.nome = x.trim(); }); ao('op_cat', (x) => { app.opcoesAmbiente.cat = x; }); }
     }
   }
 }

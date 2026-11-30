@@ -399,6 +399,59 @@ export function geometriaForma(modelo, f) {
   return { solid: mb.finalizar(30), plan, area, h: zb - za, volume: area * (zb - za), pegada: pts, z0: za, z1: zb };
 }
 
+// ---------- pilar ----------
+export function contornoPilar(modelo, c) {
+  const t = modelo.tipoPilar(c.type), r = ((c.rot || 0) * Math.PI) / 180, co = Math.cos(r), si = Math.sin(r);
+  const P = (x, y) => [c.p[0] + x * co - y * si, c.p[1] + x * si + y * co];
+  if (t.shape === 'cir') return Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return P(Math.cos(a) * t.w / 2, Math.sin(a) * t.d / 2); });
+  return [P(-t.w / 2, -t.d / 2), P(t.w / 2, -t.d / 2), P(t.w / 2, t.d / 2), P(-t.w / 2, t.d / 2)];
+}
+function prisma(pts, za, zb, angulo = 30) {
+  const mb = new MalhaBuilder();
+  mb.polyPlano(pts.map((p) => [p[0], p[1], zb]), [0, 0, 1]);
+  mb.polyPlano([...pts].reverse().map((p) => [p[0], p[1], za]), [0, 0, -1]);
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; mb.poly([[p[0], p[1], za], [q[0], q[1], za], [q[0], q[1], zb], [p[0], p[1], zb]]); }
+  return mb.finalizar(angulo);
+}
+export function geometriaPilar(modelo, c) {
+  const z0 = modelo.nivel(c.level).elevation;
+  const z1 = c.height != null ? z0 + c.height : modelo.topoNivel(c.level);
+  let pts = contornoPilar(modelo, c);
+  if (area2d(pts) < 0) pts = [...pts].reverse();
+  const area = Math.abs(area2d(pts));
+  return { solid: prisma(pts, z0, z1, 40), contorno: pts, pegada: pts, plan: [], area, H: z1 - z0, volume: area * (z1 - z0) };
+}
+
+// ---------- viga ----------
+export function contornoViga(modelo, b) {
+  const t = modelo.tipoViga(b.type);
+  const u = v2.norm(v2.sub(b.b, b.a)), n = v2.mul(v2.perp(u), t.w / 2);
+  return [v2.add(b.a, n), v2.add(b.b, n), v2.sub(b.b, n), v2.sub(b.a, n)];
+}
+export function geometriaViga(modelo, b) {
+  if (v2.dist(b.a, b.b) < 0.01) return null;
+  const t = modelo.tipoViga(b.type);
+  const zt = modelo.topoNivel(b.level) + (b.offset || 0), zb = zt - t.h;
+  let pts = contornoViga(modelo, b);
+  if (area2d(pts) < 0) pts = [...pts].reverse();
+  const L = v2.dist(b.a, b.b);
+  return { solid: prisma(pts, zb, zt), contorno: pts, pegada: pts, plan: [], L, z0: zb, z1: zt, volume: L * t.w * t.h };
+}
+
+// ---------- ambiente (zona): piso colorido na planta ----------
+export function geometriaAmbiente(modelo, z) {
+  if (!z.pts || z.pts.length < 3) return null;
+  const e = modelo.nivel(z.level).elevation + 0.003;
+  let pts = z.pts;
+  if (area2d(pts) < 0) pts = [...pts].reverse();
+  const mb = new MalhaBuilder();
+  mb.polyPlano(pts.map((p) => [p[0], p[1], e]), [0, 0, 1]);
+  const s = mb.finalizar(30);
+  s.edges = new Float32Array(0); // sem arestas: o contorno é a parede
+  const per = pts.reduce((acc, p, i) => acc + v2.dist(p, pts[(i + 1) % pts.length]), 0);
+  return { solid: s, plan: [], pegada: pts, area: Math.abs(area2d(pts)), perimetro: per };
+}
+
 // ---------- tudo ----------
 export function construirTudo(modelo) {
   const res = new Map();
@@ -417,6 +470,11 @@ export function construirTudo(modelo) {
   modelo.elementos.filter((e) => e.cls === 'object').forEach((o) => {
     try { const g = geometriaObjeto(modelo, o); if (g) res.set(o.id, g); } catch (e) { console.warn('objeto', o.id, e); }
   });
+  for (const [cls, fn] of [['column', geometriaPilar], ['beam', geometriaViga], ['zone', geometriaAmbiente]]) {
+    modelo.elementos.filter((e) => e.cls === cls).forEach((x) => {
+      try { const g = fn(modelo, x); if (g) res.set(x.id, g); } catch (e) { console.warn(cls, x.id, e); }
+    });
+  }
   modelo.elementos.filter((e) => e.cls === 'mass').forEach((f) => {
     try { const g = geometriaForma(modelo, f); if (g) res.set(f.id, g); } catch (e) { console.warn('forma', f.id, e); }
   });
@@ -445,7 +503,10 @@ export function quantitativos(modelo, geos) {
     } else if (e.cls === 'object') {
       const t = modelo.tipoObjeto(e.type);
       linhas.push({ id: e.id, cls: 'object', tipo: t.name, nivel: modelo.nivel(e.level).name, cat: t.cat, un: 1 });
-    } else if (e.cls === 'mass' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'mass', tipo: 'Forma', nivel: modelo.nivel(e.level).name, area: g.area, volume: g.volume || 0 }); }
+    } else if (e.cls === 'column' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'column', tipo: modelo.tipoPilar(e.type).name, nivel: modelo.nivel(e.level).name, volume: g.volume, altura: g.H }); }
+    else if (e.cls === 'beam' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'beam', tipo: modelo.tipoViga(e.type).name, nivel: modelo.nivel(e.level).name, volume: g.volume, comprimento: g.L }); }
+    else if (e.cls === 'zone' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'zone', tipo: e.name, numero: e.number, cat: e.cat, nivel: modelo.nivel(e.level).name, area: g.area, perimetro: g.perimetro }); }
+    else if (e.cls === 'mass' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'mass', tipo: 'Forma', nivel: modelo.nivel(e.level).name, area: g.area, volume: g.volume || 0 }); }
     else if (e.cls === 'mesh') linhas.push({ id: e.id, cls: 'mesh', tipo: e.name, nivel: modelo.nivel(e.level).name, un: 1 });
   }
   return linhas;
