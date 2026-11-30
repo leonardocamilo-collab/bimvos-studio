@@ -76,8 +76,9 @@ A API de um programa é o mapa honesto do que ele sabe fazer. Lemos as duas para
 | Porta e janela hospedadas | ArchiCAD, Revit, plugin | ✅ 0.1 |
 | Objetos da biblioteca, encostando na parede | SketchUp (componentes), plugin | ✅ 0.2 (18 objetos) |
 | Pilar, viga, ambiente (zona com área) | ArchiCAD, Revit, plugin | ⏭ 0.3 |
-| Forma livre: linha, face, arco, empurrar/puxar, grupos | SketchUp | ⏭ 0.3 |
-| Forma livre → parede ou laje (Morph → elemento) | ArchiCAD, plugin | ⏭ 0.3 |
+| Forma livre: retângulo, contorno, círculo, empurrar/puxar | SketchUp | ✅ 0.3 |
+| Forma livre → parede ou laje; reconhecer peças do SketchUp | ArchiCAD (Morph → elemento), plugin | ✅ 0.3 |
+| Empurrar/puxar faces laterais, seguir-me, arcos na forma, grupos | SketchUp | ⏭ 0.4 |
 | Cobertura, escada, guarda-corpo | ArchiCAD, Revit | ⏭ 0.6 |
 | Parede cortina com perfis reais | ArchiCAD, plugin | ⏭ 0.6 |
 | NURBS e SubD (forma livre precisa) | Rhino | ⏭ 0.7 |

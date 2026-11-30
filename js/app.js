@@ -9,6 +9,7 @@ import { exportarPDF, FORMATOS, ESCALAS } from './pdf.js';
 import { fmt, parseNum, v2 } from './math.js';
 import { casaExemplo } from './exemplo.js';
 import { importarSkp } from './importar.js';
+import { formaEmLaje, formaEmParedes, reconhecer } from './edicao.js';
 
 const $ = (s) => document.querySelector(s);
 const ICONES = {
@@ -28,15 +29,17 @@ const ICONES = {
   estender: '<path d="M3 12h11M20 4v16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14 12h5M16 9.5l3 2.5-3 2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="1.5 1.5"/>',
   aparar: '<path d="M8 4v16M3 12h5M16 12h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8 12h8" stroke="currentColor" stroke-width="1.4" stroke-dasharray="1.5 2"/><circle cx="12" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M13.3 8.5L15 11M10.7 8.5L9 11" stroke="currentColor" stroke-width="1.3"/>',
   dividir: '<path d="M3 12h7M14 12h7M12 6v12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  forma: '<path d="M4 9l8-4 8 4v7l-8 4-8-4z M4 9l8 4 8-4 M12 13v7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+  empurrar: '<path d="M4 15l8 4 8-4M4 15V11l8-4 8 4v4M12 3v8M9 6l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
   apagar: '<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
 };
-const DOCK = [['selecionar', 'Selecionar', 'V'], '|', ['parede', 'Parede', 'W'], ['laje', 'Laje', 'S'], ['porta', 'Porta', 'D'], ['janela', 'Janela', 'J'], ['objeto', 'Objeto', 'O'], '|', ['medir', 'Medir', 'T'], ['eixos', 'Eixo', 'Y']];
+const DOCK = [['selecionar', 'Selecionar', 'V'], '|', ['forma', 'Forma', 'R'], ['empurrar', 'Puxar', 'U'], '|', ['parede', 'Parede', 'W'], ['laje', 'Laje', 'S'], ['porta', 'Porta', 'D'], ['janela', 'Janela', 'J'], ['objeto', 'Objeto', 'O'], '|', ['medir', 'Medir', 'T'], ['eixos', 'Eixo', 'Y']];
 // barra de edição: aparece com algo selecionado ou com uma ferramenta de edição ativa
 const EDICAO = [['mover', 'Mover', 'M'], ['copiar', 'Copiar', 'C'], ['girar', 'Girar', 'Q'], ['espelhar', 'Espelhar', 'K'], '|',
   ['paralela', 'Paralela', 'F'], ['estender', 'Estender', 'E'], ['aparar', 'Aparar', 'X'], ['dividir', 'Dividir', 'B'], '|', ['apagar', 'Apagar', 'Del']];
 const FERR_EDICAO = new Set(['mover', 'copiar', 'girar', 'espelhar', 'paralela', 'estender', 'aparar', 'dividir']);
 const ATALHOS = { v: 'selecionar', m: 'mover', c: 'copiar', w: 'parede', s: 'laje', d: 'porta', j: 'janela', o: 'objeto', t: 'medir', y: 'eixos',
-  q: 'girar', k: 'espelhar', f: 'paralela', e: 'estender', x: 'aparar', b: 'dividir' };
+  q: 'girar', k: 'espelhar', f: 'paralela', e: 'estender', x: 'aparar', b: 'dividir', r: 'forma', l: 'forma', u: 'empurrar' };
 const CHAVE_LOCAL = 'bimvos-studio:projeto';
 
 class App {
@@ -73,9 +76,9 @@ class App {
     for (const [id, g] of this.geos) {
       const e = this.modelo.el(id);
       const cor = e.cls === 'wall' ? this.modelo.tipoParede(e.type).color : e.cls === 'slab' ? this.modelo.tipoLaje(e.type).color
-        : e.cls === 'mesh' ? (e.color || '#e3e1dc')
+        : e.cls === 'mesh' || e.cls === 'mass' ? (e.color || '#e3e1dc')
         : (this.modelo.material(this.modelo.tipoObjeto(e.type).material)?.color || '#e8e6e1');
-      itens.push({ id, geo: g, cor, nivel: e.level, dupla: e.cls === 'mesh' });
+      itens.push({ id, geo: g, cor, nivel: e.level, dupla: e.cls === 'mesh' || (e.cls === 'mass' && !(Math.abs(e.h || 0) > 1e-4)) });
     }
     this.renderer.definirCena(itens);
     this.renderer.ucs = this.modelo.doc.workAxes;
@@ -332,7 +335,7 @@ class App {
       if (e.key === 'Escape') { this.ferramentas.usar('selecionar'); this.selecionar(null); return; }
       if (e.key === 'Delete' || e.key === 'Backspace') { this.apagarSelecao(); return; }
       const k = e.key.toLowerCase();
-      if (ATALHOS[k] && !mod) { this.ferramentas.usar(ATALHOS[k]); return; }
+      if (ATALHOS[k] && !mod) { if (ATALHOS[k] === 'forma') this.ferramentas.lista.forma.modo = k === 'l' ? 'contorno' : 'retangulo'; this.ferramentas.usar(ATALHOS[k]); return; }
       if (k === 'p' && !mod) { this.modo(this.renderer.modo === 'planta' ? '3d' : 'planta'); return; }
       if (k === 'z' && e.shiftKey) { this.enquadrar(); return; }
     });
@@ -370,6 +373,21 @@ class App {
       this.aviso('Projeto aberto');
     } catch (err) { this.aviso('Não abriu: ' + err.message); }
   }
+  // Forma → Elemento: reconhece peças do SketchUp (pela geometria) e converte formas
+  reconhecerPecas(ids) {
+    const m = this.modelo, conta = { parede: 0, laje: 0, forma: 0 };
+    const pos = Object.fromEntries(ids.map((id) => [id, this.geos.get(id)?.solid.pos]).filter(([, p]) => p && p.length));
+    const novos = m.operar('Reconhecer elementos', (d) => Object.entries(pos).map(([id, p]) => { const r = reconhecer(m, d, id, p); if (r) conta[r.tipo]++; return r?.id; }).filter(Boolean));
+    this.selecao = new Set(novos); this.selecionar(null, true);
+    this.aviso(`Reconhecido: ${conta.parede} parede(s), ${conta.laje} laje(s), ${conta.forma} forma(s)`);
+  }
+  converterForma(id, em, tipo) {
+    const m = this.modelo;
+    const novos = m.operar(em === 'laje' ? 'Forma em laje' : 'Forma em paredes', (d) => em === 'laje' ? formaEmLaje(m, d, id) : formaEmParedes(m, d, id, tipo));
+    this.selecao = new Set(novos); this.selecionar(null, true);
+    this.aviso(em === 'laje' ? 'A forma virou laje' : `A forma virou ${novos.length} paredes`);
+  }
+
   async importarSketchUp(arquivo) {
     this.aviso(`Lendo ${arquivo.name}…`);
     try {
@@ -484,7 +502,7 @@ class UI {
     // modelo
     const cont = (c) => m.elementos.filter((e) => e.cls === c).length;
     const portas = m.elementos.filter((e) => e.cls === 'opening' && m.medidasAbertura(e).kind === 'door').length;
-    $('#listaElementos').innerHTML = [['Paredes', cont('wall'), 'wall'], ['Lajes', cont('slab'), 'slab'], ['Portas', portas, 'door'], ['Janelas', cont('opening') - portas, 'window'], ['Objetos', cont('object'), 'object'], ...(cont('mesh') ? [['Peças do SketchUp', cont('mesh'), 'mesh']] : [])]
+    $('#listaElementos').innerHTML = [['Paredes', cont('wall'), 'wall'], ['Lajes', cont('slab'), 'slab'], ['Portas', portas, 'door'], ['Janelas', cont('opening') - portas, 'window'], ['Objetos', cont('object'), 'object'], ...(cont('mass') ? [['Formas', cont('mass'), 'mass']] : []), ...(cont('mesh') ? [['Peças do SketchUp', cont('mesh'), 'mesh']] : [])]
       .map(([n, k, c]) => `<li data-c="${c}"><span>${n}</span><span class="meta">${k}</span></li>`).join('');
     $('#listaElementos').querySelectorAll('li').forEach((li) => (li.onclick = () => {
       const c = li.dataset.c;
@@ -646,6 +664,8 @@ class UI {
       h = `<h2>${sel.length} elementos</h2><p class="sub">${[...new Set(sel.map((e) => CLASSES[e.cls].nome))].join(', ')}</p>`;
       const paredes = sel.filter((e) => e.cls === 'wall');
       if (paredes.length === sel.length) h += campoSel('Tipo', 'm_tipo', m.doc.wallTypes.map((t) => [t.id, t.name]), paredes.every((p) => p.type === paredes[0].type) ? paredes[0].type : '');
+      const pecas = sel.filter((e) => e.cls === 'mesh' || e.cls === 'mass');
+      if (pecas.length) h += `<div class="linha-acoes"><button class="botao primario" data-conv="reconhecer">Reconhecer ${pecas.length} peça${pecas.length > 1 ? 's' : ''}</button></div>`;
       const cs = sel.filter((e) => e.cls !== 'opening');
       if (cs.length) h += campoSel('Camada', 'm_camada', m.doc.layers.map((l) => [l.id, l.name]), cs.every((e) => e.layer === cs[0].layer) ? cs[0].layer : '');
       h += '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
@@ -662,6 +682,12 @@ class UI {
       const cats = [...new Set(m.doc.objectTypes.map((t) => t.cat))];
       h = '<h2>Biblioteca</h2><p class="sub">Escolha e passe perto de uma parede · R gira · F espelha</p>' + cats.map((c) => `<div class="grupo-tit">${esc(c.toUpperCase())}</div><div class="biblioteca">` +
         m.doc.objectTypes.filter((t) => t.cat === c).map((t) => `<button class="item-bib${t.id === app.opcoesObjeto.type ? ' ativo' : ''}" data-obj="${t.id}"><span>${esc(t.name)}</span><small>${fmt(t.w)} × ${fmt(t.d)} × ${fmt(t.h)}</small></button>`).join('') + '</div>').join('');
+    } else if (f === 'forma') {
+      const md = app.ferramentas.lista.forma.modo;
+      h = '<h2>Forma</h2><p class="sub">Estudo livre, como no SketchUp: desenhe, puxe (U) e depois transforme em laje ou paredes.</p>' +
+        '<div class="segmentado largo">' + [['retangulo', 'Retângulo R'], ['contorno', 'Contorno L'], ['circulo', 'Círculo C']].map(([k, n]) => `<button data-modo-forma="${k}" class="${md === k ? 'ativo' : ''}">${n}</button>`).join('') + '</div>';
+    } else if (f === 'empurrar') {
+      h = '<h2>Empurrar/Puxar</h2><p class="sub">Clique numa forma ou parede, suba ou desça o mouse e clique de novo. Ou digite a distância e Enter: vale para a última forma desenhada.</p>';
     } else if (f === 'eixos') {
       const ua = m.doc.workAxes;
       h = `<h2>Eixo de trabalho</h2><p class="sub">Encaixes, eixos e grade seguem o eixo de trabalho, como os Eixos do SketchUp e o plano de edição do ArchiCAD.</p>` +
@@ -716,6 +742,19 @@ class UI {
         (md.kind === 'door' ? campoSel('Abre para', 'flip', [['0', 'Um lado'], ['1', 'Outro lado']], e.flip ? '1' : '0') + campoSel('Mão', 'mao', [['esquerda', 'Esquerda'], ['direita', 'Direita']], e.hand) : '') +
         '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
     }
+    if (e.cls === 'mass') {
+      const area = g ? g.area : 0;
+      return `<h2>Forma</h2><p class="sub"><span class="etiqueta">estudo</span> ${e.id} · ${e.pts.length} cantos</p>` +
+        campoSel('Nível', 'nivel', niveis, e.level) + camadas +
+        campo('Altura (puxar)', 'fh', fmt(e.h || 0), '0 = só a face') + campo('Base sobre o nível', 'fz', fmt(e.z || 0)) +
+        `<label class="campo"><span>Cor</span><input type="color" id="fcor" value="${e.color || '#e6e4de'}"></label>` +
+        '<div class="grupo"><div class="grupo-tit">QUANTIDADES</div>' + leitura('Área', fmt(area) + ' m²') + leitura('Volume', fmt(area * Math.abs(e.h || 0), 3) + ' m³') + '</div>' +
+        '<div class="grupo"><div class="grupo-tit">FORMA → ELEMENTO</div>' +
+        campoSel('Paredes do tipo', 'convTipo', m.doc.wallTypes.map((t) => [t.id, t.name]), app.opcoesParede.type) +
+        '<div class="linha-acoes"><button class="botao" data-conv="laje">Virar laje</button><button class="botao" data-conv="paredes">Virar paredes</button></div>' +
+        '<div class="linha-acoes"><button class="botao" data-conv="reconhecer">Reconhecer pela forma</button></div></div>' +
+        '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
+    }
     if (e.cls === 'mesh') {
       const n = m.doc.meshes?.[e.mesh]?.n || 0;
       const props = Object.entries(e.props || {}).slice(0, 8);
@@ -724,7 +763,8 @@ class UI {
         campo('Rotação (°)', 'rot', fmt(e.rot || 0, 1)) + campo('Altura sobre o nível', 'zob', fmt(e.z || 0)) +
         '<div class="grupo"><div class="grupo-tit">ORIGEM</div>' + leitura('Componente', e.def || '—') + leitura('Caminho', (e.path || '').replace(/^ROOT \/ ?/, '') || '—') +
         leitura('Triângulos', n.toLocaleString('pt-BR')) + props.map(([k, v]) => leitura(k, v)).join('') + '</div>' +
-        '<p class="sub">Na 0.3, esta peça poderá virar parede, laje ou objeto (Forma → Elemento).</p>' +
+        '<div class="grupo"><div class="grupo-tit">FORMA → ELEMENTO</div><p class="sub">Reconhece pela geometria: placa vertical fina vira parede; placa deitada fina vira laje; o resto vira forma de estudo.</p>' +
+        '<div class="linha-acoes"><button class="botao primario" data-conv="reconhecer">Reconhecer elemento</button></div></div>' +
         '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
     }
     if (e.cls === 'object') {
@@ -747,6 +787,12 @@ class UI {
     const v = (id) => box.querySelector('#' + id);
     const num = (id) => { const x = v(id); return x && x.value.trim() !== '' ? parseNum(x.value) : null; };
     box.querySelectorAll('[data-obj]').forEach((b) => (b.onclick = () => { app.opcoesObjeto.type = b.dataset.obj; this.inspetor(); }));
+    box.querySelectorAll('[data-modo-forma]').forEach((b) => (b.onclick = () => { const t = app.ferramentas.lista.forma; t.modo = b.dataset.modoForma; t.pts = []; t.dicaModo(); this.inspetor(); }));
+    box.querySelectorAll('[data-conv]').forEach((b) => (b.onclick = () => {
+      const k = b.dataset.conv;
+      if (k === 'reconhecer') app.reconhecerPecas(sel.filter((e) => e.cls === 'mesh' || e.cls === 'mass').map((e) => e.id));
+      else app.converterForma(sel[0].id, k, box.querySelector('#convTipo')?.value);
+    }));
     box.querySelectorAll('[data-acao]').forEach((b) => (b.onclick = () => {
       if (b.dataset.acao === 'apagar') app.apagarSelecao();
       if (b.dataset.acao === 'eixoReset') { m.operar('Eixo de trabalho', (d) => { d.workAxes = { origin: [0, 0], angle: 0 }; }); app.ferramentas.usar('selecionar'); }
@@ -763,6 +809,9 @@ class UI {
       ao('rot', () => mudar('Rotação', (el) => { el.rot = num('rot') ?? el.rot; }));
       ao('zob', () => mudar('Altura do objeto', (el) => { el.z = num('zob') || 0; }));
       ao('esp', (x) => mudar('Espelhar objeto', (el) => { el.mirror = x === '1'; }));
+      ao('fh', () => mudar('Altura da forma', (el) => { el.h = num('fh') ?? 0; }));
+      ao('fz', () => mudar('Base da forma', (el) => { el.z = num('fz') ?? 0; }));
+      ao('fcor', (x) => mudar('Cor da forma', (el) => { el.color = x; }));
       ao('alt', () => mudar('Altura', (el) => { el.height = num('alt'); }));
       ao('flecha', () => mudar('Curvatura', (el) => { el.bulge = num('flecha') || 0; }));
       ao('comp', () => { const L = num('comp'); if (L > 0) app.ferramentas.lista.selecionar.valor(String(L)); });

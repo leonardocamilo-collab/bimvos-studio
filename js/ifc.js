@@ -66,7 +66,7 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
   const pessoa = e(`IFCPERSON($,${str(doc.author || 'Autor')},$,$,$,$,$,$)`);
   const org = e(`IFCORGANIZATION($,'BIMVOS',$,$,$)`);
   const po = e(`IFCPERSONANDORGANIZATION(${pessoa},${org},$)`);
-  const app = e(`IFCAPPLICATION(${org},'0.2','BIMVOS Studio','BIMVOS-STUDIO')`);
+  const app = e(`IFCAPPLICATION(${org},'0.3','BIMVOS Studio','BIMVOS-STUDIO')`);
   const dono = e(`IFCOWNERHISTORY(${po},${app},$,.ADDED.,$,$,$,${agoraS})`);
   const OH = dono;
 
@@ -246,6 +246,17 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     psets(ent, 'BIMVOS_Objeto', [['Categoria', 'IFCLABEL', str(t.cat)], ['Largura', 'IFCPOSITIVELENGTHMEASURE', R(t.w)], ['Profundidade', 'IFCPOSITIVELENGTHMEASURE', R(t.d)], ['Altura', 'IFCPOSITIVELENGTHMEASURE', R(t.h)]]);
   }
 
+  // formas de estudo: proxy extrudado
+  for (const f of modelo.elementos.filter((x) => x.cls === 'mass')) {
+    if (!f.pts || f.pts.length < 3 || Math.abs(f.h || 0) < 1e-3) continue;
+    const P = pav[f.level];
+    const perfil = e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${poli(f.pts)})`);
+    const fo = forma(extrusao(perfil, Math.abs(f.h), (f.z || 0) + Math.min(0, f.h)));
+    naCamada(f, ultimaRep);
+    const ent = e(`IFCBUILDINGELEMENTPROXY(${G(f.id)},${OH},${str(f.name || 'Forma')},$,'Forma de estudo',${lugar(P.lp)},${fo},${str(f.id)},${x3 ? '$' : '.NOTDEFINED.'})`);
+    P.itens.push(ent);
+  }
+
   // peças importadas (SketchUp): IfcBuildingElementProxy em brep
   for (const o of modelo.elementos.filter((x) => x.cls === 'mesh')) {
     const g = geos.get(o.id);
@@ -271,6 +282,6 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
   const nomeArq = (doc.name || 'projeto').replace(/[^\w\-]+/g, '_') + '.ifc';
   return ['ISO-10303-21;', 'HEADER;',
     `FILE_DESCRIPTION(('ViewDefinition [${ESQUEMAS[esquema].mvd}]'),'2;1');`,
-    `FILE_NAME(${str(nomeArq)},'${agora}',(${str(doc.author || '')}),('BIMVOS'),'BIMVOS Studio 0.2','BIMVOS Studio','');`,
+    `FILE_NAME(${str(nomeArq)},'${agora}',(${str(doc.author || '')}),('BIMVOS'),'BIMVOS Studio 0.3','BIMVOS Studio','');`,
     `FILE_SCHEMA(('${ESQUEMAS[esquema].arquivo}'));`, 'ENDSEC;', 'DATA;', ...linhas, 'ENDSEC;', 'END-ISO-10303-21;', ''].join('\n');
 }

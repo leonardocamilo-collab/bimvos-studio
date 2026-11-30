@@ -375,6 +375,30 @@ export function geometriaLaje(modelo, s) {
   return { solid: mb.finalizar(30), area: Math.abs(area2d(pts)), t };
 }
 
+// ---------- forma livre (massa) ----------
+export function geometriaForma(modelo, f) {
+  if (!f.pts || f.pts.length < 3) return null;
+  const z0 = modelo.nivel(f.level).elevation + (f.z || 0);
+  const za = Math.min(z0, z0 + (f.h || 0)), zb = Math.max(z0, z0 + (f.h || 0));
+  let pts = f.pts;
+  if (area2d(pts) < 0) pts = [...pts].reverse();
+  const mb = new MalhaBuilder();
+  const plan = pts.map((p, i) => [p, pts[(i + 1) % pts.length]]);
+  if (zb - za < 1e-4) { // só a face (antes de empurrar/puxar)
+    mb.polyPlano(pts.map((p) => [p[0], p[1], za + 0.002]), [0, 0, 1]);
+    mb.polyPlano([...pts].reverse().map((p) => [p[0], p[1], za + 0.001]), [0, 0, -1]);
+    return { solid: mb.finalizar(30), plan, area: Math.abs(area2d(pts)), h: 0, pegada: pts, z0: za, z1: za };
+  }
+  mb.polyPlano(pts.map((p) => [p[0], p[1], zb]), [0, 0, 1]);
+  mb.polyPlano([...pts].reverse().map((p) => [p[0], p[1], za]), [0, 0, -1]);
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[(i + 1) % pts.length];
+    mb.poly([[p[0], p[1], za], [q[0], q[1], za], [q[0], q[1], zb], [p[0], p[1], zb]]);
+  }
+  const area = Math.abs(area2d(pts));
+  return { solid: mb.finalizar(30), plan, area, h: zb - za, volume: area * (zb - za), pegada: pts, z0: za, z1: zb };
+}
+
 // ---------- tudo ----------
 export function construirTudo(modelo) {
   const res = new Map();
@@ -392,6 +416,9 @@ export function construirTudo(modelo) {
   });
   modelo.elementos.filter((e) => e.cls === 'object').forEach((o) => {
     try { const g = geometriaObjeto(modelo, o); if (g) res.set(o.id, g); } catch (e) { console.warn('objeto', o.id, e); }
+  });
+  modelo.elementos.filter((e) => e.cls === 'mass').forEach((f) => {
+    try { const g = geometriaForma(modelo, f); if (g) res.set(f.id, g); } catch (e) { console.warn('forma', f.id, e); }
   });
   modelo.elementos.filter((e) => e.cls === 'mesh').forEach((o) => {
     try { const g = geometriaMalha(modelo, o, dadosMalha(modelo.doc, o.mesh)); if (g) res.set(o.id, g); } catch (e) { console.warn('malha', o.id, e); }
@@ -418,7 +445,8 @@ export function quantitativos(modelo, geos) {
     } else if (e.cls === 'object') {
       const t = modelo.tipoObjeto(e.type);
       linhas.push({ id: e.id, cls: 'object', tipo: t.name, nivel: modelo.nivel(e.level).name, cat: t.cat, un: 1 });
-    } else if (e.cls === 'mesh') linhas.push({ id: e.id, cls: 'mesh', tipo: e.name, nivel: modelo.nivel(e.level).name, un: 1 });
+    } else if (e.cls === 'mass' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'mass', tipo: 'Forma', nivel: modelo.nivel(e.level).name, area: g.area, volume: g.volume || 0 }); }
+    else if (e.cls === 'mesh') linhas.push({ id: e.id, cls: 'mesh', tipo: e.name, nivel: modelo.nivel(e.level).name, un: 1 });
   }
   return linhas;
 }

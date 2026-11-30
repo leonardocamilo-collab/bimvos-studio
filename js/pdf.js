@@ -40,6 +40,7 @@ function prancha(modelo, geos, nivel, op, num, total) {
     if (e.cls === 'wall') g.contorno.forEach(amplia);
     if (e.cls === 'slab') e.pts.forEach(amplia);
     if (e.cls === 'object') g.pegada.forEach(amplia);
+    if (e.cls === 'mass') e.pts.forEach(amplia);
   }
   if (!isFinite(mn[0])) { mn = [0, 0]; mx = [10, 10]; }
   const larg = mx[0] - mn[0] + 1, alt = mx[1] - mn[1] + 1;
@@ -80,6 +81,8 @@ function prancha(modelo, geos, nivel, op, num, total) {
   // esquadrias (linhas da planta da parede) e mobiliário
   c.push('0 G'); lw(0.18);
   for (const { g } of paredes) for (const [a, b] of g.plan) linha(a, b);
+  lw(0.13); cor(0.45);
+  for (const e of els.filter((x) => x.cls === 'mass')) poli(e.pts, 'S');
   lw(0.13); cor(0.25);
   for (const e of els.filter((x) => x.cls === 'object')) { const g = geos.get(e.id); if (g) for (const [a, b] of g.plan) linha(a, b); }
 

@@ -227,3 +227,6 @@ html, body {
   radial-gradient(900px 520px at 82% -4%, rgba(191, 255, 3, 0.09), transparent 62%),
   radial-gradient(820px 520px at -4% 104%, rgba(40, 170, 210, 0.08), transparent 60%),
   radial-gradient(ellipse at 50% 35%, #ffffff 0%, #f3f3f5 55%, #e8e9ec 100%); }
+
+.segmentado.largo { display: flex; margin-top: 4px; }
+.segmentado.largo button { flex: 1; padding: 6px 4px; font-size: 12px; }

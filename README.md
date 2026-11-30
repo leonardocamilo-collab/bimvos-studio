@@ -1,6 +1,6 @@
 # BIMVOS Studio
 
-Modelagem BIM no navegador, simples como desenhar. Protótipo 0.2 (30/11/2026).
+Modelagem BIM no navegador, simples como desenhar. Protótipo 0.3 (30/11/2026).
 
 **Abrir o Studio:** https://leonardocamilo-collab.github.io/bimvos-studio/
 
@@ -25,6 +25,7 @@ Também roda no GitHub Pages (Settings → Pages → branch `main`, pasta `/`).
 - Biblioteca de objetos (18), camadas, materiais com prioridade.
 - Local do projeto, norte verdadeiro, ponto de levantamento, eixo de trabalho.
 - IFC 2x3, 4 e 4.3; pranchas em PDF.
+- **0.3:** forma livre (R, L, C), empurrar/puxar (U), Forma → Elemento e reconhecer as peças do SketchUp como parede ou laje.
 - **0.2.1:** importar SketchUp (.skp, versões 4 a 2026) com o OpenSKP (MIT). Licenças em `vendor/LICENCAS.md`.
 
 O catálogo completo de ferramentas, e de onde cada uma vem, está em `docs/FERRAMENTAS.md`. O uso está em `docs/MANUAL.md` e os exercícios em `docs/CADERNO.md`.

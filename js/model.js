@@ -15,9 +15,10 @@ export const CLASSES = {
   opening: { nome: 'Abertura', ifc: 'IfcDoor / IfcWindow' },
   object: { nome: 'Objeto', ifc: 'IfcFurniture' },
   mesh: { nome: 'Peça importada', ifc: 'IfcBuildingElementProxy' },
+  mass: { nome: 'Forma', ifc: 'IfcBuildingElementProxy' },
 };
 
-export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB' };
+export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR' };
 
 // Materiais de construção, com prioridade de interseção (como no ArchiCAD: o de maior prioridade "corta" o outro)
 export const MATERIAIS_PADRAO = [
@@ -94,6 +95,7 @@ export function novoDocumento() {
       { id: 'L-LAJ', name: 'Lajes e pisos', visible: true, locked: false },
       { id: 'L-MOB', name: 'Mobiliário', visible: true, locked: false },
       { id: 'L-REF', name: 'Referência', visible: true, locked: false },
+      { id: 'L-FOR', name: 'Formas (estudo)', visible: true, locked: false },
     ],
     materials: MATERIAIS_PADRAO.map(([id, name, color, priority, category]) => ({ id, name, color, priority, category })),
     objectTypes: OBJETOS_PADRAO.map(([id, cat, name, shape, w, d, h, ifc, material]) => ({ id, cat, name, shape, w, d, h, ifc, material })),
@@ -249,6 +251,14 @@ export class Modelo {
     const id = this.novoId('OBJ');
     d.elements[id] = { id, cls: 'object', level: props.level || d.levels[0].id, type, p: [r4(p[0]), r4(p[1])], rot: props.rot || 0, z: props.z || 0,
       mirror: !!props.mirror, name: '', layer: props.layer || CAMADA_PADRAO.object };
+    return id;
+  }
+
+  // forma livre (massa de estudo): contorno no nível, extrudado de z até z + h (h pode ser negativo)
+  criarForma(d, pts, props = {}) {
+    const id = this.novoId('FOR');
+    d.elements[id] = { id, cls: 'mass', level: props.level || d.levels[0].id, pts: pts.map((p) => [r4(p[0]), r4(p[1])]),
+      z: props.z || 0, h: props.h || 0, color: props.color || '#e6e4de', name: '', layer: props.layer || CAMADA_PADRAO.mass };
     return id;
   }
 

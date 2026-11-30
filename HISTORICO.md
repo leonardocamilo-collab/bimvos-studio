@@ -2,6 +2,26 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.3.0 · 30/11/2026 · Forma livre, empurrar/puxar e Forma → Elemento
+
+Pedido do Leonardo: seguir para o próximo passo, a criatividade do SketchUp com o BIM.
+
+- **Forma** (R / L): retângulo, contorno e círculo (C), com medida digitada e encaixes nos cantos. A forma fica na camada nova **Formas (estudo)**.
+- **Empurrar/Puxar** (U), no 3D:
+  - na forma, define a altura, para cima ou para baixo;
+  - na parede, muda a altura;
+  - funciona com o mouse ou com a distância digitada, e o U logo depois de desenhar puxa a última forma.
+- **Forma → Elemento:**
+  - virar laje (espessura e topo vindos da forma);
+  - virar paredes (face de fora no contorno, cantos certos, altura da forma);
+  - reconhecer pela geometria: parede, laje ou forma.
+- **Peças do SketchUp:**
+  - **Reconhecer N peças** pelo retângulo mínimo de cada uma: a espessura escolhe o tipo, ou cria "Parede 17 cm" se nenhum tipo chega a 1 cm;
+  - a altura e o nome vêm junto.
+- Formas vão para o IFC (proxy extrudado), entram nas pranchas e têm área e volume.
+- **Testes:** `test/forma.test.js` (12 verificações).
+- **Manual e caderno:** seção Forma e Empurrar/Puxar; exercícios 12 (do croqui ao BIM) e 13 (do SketchUp ao BIM).
+
 ## 0.2.1 · 30/11/2026 · Importar SketchUp
 
 Pedido do Leonardo: olhar o clone do SketchUp no GitHub e o IngeTrazo, aproveitar o que serve e garantir o import do SketchUp.

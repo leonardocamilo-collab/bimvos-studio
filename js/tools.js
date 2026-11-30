@@ -18,6 +18,7 @@ export class Ferramentas {
       porta: new Abertura(app, 'door'), janela: new Abertura(app, 'window'), medir: new Medir(app),
       objeto: new Objeto(app), girar: new Girar(app), espelhar: new Espelhar(app), paralela: new Paralela(app),
       estender: new Estender(app), aparar: new Aparar(app), dividir: new Dividir(app), eixos: new Eixos(app),
+      forma: new Forma(app), empurrar: new Empurrar(app),
     };
     this.lista.copiar = this.lista.mover; // copiar = mover com Ctrl
   }
@@ -60,6 +61,7 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
     const g = app.geos.get(o.id);
     if (g && g.pegada) g.pegada.forEach((q) => prop(q, 'ponta', 'Canto do objeto', 2));
   }
+  for (const f of app.modelo.elementos.filter((e) => e.cls === 'mass' && e.level === nivel && app.modelo.visivel(e))) f.pts.forEach((q) => prop(q, 'ponta', 'Canto da forma', 3));
   const ucs = app.modelo.doc.workAxes || { origin: [0, 0], angle: 0 };
   prop(ucs.origin, 'ponta', 'Origem do eixo', 2);
   if (opcoes.extra) opcoes.extra.forEach((q) => prop(q, 'ponta', 'Ponto', 3));
@@ -569,6 +571,159 @@ class Objeto {
     if (k === 'f') { this.mirror = !this.mirror; return true; }
     return false;
   }
+}
+
+// ---------- forma livre (R retângulo, L contorno, C círculo) ----------
+class Forma {
+  constructor(app) { this.app = app; this.modo = 'retangulo'; this.pts = []; }
+  ativar() { this.pts = []; this.dicaModo(); }
+  desativar() { this.pts = []; this.app.temp([]); this.app.vcb('', ''); }
+  dicaModo() {
+    const t = { retangulo: 'Retângulo: dois cantos opostos · digite "6;4"', contorno: 'Contorno: clique nos cantos e feche no primeiro (ou Enter)', circulo: 'Círculo: centro e raio · digite o raio' }[this.modo];
+    this.app.dica(`Forma · ${t} · R retângulo · L contorno · C círculo · depois U para empurrar/puxar`);
+  }
+  poligono(p) {
+    if (this.modo === 'retangulo' && this.pts.length === 1) return retangulo(this.pts[0], p);
+    if (this.modo === 'circulo' && this.pts.length === 1) return circulo(this.pts[0], v2.dist(this.pts[0], p));
+    return [...this.pts, p];
+  }
+  mover(ev) {
+    const base = this.pts[this.pts.length - 1] || null;
+    const e = encaixar(this.app, ev.x, ev.y, base, { extra: this.pts });
+    if (!e) return;
+    this.ultimo = e;
+    const z = this.app.nivelAtual().elevation;
+    const segs = marcarEncaixe(this.app, e);
+    const poli = this.poligono(e.p), s2 = [];
+    for (let i = 0; i < poli.length - 1; i++) s2.push([L3(poli[i], z), L3(poli[i + 1], z)]);
+    if (poli.length > 2 && this.modo !== 'contorno') s2.push([L3(poli[poli.length - 1], z), L3(poli[0], z)]);
+    segs.push({ segs: s2, cor: e.eixo === 'x' ? COR.eixoX : e.eixo === 'y' ? COR.eixoY : COR.prev });
+    if (base) {
+      if (this.modo === 'retangulo') this.app.vcb('Lados', `${fmt(Math.abs(e.p[0] - base[0]))};${fmt(Math.abs(e.p[1] - base[1]))}`);
+      else if (this.modo === 'circulo') this.app.vcb('Raio', fmt(v2.dist(base, e.p)));
+      else this.app.vcb('Comprimento', fmt(v2.dist(base, e.p)));
+    }
+    this.app.temp(segs, e);
+  }
+  baixar(ev) {
+    const base = this.pts[this.pts.length - 1] || null;
+    const e = encaixar(this.app, ev.x, ev.y, base, { extra: this.pts });
+    if (e) this.clicar(e.p);
+  }
+  clicar(p) {
+    if (this.modo !== 'contorno' && this.pts.length === 1) { if (v2.dist(p, this.pts[0]) > 0.01) this.criar(this.poligono(p)); return; }
+    if (this.modo === 'contorno' && this.pts.length >= 3 && v2.dist(p, this.pts[0]) < 0.002) { this.criar(this.pts); return; }
+    this.pts.push(p);
+  }
+  criar(pts) {
+    if (pts.length < 3) return;
+    const m = this.app.modelo;
+    const id = m.operar('Forma', (d) => m.criarForma(d, pts, { level: this.app.nivelAtualId }));
+    this.pts = [];
+    this.app.temp([]);
+    this.app.ultimaForma = id;
+  }
+  valor(txt) {
+    const base = this.pts[this.pts.length - 1];
+    if (!base) return;
+    if (this.modo === 'circulo') { const r = parseNum(txt); if (r > 0) this.criar(circulo(base, r)); return; }
+    if (txt.includes(';')) {
+      const [a, b] = txt.split(';').map(parseNum);
+      if (isNaN(a) || isNaN(b)) return;
+      const sx = this.ultimo ? Math.sign(this.ultimo.p[0] - base[0]) || 1 : 1, sy = this.ultimo ? Math.sign(this.ultimo.p[1] - base[1]) || 1 : 1;
+      this.clicar(this.modo === 'retangulo' ? [base[0] + sx * a, base[1] + sy * b] : v2.add(base, [a, b]));
+      return;
+    }
+    const v = parseNum(txt);
+    if (v > 0 && this.ultimo) this.clicar(v2.add(base, v2.mul(v2.norm(v2.sub(this.ultimo.p, base)), v)));
+  }
+  tecla(e) {
+    const k = e.key.toLowerCase();
+    if (e.key === 'Enter' && this.modo === 'contorno') { this.criar(this.pts); return true; }
+    if (e.key === 'Escape') { if (this.pts.length) { this.pts = []; this.app.temp([]); return true; } return false; }
+    const modo = { r: 'retangulo', l: 'contorno', c: 'circulo' }[k];
+    if (modo && !e.ctrlKey && !e.metaKey) { this.modo = modo; this.pts = []; this.dicaModo(); this.app.ui.inspetor(); return true; }
+    return false;
+  }
+}
+const circulo = (c, r, n = 24) => Array.from({ length: n }, (_, i) => [c[0] + Math.cos((i / n) * Math.PI * 2) * r, c[1] + Math.sin((i / n) * Math.PI * 2) * r]);
+
+// ---------- empurrar/puxar (U): altura da forma ou da parede, no 3D ----------
+class Empurrar {
+  constructor(app) { this.app = app; }
+  ativar() {
+    this.alvo = null;
+    if (this.app.renderer.modo === 'planta') { this.app.modo('3d'); this.app.aviso('Empurrar/Puxar trabalha no 3D'); }
+    this.app.dica('Empurrar/Puxar: clique numa forma ou parede, suba ou desça o mouse e clique de novo · digite a distância');
+  }
+  desativar() { this.alvo = null; this.app.temp([]); this.app.vcb('', ''); }
+  info(id) {
+    const m = this.app.modelo, el = m.el(id);
+    if (!el || m.travado(el)) return null;
+    const z0 = m.nivel(el.level).elevation;
+    if (el.cls === 'mass') return { el, pts: el.pts, zBase: z0 + (el.z || 0), h: el.h || 0 };
+    if (el.cls === 'wall') { const g = this.app.geos.get(id); return g ? { el, pts: g.contorno, zBase: z0, h: m.alturaParede(el) } : null; }
+    return null;
+  }
+  mover(ev) {
+    const app = this.app;
+    if (!this.alvo) {
+      const id = app.renderer.escolher(ev.x, ev.y);
+      const inf = id && this.info(id);
+      app.hover(inf ? id : null);
+      if (inf) this.contorno(inf, inf.h, COR.sel); else app.temp([]);
+      return;
+    }
+    const a = this.alvo;
+    const dz = (a.y0 - ev.y) / a.ppm;
+    let h = Math.round((a.h0 + dz) * 100) / 100;
+    if (a.el.cls === 'wall') h = Math.max(0.1, h);
+    this.hNovo = h;
+    this.contorno(a, h, COR.prev);
+    app.vcb('Distância', fmt(h - a.h0));
+  }
+  contorno(inf, h, cor) {
+    const segs = [], pts = inf.pts, zt = inf.zBase + h, zb = inf.zBase;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[(i + 1) % pts.length];
+      segs.push([[p[0], p[1], zt], [q[0], q[1], zt]], [[p[0], p[1], zb], [p[0], p[1], zt]]);
+    }
+    this.app.temp([{ segs, cor }]);
+  }
+  baixar(ev) {
+    const app = this.app;
+    if (this.alvo) { this.aplicar(this.hNovo ?? this.alvo.h0); return; }
+    const id = app.renderer.escolher(ev.x, ev.y);
+    const inf = id && this.info(id);
+    if (!inf) return;
+    // pixels por metro na vertical, no ponto clicado
+    const c = inf.pts[0], zt = inf.zBase + inf.h;
+    const t0 = app.renderer.naTela([c[0], c[1], zt]), t1 = app.renderer.naTela([c[0], c[1], zt + 1]);
+    const ppm = t0 && t1 ? Math.max(4, Math.abs(t0[1] - t1[1])) : 60;
+    this.alvo = { ...inf, id, y0: ev.y, h0: inf.h, ppm };
+    this.hNovo = inf.h;
+  }
+  aplicar(h) {
+    const a = this.alvo, m = this.app.modelo;
+    if (!a) return;
+    m.operar('Empurrar/Puxar', (d) => {
+      const el = d.elements[a.id];
+      if (el.cls === 'mass') el.h = Math.round(h * 1000) / 1000;
+      else el.height = Math.max(0.1, Math.round(h * 1000) / 1000);
+    });
+    this.alvo = null;
+    this.app.temp([]); this.app.vcb('', '');
+  }
+  valor(txt) {
+    const v = parseNum(txt);
+    if (isNaN(v)) return;
+    if (this.alvo) { const sinal = (this.hNovo ?? this.alvo.h0) >= this.alvo.h0 ? 1 : -1; this.aplicar(this.alvo.h0 + sinal * v); return; }
+    // sem alvo: puxa a forma que acabou de ser desenhada (como o SketchUp, depois do retângulo)
+    const id = this.app.ultimaForma;
+    const inf = id && this.info(id);
+    if (inf) { this.alvo = { ...inf, id, h0: inf.h }; this.aplicar(inf.h + v); }
+  }
+  tecla(e) { if (e.key === 'Escape' && this.alvo) { this.alvo = null; this.app.temp([]); return true; } return false; }
 }
 
 // ---------- parede ----------

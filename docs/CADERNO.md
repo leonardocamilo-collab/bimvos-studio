@@ -1,6 +1,6 @@
 # CADERNO DE EXERCÍCIOS · BIMVOS STUDIO
 
-> Versão do caderno: 0.2 · 30/11/2026 · para o BIMVOS Studio 0.2
+> Versão do caderno: 0.3 · 30/11/2026 · para o BIMVOS Studio 0.3
 
 Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem um objetivo, os passos e como conferir. Serve para aula, curso gravado e treinamento de escritório.
 
@@ -122,6 +122,28 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 5. **Arquivo → Exportar IFC:** gere o 2x3 para a prefeitura e o 4.3 para o coordenador.
 
 **Confira:** o PDF tem uma prancha por nível com o norte girado. No visualizador IFC, o terreno tem latitude e longitude.
+
+## EXERCÍCIO 12 · DO CROQUI AO BIM (20 min)
+
+**Objetivo:** estudar o volume livre e transformar em elementos BIM.
+
+1. Novo projeto, Planta. Tecle **R** e digite `10;8` depois do primeiro clique: um retângulo de 10 × 8 m.
+2. Tecle **C** (ainda na Forma), clique ao lado e digite `2`: um círculo de 4 m de diâmetro.
+3. Tecle **U**, digite `6` e Enter: o círculo vira uma torre de 6 m. Clique no retângulo, suba o mouse e digite `3`.
+4. Selecione o retângulo. No inspetor, escolha **Alvenaria 19 cm** e clique em **Virar paredes**.
+5. Desenhe outro retângulo por cima, U `0,12` e **Virar laje**.
+
+**Confira:** 4 paredes de 3 m com a face de fora no contorno, a laje de 12 cm e a torre ainda como forma.
+
+## EXERCÍCIO 13 · DO SKETCHUP AO BIM (15 min)
+
+**Objetivo:** aproveitar um modelo do SketchUp.
+
+1. **Arquivo → Importar SketchUp** e escolha um .skp seu, de preferência com paredes e lajes como grupos separados.
+2. Veja as etiquetas no painel **Camadas** (SKP · nome). Esconda as que não interessam.
+3. Com as peças selecionadas, clique em **Reconhecer N peças**.
+4. Abra uma parede reconhecida: veja o tipo (existente ou novo, com a espessura medida) e a altura.
+5. Exporte o IFC 4: paredes e lajes vão como IfcWall e IfcSlab, e o resto como forma.
 
 ---
 

@@ -12,7 +12,7 @@ function transformar(el, f, ang = 0, esp = false) {
   if (el.cls === 'wall') {
     el.a = R2(f(el.a)); el.b = R2(f(el.b));
     if (esp) el.bulge = -(el.bulge || 0);
-  } else if (el.cls === 'slab') el.pts = el.pts.map((p) => R2(f(p)));
+  } else if (el.cls === 'slab' || el.cls === 'mass') el.pts = el.pts.map((p) => R2(f(p)));
   else if (el.cls === 'object' || el.cls === 'mesh') {
     el.p = R2(f(el.p));
     el.rot = norm360((esp ? -(el.rot || 0) : (el.rot || 0)) + (ang * 180) / Math.PI);
@@ -26,7 +26,7 @@ export function copiar(modelo, d, ids, f = (p) => p, ang = 0, esp = false) {
   const mapa = {};
   const lista = ids.map((id) => d.elements[id]).filter((e) => e && e.cls !== 'opening');
   for (const el of lista) {
-    const pref = { wall: 'PAR', slab: 'LAJ', object: 'OBJ', mesh: 'MAL' }[el.cls];
+    const pref = { wall: 'PAR', slab: 'LAJ', object: 'OBJ', mesh: 'MAL', mass: 'FOR' }[el.cls];
     const novo = JSON.parse(JSON.stringify(el));
     novo.id = modelo.novoId(pref);
     transformar(novo, f, ang, esp);
@@ -196,4 +196,122 @@ export function aparar(modelo, d, id, sClique) {
     return outra;
   }
   return true;
+}
+
+// ---------------- Forma → Elemento ----------------
+
+// tipo de parede/laje com a espessura mais próxima; se nenhum chega a 1 cm, cria um tipo novo
+export function tipoPorEspessura(d, lista, esp, rotulo, prefixo) {
+  let melhor = null;
+  for (const t of d[lista]) if (!melhor || Math.abs(t.thickness - esp) < Math.abs(melhor.thickness - esp)) melhor = t;
+  if (melhor && Math.abs(melhor.thickness - esp) <= 0.01) return melhor.id;
+  const cm = Math.round(esp * 100);
+  const id = `${prefixo}-${cm}`;
+  if (!d[lista].some((t) => t.id === id)) {
+    const base = { id, name: `${rotulo} ${cm} cm`, thickness: r4(esp), color: lista === 'wallTypes' ? '#eceae4' : '#dcdad4' };
+    if (lista === 'wallTypes') base.layers = [['Bloco cerâmico 14', r4(esp)]];
+    d[lista].push(base);
+  }
+  return id;
+}
+
+// forma → laje com o mesmo contorno; espessura = altura da forma (mín. 5 cm), topo no alto da forma
+export function formaEmLaje(modelo, d, id) {
+  const f = d.elements[id];
+  const h = Math.abs(f.h || 0), esp = Math.max(0.05, Math.min(h || 0.12, 0.6));
+  const topo = (f.z || 0) + Math.max(0, f.h || 0);
+  const nova = modelo.criarLaje(d, f.pts, { level: f.level, offset: r4(topo), type: tipoPorEspessura(d, 'slabTypes', esp, 'Laje', 'LJ') });
+  delete d.elements[id];
+  return [nova];
+}
+
+// forma → paredes nos lados do contorno, com o eixo recuado para dentro (a face de fora fica no contorno)
+export function formaEmParedes(modelo, d, id, tipo) {
+  const f = d.elements[id];
+  const t = modelo.tipoParede(tipo || d.wallTypes[0].id);
+  let pts = f.pts;
+  let area = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
+  if (area < 0) pts = [...pts].reverse(); // anti-horário: o "dentro" fica à esquerda
+  const off = t.thickness / 2, n = pts.length;
+  const lin = pts.map((a, i) => { const b = pts[(i + 1) % n]; const u = v2.norm(v2.sub(b, a)), nn = v2.perp(u); return { p: v2.add(a, v2.mul(nn, off)), u }; });
+  const cantos = lin.map((l, i) => {
+    const k = lin[(i - 1 + n) % n];
+    const den = k.u[0] * l.u[1] - k.u[1] * l.u[0];
+    if (Math.abs(den) < 1e-9) return l.p;
+    const q = v2.sub(l.p, k.p), s = (q[0] * l.u[1] - q[1] * l.u[0]) / den;
+    return v2.add(k.p, v2.mul(k.u, s));
+  });
+  const h = Math.abs(f.h || 0) > 0.05 ? r4(Math.abs(f.h)) : null;
+  const ids = cantos.map((a, i) => modelo.criarParede(d, a, cantos[(i + 1) % n], { level: f.level, type: t.id, height: h }));
+  delete d.elements[id];
+  return ids;
+}
+
+// fecho convexo (cadeia monótona) e o retângulo de menor área que o contém
+export function fechoConvexo(pts) {
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], hi = [];
+  for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 1e-12) lo.pop(); lo.push(q); }
+  for (const q of p.reverse()) { while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], q) <= 1e-12) hi.pop(); hi.push(q); }
+  return lo.slice(0, -1).concat(hi.slice(0, -1));
+}
+export function retanguloMinimo(pts) {
+  const h = fechoConvexo(pts);
+  let melhor = null;
+  for (let i = 0; i < h.length; i++) {
+    const u = v2.norm(v2.sub(h[(i + 1) % h.length], h[i]));
+    if (!isFinite(u[0])) continue;
+    const n = v2.perp(u);
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const q of h) { const a = v2.dot(q, u), b = v2.dot(q, n); a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); }
+    const ar = (a1 - a0) * (b1 - b0);
+    if (!melhor || ar < melhor.area - 1e-9) melhor = { area: ar, u, n, a0, a1, b0, b1 };
+  }
+  if (!melhor) return null;
+  const { u, n, a0, a1, b0, b1 } = melhor;
+  const P = (a, b) => v2.add(v2.mul(u, a), v2.mul(n, b));
+  const comp = a1 - a0, larg = b1 - b0;
+  // eixo ao longo do lado maior
+  return comp >= larg
+    ? { comp, larg, a: P(a0, (b0 + b1) / 2), b: P(a1, (b0 + b1) / 2), cantos: [P(a0, b0), P(a1, b0), P(a1, b1), P(a0, b1)], hull: h }
+    : { comp: larg, larg: comp, a: P((a0 + a1) / 2, b0), b: P((a0 + a1) / 2, b1), cantos: [P(a0, b0), P(a1, b0), P(a1, b1), P(a0, b1)], hull: h };
+}
+
+// reconhece uma peça (importada do SketchUp ou forma) pela geometria: parede, laje ou forma
+export function classificar(pos, zNivel) {
+  const pts = [];
+  let zmin = Infinity, zmax = -Infinity;
+  for (let i = 0; i < pos.length; i += 3) { pts.push([pos[i], pos[i + 1]]); zmin = Math.min(zmin, pos[i + 2]); zmax = Math.max(zmax, pos[i + 2]); }
+  const r = retanguloMinimo(pts);
+  if (!r) return null;
+  const alt = zmax - zmin;
+  const base = { ...r, zmin: zmin - zNivel, zmax: zmax - zNivel, alt };
+  if (r.larg <= 0.6 && alt >= 1.0 && r.comp >= r.larg * 2) return { tipo: 'parede', ...base };
+  if (alt <= 0.5 && r.larg >= alt * 3 && r.comp >= alt * 3) return { tipo: 'laje', ...base };
+  return { tipo: 'forma', ...base };
+}
+
+// aplica o reconhecimento: troca a peça pelo elemento BIM
+export function reconhecer(modelo, d, id, pos) {
+  const el = d.elements[id];
+  const zN = modelo.nivel(el.level).elevation;
+  const c = classificar(pos, zN);
+  if (!c) return null;
+  const R = (p) => [r4(p[0]), r4(p[1])];
+  let novo;
+  if (c.tipo === 'parede') {
+    const tipo = tipoPorEspessura(d, 'wallTypes', c.larg, 'Parede', 'PAR');
+    novo = modelo.criarParede(d, R(c.a), R(c.b), { level: el.level, type: tipo, height: r4(c.zmax) });
+  } else if (c.tipo === 'laje') {
+    const tipo = tipoPorEspessura(d, 'slabTypes', Math.max(0.03, c.alt), 'Laje', 'LJ');
+    novo = modelo.criarLaje(d, c.cantos.map(R), { level: el.level, type: tipo, offset: r4(c.zmax) });
+  } else {
+    novo = modelo.criarForma(d, c.hull.map(R), { level: el.level, z: r4(c.zmin), h: r4(c.alt), color: el.color });
+  }
+  const nome = el.name;
+  delete d.elements[id];
+  if (nome && d.elements[novo]) d.elements[novo].name = nome;
+  return { id: novo, tipo: c.tipo, medidas: c };
 }

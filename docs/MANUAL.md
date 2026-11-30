@@ -1,6 +1,6 @@
 # MANUAL DE USO · BIMVOS STUDIO
 
-> Versão do manual: 0.2.1 · 30/11/2026 · acompanha o BIMVOS Studio 0.2 (protótipo)
+> Versão do manual: 0.3 · 30/11/2026 · acompanha o BIMVOS Studio 0.2 (protótipo)
 
 O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você desenha como num croqui, e cada traço já é informação: o tipo da parede, o material, a área, o volume, a porta com sua medida. Dessa informação saem a planta, os quantitativos e o arquivo IFC.
 
@@ -67,6 +67,23 @@ Com uma ferramenta em uso, **digite um número** (vai direto para a caixa Medida
 
 ### Mover (M)
 Selecione, tecle M, clique no ponto base e no destino, ou digite a distância.
+
+### Forma (R) e Empurrar/Puxar (U): o estudo livre, como no SketchUp
+- **R** abre a Forma em retângulo e **L** em contorno; dentro dela, **C** troca para círculo.
+  - Retângulo: dois cantos, ou digite `8;6`.
+  - Círculo: centro e raio, ou digite o raio.
+  - Contorno: os cantos, e feche no primeiro ponto ou tecle Enter.
+- A forma nasce como uma face no nível, na camada **Formas (estudo)**.
+- **U** (Empurrar/Puxar) vai para o 3D:
+  - clique na forma, suba ou desça o mouse e clique de novo, ou digite a distância;
+  - logo depois de desenhar, basta teclar U, digitar `3` e Enter: a última forma sobe 3 m;
+  - funciona também em paredes (muda a altura).
+- No inspetor da forma: altura, base, cor, área e volume.
+
+**Forma → Elemento** (no inspetor da forma):
+- **Virar laje:** o mesmo contorno, com a espessura da forma (até 60 cm) e o topo no alto dela.
+- **Virar paredes:** uma parede por lado, do tipo escolhido, com a face de fora no contorno e a altura da forma.
+- **Reconhecer pela forma:** decide pela geometria (veja abaixo).
 
 ### Parede (W)
 1. Escolha o tipo no inspetor (alvenaria 14, alvenaria 19, drywall, concreto) e, se quiser, a altura. Vazio = até o nível de cima, ou até embaixo da laje que estiver lá.
@@ -141,7 +158,7 @@ Tudo isso vai para o IFC: o terreno com latitude e longitude, o norte e, no IFC 
 | Novo projeto | Começa do zero |
 | Abrir o exemplo | Casa térrea com sala, quartos, banheiro, varanda e um muro curvo |
 | Abrir… / Salvar (.bimvos) | O projeto inteiro num arquivo (Ctrl+S) |
-| Importar SketchUp (.skp) | Abre arquivos do SketchUp 4 ao 2026, sem precisar do SketchUp. Cada componente ou grupo vira uma peça, com a cor original, e as etiquetas viram camadas (SKP · nome). As peças entram no nível atual e já ficam selecionadas: mova, gire ou apague como qualquer elemento |
+| Importar SketchUp (.skp) | Abre arquivos do SketchUp 4 ao 2026, sem precisar do SketchUp. Cada componente ou grupo vira uma peça, com a cor original, e as etiquetas viram camadas (SKP · nome). As peças entram no nível atual e já ficam selecionadas. Depois, **Reconhecer N peças** (no inspetor) transforma cada uma: placa em pé fina (até 60 cm, com 1 m ou mais de altura) vira **parede**, com o tipo da espessura certa ou um tipo novo; placa deitada fina (até 50 cm) vira **laje**; o resto vira **forma** de estudo. O nome do SketchUp fica |
 | Exportar IFC (2x3, 4, 4.3) | Escolha a versão. Vão os pavimentos, as paredes com camadas de material, os vãos, as portas, as janelas, as lajes, os objetos, as camadas, o local, o norte, as propriedades e as quantidades. Abre no Revit, ArchiCAD, BIMcollab, Trimble Connect |
 | Pranchas em PDF (Ctrl+P) | Uma planta por nível, em A4, A3, A2 ou A1. A escala é automática ou a que você escolher. Vai com poché, esquadrias, mobiliário, norte, escala gráfica e o carimbo da BIMVOS |
 | Salvar imagem da vista | PNG do que está na tela |
@@ -161,6 +178,9 @@ O projeto também fica guardado no navegador e volta quando você abre a página
 | E | Estender | Esc | Termina / volta a Selecionar |
 | X | Aparar | P | 3D ou Planta |
 | B | Dividir | Shift+Z | Enquadrar |
+| R | Forma: retângulo (C círculo) | | |
+| L | Forma: contorno | | |
+| U | Empurrar/Puxar | | |
 | W | Parede (A = arco) | Espaço | Mover a vista |
 | S | Laje (R = retângulo) | | |
 | D | Porta (F = lado) | | |
