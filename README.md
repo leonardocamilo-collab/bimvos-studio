@@ -2,6 +2,8 @@
 
 Modelagem BIM no navegador, simples como desenhar. Protótipo 0.1 (30/11/2026).
 
+**Abrir o Studio:** https://leonardocamilo-collab.github.io/bimvos-studio/
+
 A ideia é a do plugin BIMVOS para SketchUp, como software próprio: o arquiteto modela,
 a informação vem junto (tipos, camadas, quantidades, classes IFC) e a documentação sai
 do modelo. Visual claro, silencioso e direto.

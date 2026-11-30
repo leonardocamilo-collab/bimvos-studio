@@ -13,6 +13,7 @@ Pedido do Leonardo: antes de construir, estudar os manuais e guias do SketchUp, 
   - os quatro pilares (criar, saber, documentar, gerar) em volta do documento BIM único;
   - as etapas de 0.1 a 1.0.
 - Seleção de porta/janela com contorno próprio; edição do nível na própria lista.
+- Repositório público no GitHub, com o Studio publicado pelo GitHub Pages: https://leonardocamilo-collab.github.io/bimvos-studio/
 
 ## 0.1.0 · 30/11/2026 · Base
 
