@@ -144,17 +144,21 @@ A API de um programa é o mapa honesto do que ele sabe fazer. Lemos as duas para
 | Exportar IFC 4 (Reference View) | ✅ 0.1 |
 | Exportar IFC 4.3 (ISO 16739-1:2024) | ✅ 0.2 |
 | Exportar PDF vetorial | ✅ 0.2 |
-| Importar do SketchUp | ⏭ 0.3 (ver abaixo) |
+| Importar do SketchUp (.skp, versões 4 a 2026) | ✅ 0.2.1 (OpenSKP, MIT) |
 | Importar IFC | ⏭ 0.5 (web-ifc) |
 | Importar e exportar DXF/DWG | ⏭ 0.5 |
 | Importar e exportar .3dm do Rhino | ⏭ 0.7 (rhino3dm.js) |
 
-**Importar do SketchUp, decisão:**
-- O `.skp` é um formato fechado. O SDK oficial é nativo (C) e não roda no navegador.
-- O melhor caminho é o plugin BIMVOS, que já está dentro do SketchUp e já conhece paredes, lajes, aberturas e objetos. Ele ganha o botão **Enviar ao Studio**, que grava um `.bimvos`:
-  - os elementos BIM do plugin entram como elementos do Studio, com tipos, níveis e camadas;
-  - o resto entra como forma livre.
-- Na versão desktop (1.0), dá para ler o `.skp` direto pelo SDK.
+**Importar do SketchUp, decisão (atualizada na 0.2.1):**
+- O `.skp` é um formato fechado, e o SDK oficial é nativo (C).
+- Achamos o **OpenSKP**, um leitor aberto (MIT) feito por engenharia reversa, que roda no navegador. É o mesmo leitor usado pelo IngeTrazo. Lê as versões novas (2021+, contêiner VFF) e as antigas (4 a 2020).
+- No Studio:
+  - cada componente ou grupo, por cor, vira uma **peça importada**, com a cor original, o nome e o caminho;
+  - as etiquetas viram camadas;
+  - a peça pode ser movida, girada, espelhada e copiada;
+  - vai para o IFC como IfcBuildingElementProxy.
+- Testado com 90 dos 91 arquivos de teste do OpenSKP. O que falha é um teste de estresse feito para estourar a memória.
+- Próximo passo (0.3): **Forma → Elemento**, para transformar a peça importada em parede, laje ou objeto. E o botão **Enviar ao Studio** no plugin BIMVOS, que manda os elementos já classificados.
 
 ---
 

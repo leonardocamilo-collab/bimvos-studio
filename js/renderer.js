@@ -12,12 +12,13 @@ void main(){ vNor = aNor; vPos = aPos; gl_Position = uVP * vec4(aPos, 1.0); gl_P
 const FS = `#version 300 es
 precision highp float;
 in vec3 vNor; in vec3 vPos;
-uniform vec4 uCor; uniform float uClip; uniform vec3 uPoche; uniform float uSel; uniform vec3 uSelCor; uniform vec3 uOlho;
+uniform vec4 uCor; uniform float uClip; uniform vec3 uPoche; uniform float uSel; uniform vec3 uSelCor; uniform vec3 uOlho; uniform float uDupla;
 out vec4 cor;
 void main(){
   if (vPos.z > uClip) discard;
-  if (!gl_FrontFacing) { cor = vec4(uPoche, 1.0); return; }
-  vec3 n = normalize(vNor);
+  // poché no corte; peças importadas (faces às vezes invertidas no SketchUp) aparecem dos dois lados no 3D
+  if (!gl_FrontFacing && (uDupla < 0.5 || uClip < 1e8)) { cor = vec4(uPoche, 1.0); return; }
+  vec3 n = normalize(gl_FrontFacing ? vNor : -vNor);
   vec3 l1 = normalize(vec3(-0.45, -0.6, 0.85)), l2 = normalize(vec3(0.6, 0.35, 0.45));
   float d = 0.58 + 0.34 * max(dot(n, l1), 0.0) + 0.16 * max(dot(n, l2), 0.0) + 0.06 * n.z;
   vec3 c = uCor.rgb * d;
@@ -133,7 +134,7 @@ export class Renderer {
       const pick = [((k >> 16) & 255) / 255, ((k >> 8) & 255) / 255, (k & 255) / 255, 1];
       this.itens.set(it.id, { id: it.id, k: k++, pick, cor: hexRGB(it.cor || '#eeeeee'), nivel: it.nivel, z0: it.z0,
         solid: this._malha(it.geo.solid), frame: this._malha(it.geo.frame), glass: this._malha(it.geo.glass), leaf: this._malha(it.geo.leaf),
-        sel: false, hover: false, oculto: false });
+        sel: false, hover: false, oculto: false, dupla: !!it.dupla });
     }
     this.precisa = true;
   }
@@ -278,6 +279,7 @@ export class Renderer {
       if (it.oculto) continue;
       const tint = it.sel ? 1 : it.hover ? 0.45 : 0;
       gl.uniform1f(P.u.uSel, tint);
+      if (P.u.uDupla) gl.uniform1f(P.u.uDupla, it.dupla ? 1 : 0);
       for (const [k, cor] of [['solid', it.cor], ['frame', [0.32, 0.33, 0.35]], ['leaf', [0.80, 0.70, 0.56]]]) {
         const m = it[k];
         if (!m || !m.tri) continue;

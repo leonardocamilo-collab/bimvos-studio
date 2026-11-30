@@ -13,7 +13,7 @@ function transformar(el, f, ang = 0, esp = false) {
     el.a = R2(f(el.a)); el.b = R2(f(el.b));
     if (esp) el.bulge = -(el.bulge || 0);
   } else if (el.cls === 'slab') el.pts = el.pts.map((p) => R2(f(p)));
-  else if (el.cls === 'object') {
+  else if (el.cls === 'object' || el.cls === 'mesh') {
     el.p = R2(f(el.p));
     el.rot = norm360((esp ? -(el.rot || 0) : (el.rot || 0)) + (ang * 180) / Math.PI);
     if (esp) el.mirror = !el.mirror;
@@ -26,7 +26,7 @@ export function copiar(modelo, d, ids, f = (p) => p, ang = 0, esp = false) {
   const mapa = {};
   const lista = ids.map((id) => d.elements[id]).filter((e) => e && e.cls !== 'opening');
   for (const el of lista) {
-    const pref = { wall: 'PAR', slab: 'LAJ', object: 'OBJ' }[el.cls];
+    const pref = { wall: 'PAR', slab: 'LAJ', object: 'OBJ', mesh: 'MAL' }[el.cls];
     const novo = JSON.parse(JSON.stringify(el));
     novo.id = modelo.novoId(pref);
     transformar(novo, f, ang, esp);

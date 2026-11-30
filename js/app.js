@@ -8,6 +8,7 @@ import { exportarIFC, ESQUEMAS } from './ifc.js';
 import { exportarPDF, FORMATOS, ESCALAS } from './pdf.js';
 import { fmt, parseNum, v2 } from './math.js';
 import { casaExemplo } from './exemplo.js';
+import { importarSkp } from './importar.js';
 
 const $ = (s) => document.querySelector(s);
 const ICONES = {
@@ -72,8 +73,9 @@ class App {
     for (const [id, g] of this.geos) {
       const e = this.modelo.el(id);
       const cor = e.cls === 'wall' ? this.modelo.tipoParede(e.type).color : e.cls === 'slab' ? this.modelo.tipoLaje(e.type).color
+        : e.cls === 'mesh' ? (e.color || '#e3e1dc')
         : (this.modelo.material(this.modelo.tipoObjeto(e.type).material)?.color || '#e8e6e1');
-      itens.push({ id, geo: g, cor, nivel: e.level });
+      itens.push({ id, geo: g, cor, nivel: e.level, dupla: e.cls === 'mesh' });
     }
     this.renderer.definirCena(itens);
     this.renderer.ucs = this.modelo.doc.workAxes;
@@ -368,6 +370,20 @@ class App {
       this.aviso('Projeto aberto');
     } catch (err) { this.aviso('Não abriu: ' + err.message); }
   }
+  async importarSketchUp(arquivo) {
+    this.aviso(`Lendo ${arquivo.name}…`);
+    try {
+      const bytes = new Uint8Array(await arquivo.arrayBuffer());
+      const r = await importarSkp(this.modelo, bytes, { level: this.nivelAtualId });
+      this.selecao = new Set(r.ids);
+      this.selecionar(null, true);
+      this.enquadrar();
+      this.aviso(`SketchUp importado: ${r.ids.length} peças, ${r.tris.toLocaleString('pt-BR')} triângulos, ${r.etiquetas} etiquetas`);
+    } catch (err) {
+      console.error(err);
+      this.aviso('Não foi possível ler o .skp: ' + (err.message || err));
+    }
+  }
   novo() { this.selecao.clear(); this.modelo.substituir(novoDocumento()); this.renderer.enquadrar([[-5, -5, 0], [5, 5, 3]]); }
   exemplo() { this.selecao.clear(); this.modelo.substituir(casaExemplo()); this.nivelAtualId = 'N0'; this.enquadrar(); this.aviso('Exemplo: casa térrea com varanda curva'); }
 }
@@ -409,12 +425,14 @@ class UI {
       if (a === 'novo') app.novo();
       if (a === 'exemplo') app.exemplo();
       if (a === 'abrir') $('#arquivo').click();
+      if (a === 'skp') $('#arquivoSkp').click();
       if (a === 'salvar') app.salvarArquivo();
       if (a === 'ifc') this.dialogoIFC();
       if (a === 'pdf') this.dialogoPDF();
       if (a === 'png') { app.renderer.desenhar(); app.canvas.toBlob((b) => app.baixar(app.nomeArquivo('.png'), b, 'image/png')); }
     };
     $('#arquivo').onchange = (e) => { const f = e.target.files[0]; if (f) f.text().then((t) => app.abrirArquivo(t)); e.target.value = ''; };
+    $('#arquivoSkp').onchange = (e) => { const f = e.target.files[0]; if (f) app.importarSketchUp(f); e.target.value = ''; };
     $('#bLicenca').onclick = () => $('#dlgLicenca').showModal();
     $('#bNovoNivel').onclick = () => app.modelo.operar('Novo nível', (d) => {
       const top = [...d.levels].sort((a, b) => b.elevation - a.elevation)[0];
@@ -466,7 +484,7 @@ class UI {
     // modelo
     const cont = (c) => m.elementos.filter((e) => e.cls === c).length;
     const portas = m.elementos.filter((e) => e.cls === 'opening' && m.medidasAbertura(e).kind === 'door').length;
-    $('#listaElementos').innerHTML = [['Paredes', cont('wall'), 'wall'], ['Lajes', cont('slab'), 'slab'], ['Portas', portas, 'door'], ['Janelas', cont('opening') - portas, 'window'], ['Objetos', cont('object'), 'object']]
+    $('#listaElementos').innerHTML = [['Paredes', cont('wall'), 'wall'], ['Lajes', cont('slab'), 'slab'], ['Portas', portas, 'door'], ['Janelas', cont('opening') - portas, 'window'], ['Objetos', cont('object'), 'object'], ...(cont('mesh') ? [['Peças do SketchUp', cont('mesh'), 'mesh']] : [])]
       .map(([n, k, c]) => `<li data-c="${c}"><span>${n}</span><span class="meta">${k}</span></li>`).join('');
     $('#listaElementos').querySelectorAll('li').forEach((li) => (li.onclick = () => {
       const c = li.dataset.c;
@@ -696,6 +714,17 @@ class UI {
         campo('Peitoril', 'peit', e.sill == null ? '' : fmt(e.sill), fmt(t.sill) + ' (do tipo)') +
         campo('Posição', 'pos', fmt(e.s), 'centro, desde a ponta') +
         (md.kind === 'door' ? campoSel('Abre para', 'flip', [['0', 'Um lado'], ['1', 'Outro lado']], e.flip ? '1' : '0') + campoSel('Mão', 'mao', [['esquerda', 'Esquerda'], ['direita', 'Direita']], e.hand) : '') +
+        '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
+    }
+    if (e.cls === 'mesh') {
+      const n = m.doc.meshes?.[e.mesh]?.n || 0;
+      const props = Object.entries(e.props || {}).slice(0, 8);
+      return `<h2>${esc(e.name)}</h2><p class="sub"><span class="etiqueta">IfcBuildingElementProxy</span> ${e.id} · do SketchUp</p>` +
+        campoSel('Nível', 'nivel', niveis, e.level) + camadas +
+        campo('Rotação (°)', 'rot', fmt(e.rot || 0, 1)) + campo('Altura sobre o nível', 'zob', fmt(e.z || 0)) +
+        '<div class="grupo"><div class="grupo-tit">ORIGEM</div>' + leitura('Componente', e.def || '—') + leitura('Caminho', (e.path || '').replace(/^ROOT \/ ?/, '') || '—') +
+        leitura('Triângulos', n.toLocaleString('pt-BR')) + props.map(([k, v]) => leitura(k, v)).join('') + '</div>' +
+        '<p class="sub">Na 0.3, esta peça poderá virar parede, laje ou objeto (Forma → Elemento).</p>' +
         '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
     }
     if (e.cls === 'object') {

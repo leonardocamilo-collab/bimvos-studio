@@ -84,6 +84,31 @@ export function transformador(o, z0) {
   return (x, y, z) => { const xx = x * m; return [o.p[0] + xx * c - y * s, o.p[1] + xx * s + y * c, z0 + z]; };
 }
 
+// peça importada (SketchUp): triângulos guardados no documento, postos pela mesma transformação
+export function geometriaMalha(modelo, o, dados) {
+  if (!dados) return null;
+  const z0 = modelo.nivel(o.level).elevation + (o.z || 0);
+  const T = transformador(o, z0);
+  const { pos, idx } = dados;
+  const mb = new MalhaBuilder();
+  const tris = [];
+  let mn = [Infinity, Infinity], mx = [-Infinity, -Infinity];
+  const P = new Array(pos.length / 3);
+  for (let i = 0; i < P.length; i++) {
+    const q = T(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+    P[i] = q;
+    if (q[0] < mn[0]) mn[0] = q[0]; if (q[1] < mn[1]) mn[1] = q[1]; if (q[0] > mx[0]) mx[0] = q[0]; if (q[1] > mx[1]) mx[1] = q[1];
+  }
+  for (let i = 0; i < idx.length; i += 3) {
+    const t = o.mirror ? [P[idx[i]], P[idx[i + 2]], P[idx[i + 1]]] : [P[idx[i]], P[idx[i + 1]], P[idx[i + 2]]];
+    mb.poly(t);
+    tris.push(t);
+  }
+  const g = { solid: mb.finalizar(25), tris, plan: [], L: 0 };
+  g.pegada = isFinite(mn[0]) ? [[mn[0], mn[1]], [mx[0], mn[1]], [mx[0], mx[1]], [mn[0], mx[1]]] : [];
+  return g;
+}
+
 export function pecasObjeto(t) {
   const f = FORMAS[t.shape] || ((w, d, h) => [cx(w, d, 0, h)]);
   return f(t.w, t.d, t.h);

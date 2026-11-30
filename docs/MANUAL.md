@@ -1,6 +1,6 @@
 # MANUAL DE USO · BIMVOS STUDIO
 
-> Versão do manual: 0.2 · 30/11/2026 · acompanha o BIMVOS Studio 0.2 (protótipo)
+> Versão do manual: 0.2.1 · 30/11/2026 · acompanha o BIMVOS Studio 0.2 (protótipo)
 
 O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você desenha como num croqui, e cada traço já é informação: o tipo da parede, o material, a área, o volume, a porta com sua medida. Dessa informação saem a planta, os quantitativos e o arquivo IFC.
 
@@ -141,6 +141,7 @@ Tudo isso vai para o IFC: o terreno com latitude e longitude, o norte e, no IFC 
 | Novo projeto | Começa do zero |
 | Abrir o exemplo | Casa térrea com sala, quartos, banheiro, varanda e um muro curvo |
 | Abrir… / Salvar (.bimvos) | O projeto inteiro num arquivo (Ctrl+S) |
+| Importar SketchUp (.skp) | Abre arquivos do SketchUp 4 ao 2026, sem precisar do SketchUp. Cada componente ou grupo vira uma peça, com a cor original, e as etiquetas viram camadas (SKP · nome). As peças entram no nível atual e já ficam selecionadas: mova, gire ou apague como qualquer elemento |
 | Exportar IFC (2x3, 4, 4.3) | Escolha a versão. Vão os pavimentos, as paredes com camadas de material, os vãos, as portas, as janelas, as lajes, os objetos, as camadas, o local, o norte, as propriedades e as quantidades. Abre no Revit, ArchiCAD, BIMcollab, Trimble Connect |
 | Pranchas em PDF (Ctrl+P) | Uma planta por nível, em A4, A3, A2 ou A1. A escala é automática ou a que você escolher. Vai com poché, esquadrias, mobiliário, norte, escala gráfica e o carimbo da BIMVOS |
 | Salvar imagem da vista | PNG do que está na tela |

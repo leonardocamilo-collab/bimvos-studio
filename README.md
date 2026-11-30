@@ -25,6 +25,7 @@ Também roda no GitHub Pages (Settings → Pages → branch `main`, pasta `/`).
 - Biblioteca de objetos (18), camadas, materiais com prioridade.
 - Local do projeto, norte verdadeiro, ponto de levantamento, eixo de trabalho.
 - IFC 2x3, 4 e 4.3; pranchas em PDF.
+- **0.2.1:** importar SketchUp (.skp, versões 4 a 2026) com o OpenSKP (MIT). Licenças em `vendor/LICENCAS.md`.
 
 O catálogo completo de ferramentas, e de onde cada uma vem, está em `docs/FERRAMENTAS.md`. O uso está em `docs/MANUAL.md` e os exercícios em `docs/CADERNO.md`.
 
@@ -82,6 +83,8 @@ Navegação:
 | `js/edicao.js` | Copiar, girar, espelhar, paralela, estender, aparar, dividir |
 | `js/objetos.js` | Biblioteca de objetos paramétricos |
 | `js/pdf.js` | Pranchas em PDF vetorial |
+| `js/importar.js` | Importar SketchUp (.skp) com o OpenSKP |
+| `vendor/` | Bibliotecas de terceiros empacotadas e as suas licenças |
 | `js/app.js` | Interface: topo, dock, inspetor, navegador, atalhos |
 | `test/*.test.js` | Testes: `for t in test/*.test.js; do node $t; done` |
 

@@ -14,6 +14,7 @@ export const CLASSES = {
   slab: { nome: 'Laje', ifc: 'IfcSlab' },
   opening: { nome: 'Abertura', ifc: 'IfcDoor / IfcWindow' },
   object: { nome: 'Objeto', ifc: 'IfcFurniture' },
+  mesh: { nome: 'Peça importada', ifc: 'IfcBuildingElementProxy' },
 };
 
 export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB' };

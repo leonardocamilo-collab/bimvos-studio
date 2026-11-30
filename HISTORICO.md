@@ -2,6 +2,27 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.2.1 · 30/11/2026 · Importar SketchUp
+
+Pedido do Leonardo: olhar o clone do SketchUp no GitHub e o IngeTrazo, aproveitar o que serve e garantir o import do SketchUp.
+
+- **O que achamos:**
+  - O repositório do clone não tem o código: tem só o README e a configuração, e o import .skp é trabalho futuro.
+  - O IngeTrazo (GPL-3.0) abre .skp pelo **OpenSKP**, um leitor aberto sob licença MIT.
+- **Arquivo → Importar SketchUp (.skp):**
+  - usa o OpenSKP, empacotado em `vendor/openskp.mjs` (149 KB), sem precisar do SketchUp nem do SDK;
+  - abre do SketchUp 4 ao 2026;
+  - cada componente ou grupo vira uma peça (IfcBuildingElementProxy) com cor, nome e caminho;
+  - as etiquetas viram camadas;
+  - as peças movem, giram, espelham e copiam (a cópia reaproveita a geometria, como um componente);
+  - as faces invertidas do SketchUp aparecem dos dois lados no 3D;
+  - tudo vai para o IFC e fica salvo no `.bimvos`.
+- Licenças de terceiros em `vendor/LICENCAS.md`.
+- **Testes:**
+  - 90 dos 91 arquivos de teste do OpenSKP abrem;
+  - `test/importar.test.js` cobre SketchUp 2017, 2021 e 2025: etiquetas, Z para cima, salvar e abrir, girar, copiar e IFC.
+- **Documentos:** a tabela de arquivos do manual; os clones e concorrentes em `REFERENCIAS.md`; a decisão de importação em `FERRAMENTAS.md`.
+
 ## 0.2.0 · 30/11/2026 · Projeto, edição, biblioteca, camadas, IFC 2x3/4.3 e PDF
 
 Pedido do Leonardo:

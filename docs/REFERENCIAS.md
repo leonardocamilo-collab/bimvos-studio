@@ -104,6 +104,14 @@ O BIMVOS Studio porta essa lógica para JavaScript, módulo a módulo, com os me
 
 ---
 
-## 6. As APIs (30/11/2026)
+## 6. Clones e concorrentes (30/11/2026)
+
+| Projeto | O que é | O que aproveitamos |
+|---|---|---|
+| **SketchUp-Clone** (DenisJCS) | Clone web em React e Three.js. O repositório publicado tem só o README e a configuração, sem o código (`src/` não está lá). O import .skp aparece como trabalho futuro | Nenhum código. A lista de ferramentas confirma a ordem da 0.3: linha, retângulo, círculo, polígono, empurrar/puxar, escala |
+| **IngeTrazo** (ingetrazo.com) | Modelador livre para desktop (Python, Qt e Rust), sob GPL-3.0. Tem BIM opcional com 16 classes IFC, terreno com satélite e drone, láminas em PDF com cotas, biblioteca de 1.510 componentes, assistente de IA e ponte MCP. Abre .skp pelo OpenSKP | Só estudo: a GPL não deixa usar o código num produto fechado. Boas ideias para o roteiro: terreno com imagem de satélite e pontos de topografia (0.6), ponte MCP para o Claude modelar junto (0.7), biblioteca grande on-line |
+| **OpenSKP** (iamahsanmehmood) | Leitor e gravador de .skp aberto, MIT, em TypeScript, Python, .NET, Dart, C++ e Rust | ✅ Usamos no Studio para importar .skp (0.2.1). Grava .skp das versões 2013 a 2020: exportar .skp fica possível numa próxima versão |
+
+## 7. As APIs (30/11/2026)
 
 O estudo das APIs do SketchUp (Ruby) e do ArchiCAD, classe por classe, virou o catálogo `docs/FERRAMENTAS.md`, com o status e a versão de cada ferramenta.

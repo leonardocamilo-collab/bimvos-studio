@@ -246,6 +246,19 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     psets(ent, 'BIMVOS_Objeto', [['Categoria', 'IFCLABEL', str(t.cat)], ['Largura', 'IFCPOSITIVELENGTHMEASURE', R(t.w)], ['Profundidade', 'IFCPOSITIVELENGTHMEASURE', R(t.d)], ['Altura', 'IFCPOSITIVELENGTHMEASURE', R(t.h)]]);
   }
 
+  // peças importadas (SketchUp): IfcBuildingElementProxy em brep
+  for (const o of modelo.elementos.filter((x) => x.cls === 'mesh')) {
+    const g = geos.get(o.id);
+    if (!g || !g.tris || !g.tris.length) continue;
+    const P = pav[o.level];
+    const z = modelo.nivel(o.level).elevation;
+    const fo = forma(brep(g.tris.map((f) => f.map((p) => [p[0], p[1], p[2] - z]))), 'Brep');
+    naCamada(o, ultimaRep);
+    const ent = e(`IFCBUILDINGELEMENTPROXY(${G(o.id)},${OH},${str(o.name)},$,${str(o.def || 'SketchUp')},${lugar(P.lp)},${fo},${str(o.id)},${x3 ? '$' : '.NOTDEFINED.'})`);
+    P.itens.push(ent);
+    psets(ent, 'BIMVOS_Origem', [['Origem', 'IFCLABEL', str('SketchUp')], ['Componente', 'IFCLABEL', str(o.def || '')], ['Caminho', 'IFCLABEL', str((o.path || '').slice(0, 250))]]);
+  }
+
   for (const [id, P] of Object.entries(pav)) {
     if (P.itens.length) e(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${G('cont-' + id)},${OH},$,$,(${P.itens.join(',')}),${P.ent})`);
   }
