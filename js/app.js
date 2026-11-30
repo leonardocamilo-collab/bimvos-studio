@@ -410,12 +410,22 @@ class UI {
     this.inspetor();
   }
 
+  // edição no próprio item da lista (nome e cota), sem janelas do navegador
   editarNivel(id) {
     const m = this.app.modelo, l = m.nivel(id);
-    const nome = prompt('Nome do nível', l.name);
-    if (nome == null) return;
-    const el = parseNum(prompt('Cota do nível (m)', fmt(l.elevation)));
-    m.operar('Editar nível', (d) => { const x = d.levels.find((v) => v.id === id); x.name = nome.trim() || x.name; if (!isNaN(el)) x.elevation = el; });
+    const li = document.querySelector(`#listaNiveis li[data-n="${id}"]`);
+    if (!li) return;
+    li.onclick = null;
+    li.innerHTML = `<input class="ed-nome" value="${esc(l.name)}" aria-label="Nome do nível"><input class="ed-cota" value="${fmt(l.elevation)}" aria-label="Cota do nível">`;
+    const [n, c] = li.querySelectorAll('input');
+    n.focus(); n.select();
+    const salvar = () => {
+      const el = parseNum(c.value);
+      m.operar('Editar nível', (d) => { const x = d.levels.find((v) => v.id === id); x.name = n.value.trim() || x.name; if (!isNaN(el)) x.elevation = el; });
+      this.atualizar();
+    };
+    li.onkeydown = (e) => { if (e.key === 'Enter') salvar(); if (e.key === 'Escape') this.atualizar(); e.stopPropagation(); };
+    li.addEventListener('focusout', () => setTimeout(() => { if (!li.contains(document.activeElement)) salvar(); }, 0));
   }
 
   // ---------- inspetor ----------

@@ -82,6 +82,8 @@ canvas#vista { width: 100%; height: 100%; display: block; touch-action: none; }
 .lista li:hover { background: rgba(0, 0, 0, 0.04); }
 .lista li.ativo { background: var(--marca); color: #fff; }
 .lista li.ativo .meta { color: var(--lima); }
+.lista input { min-width: 0; border: 1px solid var(--borda); border-radius: 6px; padding: 3px 6px; background: #fff; }
+.lista .ed-nome { flex: 1; } .lista .ed-cota { width: 64px; text-align: right; }
 .lista .meta { color: var(--texto-3); font-variant-numeric: tabular-nums; font-size: 12px; }
 .quant { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 0 8px; font-variant-numeric: tabular-nums; }
 .quant .q-rot { color: var(--texto-2); }
