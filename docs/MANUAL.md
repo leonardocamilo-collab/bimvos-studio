@@ -1,6 +1,6 @@
 # MANUAL DE USO · BIMVOS STUDIO
 
-> Versão do manual: 0.3.1 · 30/11/2026 · acompanha o BIMVOS Studio 0.2 (protótipo)
+> Versão do manual: 0.4 · 30/11/2026 · acompanha o BIMVOS Studio 0.2 (protótipo)
 
 O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você desenha como num croqui, e cada traço já é informação: o tipo da parede, o material, a área, o volume, a porta com sua medida. Dessa informação saem a planta, os quantitativos e o arquivo IFC.
 
@@ -12,7 +12,7 @@ O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você des
 |---|---|---|
 | **Barra de cima** | Topo | Nome do projeto, 3D ou Planta, nível em que você trabalha, desfazer e refazer, menus Projeto e Arquivo, licença |
 | **Barra de edição** | Abaixo do topo, no centro | Aparece quando há algo selecionado: mover, copiar, girar, espelhar, paralela, estender, aparar, dividir, apagar |
-| **Painel do projeto** | Esquerda | Níveis, camadas, contagem dos elementos (clique para selecionar todos de uma classe) e quantitativos ao vivo |
+| **Painel do projeto** | Esquerda | Mapa do Projeto (plantas, cortes, fachadas, 3D e vistas salvas), camadas, ambientes, contagem dos elementos e quantitativos ao vivo |
 | **Dock** | Embaixo, no centro | As ferramentas de criar. A letra no canto é o atalho |
 | **Rosa dos ventos** | Embaixo, à direita | Aponta o norte verdadeiro, em planta e em 3D |
 | **Inspetor** | Direita | Aparece quando há algo selecionado ou uma ferramenta ativa: tipo, medidas, quantidades |
@@ -133,6 +133,34 @@ Selecione, tecle M, clique no ponto base e no destino, ou digite a distância.
 ### Medir (T)
 Clique em dois pontos: a distância aparece no aviso e na caixa Medida.
 
+## 4c. VISTAS: MAPA DO PROJETO, CORTES, FACHADAS E COTAS
+
+### Mapa do Projeto (painel da esquerda, no alto), como o Navegador do ArchiCAD
+- **Plantas · níveis:**
+  - um clique abre a planta do nível;
+  - na planta aberta, **dois cliques** editam o nome e a cota;
+  - o **+** do grupo cria um nível novo.
+- **Cortes e fachadas:**
+  - os cortes que você desenhou e as **quatro fachadas**, que o Studio gera sozinho a partir da caixa do modelo;
+  - as fachadas são nomeadas pelo norte verdadeiro (Sul, Leste, Norte, Oeste).
+- **3D:**
+  - a perspectiva e as **vistas salvas**;
+  - o **+** do título do Mapa salva a câmera 3D atual como "Vista N".
+
+### Corte (N)
+- Na planta, clique no começo e no fim da linha. As setas mostram para onde se olha, e **F** inverte.
+- Abra o corte pelo Mapa do Projeto ou pelo botão **Abrir o corte** do inspetor.
+- O corte é **vivo**: o que o plano atravessa aparece cheio (poché) e o resto aparece em vista. Qualquer mudança no modelo já aparece nele.
+- **Linhas de nível** com nome e cota ficam à direita.
+- Arraste para mover e use a roda para dar zoom. **Shift+Z** enquadra.
+- As fachadas são cortes que não cortam: mostram o edifício inteiro de fora.
+
+### Cota (H): presa ao modelo
+- Clique nos dois pontos e depois no afastamento, ou digite o afastamento.
+- A cota encaixa em pontas de parede, centros de pilar e **bordas de vão**, e fica **presa** a eles: se a parede crescer ou a porta andar, a cota acompanha sozinha.
+- **Cotar a parede** (no inspetor da parede) faz a cadeia completa: cada trecho entre os vãos e a cota total, mais afastada.
+- Clique na linha da cota para selecionar; o inspetor mostra o afastamento e se ela está presa.
+
 ## 5. EDITAR
 
 Selecione e use a barra de edição, ou tecle o atalho.
@@ -181,7 +209,7 @@ Tudo isso vai para o IFC: o terreno com latitude e longitude, o norte e, no IFC 
 | Abrir… / Salvar (.bimvos) | O projeto inteiro num arquivo (Ctrl+S) |
 | Importar SketchUp (.skp) | Abre arquivos do SketchUp 4 ao 2026, sem precisar do SketchUp. Cada componente ou grupo vira uma peça, com a cor original, e as etiquetas viram camadas (SKP · nome). As peças entram no nível atual e já ficam selecionadas. Depois, **Reconhecer N peças** (no inspetor) transforma cada uma: placa em pé fina (até 60 cm, com 1 m ou mais de altura) vira **parede**, com o tipo da espessura certa ou um tipo novo; placa deitada fina (até 50 cm) vira **laje**; o resto vira **forma** de estudo. O nome do SketchUp fica |
 | Exportar IFC (2x3, 4, 4.3) | Escolha a versão. Vão os pavimentos, as paredes com camadas de material, os vãos, as portas, as janelas, as lajes, os objetos, as camadas, o local, o norte, as propriedades e as quantidades. Abre no Revit, ArchiCAD, BIMcollab, Trimble Connect |
-| Pranchas em PDF (Ctrl+P) | Uma planta por nível, em A4, A3, A2 ou A1. A escala é automática ou a que você escolher. Vai com poché, esquadrias, mobiliário, norte, escala gráfica e o carimbo da BIMVOS |
+| Pranchas em PDF (Ctrl+P) | Uma planta por nível e uma prancha por corte ou fachada escolhida, em A4, A3, A2 ou A1. A escala é automática ou a que você escolher. As plantas são vetoriais, com poché, esquadrias, mobiliário, ambientes, cotas, linhas de corte, norte e escala gráfica. Os cortes e fachadas vão desenhados a 200 dpi, em escala exata, com as linhas de nível. Todas levam o carimbo da BIMVOS |
 | Salvar imagem da vista | PNG do que está na tela |
 
 O projeto também fica guardado no navegador e volta quando você abre a página de novo.
@@ -205,6 +233,8 @@ O projeto também fica guardado no navegador e volta quando você abre a página
 | I | Pilar (R gira) | | |
 | G | Viga | | |
 | Z | Ambiente (L contorno) | | |
+| H | Cota (presa ao modelo) | | |
+| N | Corte (F inverte o lado) | | |
 | W | Parede (A = arco) | Espaço | Mover a vista |
 | S | Laje (R = retângulo) | | |
 | D | Porta (F = lado) | | |

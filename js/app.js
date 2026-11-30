@@ -2,9 +2,12 @@
 
 import { Modelo, novoDocumento, CLASSES, CATEGORIAS_AMBIENTE } from './model.js';
 import { pontoRotulo, detectarAmbiente } from './ambientes.js';
+import { camCorte, fachadasAuto, resolverCota, desenhoCota, cotarParede } from './vistas.js';
+import { simboloCorte } from './tools.js';
 const detectarAmbienteApp = (obs, p) => detectarAmbiente(obs, p, obs.flat());
 import { construirTudo, quantitativos, caminho } from './geom.js';
 import { Renderer } from './renderer.js';
+import { FORMATOS as FORMATOS_PDF } from './pdf.js';
 import { Ferramentas } from './tools.js';
 import { exportarIFC, ESQUEMAS } from './ifc.js';
 import { exportarPDF, FORMATOS, ESCALAS } from './pdf.js';
@@ -31,6 +34,8 @@ const ICONES = {
   estender: '<path d="M3 12h11M20 4v16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14 12h5M16 9.5l3 2.5-3 2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="1.5 1.5"/>',
   aparar: '<path d="M8 4v16M3 12h5M16 12h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8 12h8" stroke="currentColor" stroke-width="1.4" stroke-dasharray="1.5 2"/><circle cx="12" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M13.3 8.5L15 11M10.7 8.5L9 11" stroke="currentColor" stroke-width="1.3"/>',
   dividir: '<path d="M3 12h7M14 12h7M12 6v12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  cota: '<path d="M4 8v8M20 8v8M4 12h16M7 10.5l-3 1.5 3 1.5M17 10.5l3 1.5-3 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  corte: '<path d="M5 4v16M19 4v16" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2"/><path d="M5 4h4M5 20h4M19 4h-4M19 20h-4M9 4l-2-2M9 20l-2 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
   pilar: '<path d="M8 3h8v18H8zM6 3h12M6 21h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
   viga: '<path d="M3 9h18v5H3zM5 14v6M19 14v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
   ambiente: '<path d="M4 4h16v16H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 10h8M8 14h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
@@ -38,13 +43,13 @@ const ICONES = {
   empurrar: '<path d="M4 15l8 4 8-4M4 15V11l8-4 8 4v4M12 3v8M9 6l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
   apagar: '<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
 };
-const DOCK = [['selecionar', 'Selecionar', 'V'], '|', ['forma', 'Forma', 'R'], ['empurrar', 'Puxar', 'U'], '|', ['parede', 'Parede', 'W'], ['pilar', 'Pilar', 'I'], ['viga', 'Viga', 'G'], ['laje', 'Laje', 'S'], ['porta', 'Porta', 'D'], ['janela', 'Janela', 'J'], ['objeto', 'Objeto', 'O'], ['ambiente', 'Ambiente', 'Z'], '|', ['medir', 'Medir', 'T'], ['eixos', 'Eixo', 'Y']];
+const DOCK = [['selecionar', 'Selecionar', 'V'], '|', ['forma', 'Forma', 'R'], ['empurrar', 'Puxar', 'U'], '|', ['parede', 'Parede', 'W'], ['pilar', 'Pilar', 'I'], ['viga', 'Viga', 'G'], ['laje', 'Laje', 'S'], ['porta', 'Porta', 'D'], ['janela', 'Janela', 'J'], ['objeto', 'Objeto', 'O'], ['ambiente', 'Ambiente', 'Z'], '|', ['cota', 'Cota', 'H'], ['corte', 'Corte', 'N'], ['medir', 'Medir', 'T'], ['eixos', 'Eixo', 'Y']];
 // barra de edição: aparece com algo selecionado ou com uma ferramenta de edição ativa
 const EDICAO = [['mover', 'Mover', 'M'], ['copiar', 'Copiar', 'C'], ['girar', 'Girar', 'Q'], ['espelhar', 'Espelhar', 'K'], '|',
   ['paralela', 'Paralela', 'F'], ['estender', 'Estender', 'E'], ['aparar', 'Aparar', 'X'], ['dividir', 'Dividir', 'B'], '|', ['apagar', 'Apagar', 'Del']];
 const FERR_EDICAO = new Set(['mover', 'copiar', 'girar', 'espelhar', 'paralela', 'estender', 'aparar', 'dividir']);
 const ATALHOS = { v: 'selecionar', m: 'mover', c: 'copiar', w: 'parede', s: 'laje', d: 'porta', j: 'janela', o: 'objeto', t: 'medir', y: 'eixos',
-  q: 'girar', k: 'espelhar', f: 'paralela', e: 'estender', x: 'aparar', b: 'dividir', r: 'forma', l: 'forma', u: 'empurrar', i: 'pilar', g: 'viga', z: 'ambiente' };
+  q: 'girar', k: 'espelhar', f: 'paralela', e: 'estender', x: 'aparar', b: 'dividir', r: 'forma', l: 'forma', u: 'empurrar', i: 'pilar', g: 'viga', z: 'ambiente', h: 'cota', n: 'corte' };
 const CHAVE_LOCAL = 'bimvos-studio:projeto';
 
 class App {
@@ -80,6 +85,20 @@ class App {
     for (const id of [...this.selecao]) if (!ids.has(id)) this.selecao.delete(id);
     if (!this.modelo.doc.levels.some((l) => l.id === this.nivelAtualId)) this.nivelAtualId = this.modelo.doc.levels[0].id;
     this.geos = construirTudo(this.modelo);
+    this.renderer.definirCena(this.itensCena());
+    this.renderer.ucs = this.modelo.doc.workAxes;
+    // aberturas: selecionáveis pela esquadria dentro da parede (o clique na esquadria seleciona a abertura)
+    this.mapaAberturas();
+    this.aplicarVisibilidade();
+    this.marcarSelecao();
+    this.ui.atualizar();
+    if (!inicio) salvarLocal(this.modelo.doc);
+    $('#vazio').style.display = this.modelo.elementos.length ? 'none' : '';
+    this.pedirDesenho();
+  }
+
+  // itens do renderizador: geometria, cor, nível
+  itensCena() {
     const itens = [];
     for (const [id, g] of this.geos) {
       const e = this.modelo.el(id);
@@ -91,16 +110,7 @@ class App {
         : (this.modelo.material(this.modelo.tipoObjeto(e.type).material)?.color || '#e8e6e1');
       itens.push({ id, geo: g, cor, nivel: e.level, dupla: e.cls === 'mesh' || (e.cls === 'mass' && !(Math.abs(e.h || 0) > 1e-4)) });
     }
-    this.renderer.definirCena(itens);
-    this.renderer.ucs = this.modelo.doc.workAxes;
-    // aberturas: selecionáveis pela esquadria dentro da parede (o clique na esquadria seleciona a abertura)
-    this.mapaAberturas();
-    this.aplicarVisibilidade();
-    this.marcarSelecao();
-    this.ui.atualizar();
-    if (!inicio) salvarLocal(this.modelo.doc);
-    $('#vazio').style.display = this.modelo.elementos.length ? 'none' : '';
-    this.pedirDesenho();
+    return itens;
   }
 
   // a esquadria é desenhada junto da parede; guardamos onde está cada uma para escolher no clique
@@ -145,15 +155,68 @@ class App {
       const g = this.geos.get(it.id);
       if (planta && !it.oculto && g && g.plan) segs.push(...g.plan);
     }
+    if (planta) {
+      // símbolos de corte (em todos os níveis) e cotas do nível
+      for (const e of this.modelo.elementos) {
+        if (!this.modelo.visivel(e)) continue;
+        if (e.cls === 'section') segs.push(...simboloCorte(e.a, e.b, 0).map(([p, q]) => [p, q]));
+        if (e.cls === 'dim' && e.level === this.nivelAtualId) { const [pa, pb] = resolverCota(this.modelo, e), dc = desenhoCota(pa, pb, e.off); if (dc) segs.push(...dc.segs); }
+      }
+    }
     this.renderer.definirPlanta(segs, nv.elevation + 1.21);
+    // no corte: linhas de nível
+    if (this.renderer.modo === 'corte') this.linhasNivelCorte();
     this.marcarSelecao?.();
     this.pedirDesenho();
   }
 
   modo(m) {
     this.renderer.modo = m;
+    if (m !== 'corte') this.vistaAtual = null;
     document.querySelectorAll('.segmentado button').forEach((b) => b.classList.toggle('ativo', b.dataset.modo === m));
     this.aplicarVisibilidade();
+    this.ui?.atualizar();
+  }
+
+  // todas as vistas de corte: os cortes desenhados e as quatro fachadas automáticas
+  secoes() {
+    const cs = this.modelo.elementos.filter((e) => e.cls === 'section');
+    return cs.concat(fachadasAuto(this.caixa(), this.modelo.doc.project?.northAngle || 0));
+  }
+
+  abrirCorte(id) {
+    const s = this.secoes().find((x) => x.id === id);
+    if (!s) return;
+    const c = camCorte(s);
+    Object.assign(this.renderer.cam3, c);
+    this.vistaAtual = { id, nome: s.name };
+    this.renderer.modo = 'corte';
+    document.querySelectorAll('.segmentado button').forEach((b) => b.classList.remove('ativo'));
+    this.renderer.enquadrarCorte(this.caixa() || [[-5, -5, 0], [5, 5, 3]]);
+    if (this.ferramentas.nomeAtual !== 'selecionar') this.ferramentas.usar('selecionar');
+    this.aplicarVisibilidade();
+    this.ui.atualizar();
+    this.aviso(s.name);
+  }
+
+  // linhas e cotas de nível no corte (vão de ponta a ponta do modelo projetado)
+  linhasNivelCorte() {
+    const cx = this.caixa();
+    const c = this.renderer.cam3, u = [c.n[1], -c.n[0]];
+    if (!cx) { this.renderer.fixas3d = []; return; }
+    let s0 = Infinity, s1 = -Infinity;
+    for (const x of [cx[0][0], cx[1][0]]) for (const y of [cx[0][1], cx[1][1]]) { const s = (x - c.o[0]) * u[0] + (y - c.o[1]) * u[1]; s0 = Math.min(s0, s); s1 = Math.max(s1, s); }
+    s0 -= 1; s1 += 1.6;
+    const P = (s, z) => [c.o[0] + u[0] * s, c.o[1] + u[1] * s, z];
+    // um pouco à frente do plano, para ficar por cima
+    const f = (p) => [p[0] - c.n[0] * 0.05, p[1] - c.n[1] * 0.05, p[2]];
+    const segs = [];
+    this.niveisCorte = [];
+    for (const l of this.modelo.niveisOrdenados()) {
+      for (let s = s0; s < s1; s += 0.5) segs.push([f(P(s, l.elevation)), f(P(Math.min(s + 0.3, s1), l.elevation))]);
+      this.niveisCorte.push({ p: f(P(s1, l.elevation)), nome: l.name, cota: l.elevation });
+    }
+    this.renderer.fixas3d = [{ segs, cor: [0.1, 0.45, 0.85, 0.7] }];
   }
 
   mudarNivel(id) {
@@ -250,18 +313,36 @@ class App {
     if (el) el.style.setProperty('--ang', ang.toFixed(1) + 'deg');
   }
 
-  // nome e área de cada ambiente, na planta
+  // textos sobre a vista: ambientes, cotas e letras de corte na planta; níveis no corte
   rotulosAmbientes() {
     const box = $('#rotulosAmb');
     if (!box) return;
-    const planta = this.renderer.modo === 'planta';
-    const zs = planta ? this.modelo.elementos.filter((e) => e.cls === 'zone' && e.level === this.nivelAtualId && this.modelo.visivel(e)) : [];
-    const z = this.nivelAtual().elevation;
-    box.innerHTML = zs.map((e) => {
-      const c = pontoRotulo(e.pts), t = this.renderer.naTela([c[0], c[1], z]), g = this.geos.get(e.id);
-      if (!t) return '';
-      return `<div class="rot-amb${this.selecao.has(e.id) ? ' sel' : ''}" style="left:${t[0]}px;top:${t[1]}px"><b>${esc(e.name)}</b><span>${fmt(g ? g.area : 0)} m²</span></div>`;
-    }).join('');
+    const modo = this.renderer.modo, planta = modo === 'planta', m = this.modelo;
+    const z = this.nivelAtual().elevation, h = [];
+    if (planta) {
+      for (const e of m.elementos) {
+        if (!m.visivel(e)) continue;
+        if (e.cls === 'zone' && e.level === this.nivelAtualId) {
+          const c = pontoRotulo(e.pts), t = this.renderer.naTela([c[0], c[1], z]), g = this.geos.get(e.id);
+          if (t) h.push(`<div class="rot-amb${this.selecao.has(e.id) ? ' sel' : ''}" style="left:${t[0]}px;top:${t[1]}px"><b>${esc(e.name)}</b><span>${fmt(g ? g.area : 0)} m²</span></div>`);
+        }
+        if (e.cls === 'dim' && e.level === this.nivelAtualId) {
+          const [pa, pb] = resolverCota(m, e), dc = desenhoCota(pa, pb, e.off);
+          if (!dc) continue;
+          const t = this.renderer.naTela([dc.texto[0], dc.texto[1], z]);
+          if (t) h.push(`<div class="rot-cota${this.selecao.has(e.id) ? ' sel' : ''}" style="left:${t[0]}px;top:${t[1]}px;transform:translate(-50%,-50%) rotate(${(-dc.ang * 180 / Math.PI).toFixed(2)}deg)">${fmt(dc.valor)}</div>`);
+        }
+        if (e.cls === 'section') {
+          for (const p of [e.a, e.b]) { const t = this.renderer.naTela([p[0], p[1], z]); if (t) h.push(`<div class="rot-corte" style="left:${t[0]}px;top:${t[1]}px">${esc(e.letra || '')}</div>`); }
+        }
+      }
+    } else if (modo === 'corte') {
+      for (const l of this.niveisCorte || []) {
+        const t = this.renderer.naTela(l.p);
+        if (t) h.push(`<div class="rot-nivel" style="left:${t[0]}px;top:${t[1]}px"><b>${esc(l.nome)}</b><span>${l.cota >= 0 ? '+' : ''}${fmt(l.cota)}</span></div>`);
+      }
+    }
+    box.innerHTML = h.join('');
   }
 
   loop() {
@@ -290,7 +371,7 @@ class App {
       cv.setPointerCapture(e.pointerId);
       const p = pos(e);
       this.ultimoClique = [p.x, p.y];
-      const planta = this.renderer.modo === 'planta';
+      const planta = this.renderer.modo !== '3d';
       if (e.button === 1 || e.button === 2 || espaco || (e.button === 0 && e.altKey)) {
         nav = { x: e.clientX, y: e.clientY, tipo: (e.button === 1 || espaco || planta) ? 'pan' : 'orbita' };
         if (e.button === 0 && e.altKey && !planta) nav.tipo = 'orbita';
@@ -363,7 +444,8 @@ class App {
       const k = e.key.toLowerCase();
       if (ATALHOS[k] && !mod && !e.shiftKey) { if (ATALHOS[k] === 'forma') this.ferramentas.lista.forma.modo = k === 'l' ? 'contorno' : 'retangulo'; this.ferramentas.usar(ATALHOS[k]); return; }
       if (k === 'p' && !mod) { this.modo(this.renderer.modo === 'planta' ? '3d' : 'planta'); return; }
-      if (k === 'z' && e.shiftKey) { this.enquadrar(); return; }
+      if (e.key === 'Home' && this.renderer.modo === 'corte') { this.renderer.enquadrarCorte(this.caixa()); return; }
+      if (k === 'z' && e.shiftKey) { if (this.renderer.modo === 'corte') this.renderer.enquadrarCorte(this.caixa()); else this.enquadrar(); return; }
     });
     window.addEventListener('keyup', (e) => { if (e.key === ' ') espaco = false; });
   }
@@ -384,10 +466,47 @@ class App {
     this.baixar(this.nomeArquivo(suf + '.ifc'), txt, 'application/x-step');
     this.aviso(`${ESQUEMAS[esquema].nome} exportado`);
   }
-  exportarPDF(op) {
+  async exportarPDF(op) {
+    if (op.cortesIds?.length) {
+      this.aviso('Desenhando os cortes e fachadas…');
+      op.cortes = [];
+      for (const id of op.cortesIds) { const img = await this.imagemCorte(id, op); if (img) op.cortes.push(img); }
+    }
     const r = exportarPDF(this.modelo, this.geos, op);
     this.baixar(this.nomeArquivo('_pranchas.pdf'), r.bytes, 'application/pdf');
     this.aviso(`${r.paginas} prancha${r.paginas > 1 ? 's' : ''} em PDF`);
+  }
+
+  // corte/fachada em escala, renderizado fora da tela a 200 dpi e guardado em JPEG para a prancha
+  async imagemCorte(id, op) {
+    const s = this.secoes().find((x) => x.id === id), cx = this.caixa();
+    if (!s || !cx) return null;
+    const cam = camCorte(s), u = [cam.n[1], -cam.n[0]];
+    let s0 = Infinity, s1 = -Infinity;
+    for (const x of [cx[0][0], cx[1][0]]) for (const y of [cx[0][1], cx[1][1]]) { const v = (x - cam.o[0]) * u[0] + (y - cam.o[1]) * u[1]; s0 = Math.min(s0, v); s1 = Math.max(s1, v); }
+    s0 -= 0.6; s1 += 0.6;
+    const z0 = Math.min(cx[0][2], 0) - 0.4, z1 = cx[1][2] + 0.4;
+    const [W, H] = FORMATOS_PDF[op.formato] || FORMATOS_PDF.A3;
+    const larg = W - 2 * 15 - 40, alt = H - 2 * 15 - 34 - 25;
+    const escala = op.escala || [25, 50, 75, 100, 125, 200, 250, 500].find((e) => ((s1 - s0) * 1000) / e <= larg && ((z1 - z0) * 1000) / e <= alt) || 500;
+    const pxmm = 200 / 25.4, wpx = Math.round(((s1 - s0) * 1000 / escala) * pxmm), hpx = Math.round(((z1 - z0) * 1000 / escala) * pxmm);
+    const cv = document.createElement('canvas');
+    cv.width = wpx; cv.height = hpx;
+    const r = new Renderer(cv);
+    r.W = wpx; r.H = hpx; r.dpr = 1; cv.width = wpx; cv.height = hpx;
+    r.modo = 'corte'; r.mostrarGrade = false;
+    Object.assign(r.cam3, cam, { centro: [(s0 + s1) / 2, (z0 + z1) / 2], escala: (s1 - s0) / wpx });
+    r.definirCena(this.itensCena());
+    for (const it of r.itens.values()) { const el = this.modelo.el(it.id) || {}; it.oculto = !this.modelo.visivel(el) || el.cls === 'zone'; }
+    r.desenhar();
+    const c2 = document.createElement('canvas');
+    c2.width = wpx; c2.height = hpx;
+    const ctx = c2.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, wpx, hpx); ctx.drawImage(cv, 0, 0);
+    r.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    const blob = await new Promise((ok) => c2.toBlob(ok, 'image/jpeg', 0.9));
+    const jpeg = new Uint8Array(await blob.arrayBuffer());
+    return { nome: s.name, jpeg, wpx, hpx, larguraM: s1 - s0, alturaM: z1 - z0, escala, z0, niveis: this.modelo.niveisOrdenados().map((l) => ({ nome: l.name, cota: l.elevation })) };
   }
   abrirArquivo(texto) {
     try {
@@ -453,6 +572,12 @@ class UI {
       if (a === 'materiais') this.dialogoMateriais();
       if (a === 'eixoReset') app.modelo.operar('Eixo de trabalho', (d) => { d.workAxes = { origin: [0, 0], angle: 0 }; });
     };
+    $('#bSalvarVista').onclick = () => {
+      if (app.renderer.modo !== '3d') app.modo('3d');
+      const n = (app.modelo.doc.views || []).length + 1;
+      app.modelo.operar('Salvar vista', (d) => { d.views ||= []; d.views.push({ id: 'V' + d.seq++, name: `Vista ${n}`, cam: JSON.parse(JSON.stringify(app.renderer.cam)) }); });
+      app.aviso(`Vista ${n} salva no Mapa do Projeto`);
+    };
     $('#bNovaCamada').onclick = () => app.modelo.operar('Nova camada', (d) => { d.layers.push({ id: 'L-' + d.seq++, name: `Camada ${d.layers.length + 1}`, visible: true, locked: false }); });
     document.querySelectorAll('.segmentado button').forEach((b) => (b.onclick = () => app.modo(b.dataset.modo)));
     $('#nivel').onchange = (e) => app.mudarNivel(e.target.value);
@@ -478,11 +603,6 @@ class UI {
     $('#arquivo').onchange = (e) => { const f = e.target.files[0]; if (f) f.text().then((t) => app.abrirArquivo(t)); e.target.value = ''; };
     $('#arquivoSkp').onchange = (e) => { const f = e.target.files[0]; if (f) app.importarSketchUp(f); e.target.value = ''; };
     $('#bLicenca').onclick = () => $('#dlgLicenca').showModal();
-    $('#bNovoNivel').onclick = () => app.modelo.operar('Novo nível', (d) => {
-      const top = [...d.levels].sort((a, b) => b.elevation - a.elevation)[0];
-      const id = 'N' + d.seq++;
-      d.levels.push({ id, name: `Nível ${d.levels.length}`, elevation: Math.round((top.elevation + 3) * 100) / 100, height: 2.8 });
-    });
     $('#bComecar').onclick = () => app.ferramentas.usar('parede');
     $('#bExemplo').onclick = () => app.exemplo();
   }
@@ -500,12 +620,29 @@ class UI {
     $('#nivel').innerHTML = m.niveisOrdenados().reverse().map((l) => `<option value="${l.id}"${l.id === this.app.nivelAtualId ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
     $('#bDesfazer').disabled = !m.desfazer.length;
     $('#bRefazer').disabled = !m.refazer.length;
-    // níveis
-    $('#listaNiveis').innerHTML = m.niveisOrdenados().reverse().map((l) => `<li data-n="${l.id}" class="${l.id === this.app.nivelAtualId ? 'ativo' : ''}"><span>${esc(l.name)}</span><span class="meta">${l.elevation >= 0 ? '+' : ''}${fmt(l.elevation)}</span></li>`).join('');
-    $('#listaNiveis').querySelectorAll('li').forEach((li) => {
-      li.onclick = () => this.app.mudarNivel(li.dataset.n);
-      li.ondblclick = () => this.editarNivel(li.dataset.n);
-    });
+    // mapa do projeto: plantas, cortes, fachadas, 3D e vistas salvas
+    const va = this.app.vistaAtual, modo = this.app.renderer.modo;
+    const item = (attrs, nome, meta, ativo) => `<li ${attrs} class="${ativo ? 'ativo' : ''}"><span>${nome}</span><span class="meta">${meta}</span></li>`;
+    const secs = this.app.secoes();
+    $('#mapaProjeto').innerHTML =
+      '<li class="grupo-mapa grupo-acao"><span>Plantas · níveis</span><button class="mini" id="bNovoNivel" title="Novo nível (dois cliques numa planta editam nome e cota)">+</button></li>' + m.niveisOrdenados().reverse().map((l) => item(`data-v="planta" data-n="${l.id}"`, esc(l.name), `${l.elevation >= 0 ? '+' : ''}${fmt(l.elevation)}`, modo === 'planta' && l.id === this.app.nivelAtualId)).join('') +
+      '<li class="grupo-mapa">Cortes e fachadas</li>' + secs.map((s) => item(`data-v="corte" data-s="${s.id}"`, esc(s.name), s.kind === 'fachada' ? 'fachada' : 'corte', modo === 'corte' && va?.id === s.id)).join('') +
+      '<li class="grupo-mapa">3D</li>' + item('data-v="3d"', 'Perspectiva', '', modo === '3d' && !this.app.vistaSalva) +
+      (d.views || []).map((v) => item(`data-v="salva" data-w="${v.id}"`, esc(v.name), 'vista', modo === '3d' && this.app.vistaSalva === v.id)).join('');
+    $('#mapaProjeto').querySelectorAll('li[data-v]').forEach((li) => (li.onclick = () => {
+      const v = li.dataset.v;
+      this.app.vistaSalva = null;
+      if (v === 'planta') { if (this.app.renderer.modo === 'planta') { if (li.dataset.n !== this.app.nivelAtualId) this.app.mudarNivel(li.dataset.n); } else { this.app.nivelAtualId = li.dataset.n; this.app.modo('planta'); } }
+      if (v === 'corte') this.app.abrirCorte(li.dataset.s);
+      if (v === '3d') this.app.modo('3d');
+      if (v === 'salva') { const w = d.views.find((x) => x.id === li.dataset.w); if (w) { Object.assign(this.app.renderer.cam, JSON.parse(JSON.stringify(w.cam))); this.app.modo('3d'); this.app.vistaSalva = w.id; this.atualizar(); } }
+    }));
+    $('#mapaProjeto').querySelectorAll('li[data-v=planta]').forEach((li) => (li.ondblclick = () => this.editarNivel(li.dataset.n)));
+    $('#bNovoNivel').onclick = (ev) => { ev.stopPropagation(); m.operar('Novo nível', (dd) => {
+      const top = [...dd.levels].sort((a, b) => b.elevation - a.elevation)[0];
+      const id = 'N' + dd.seq++;
+      dd.levels.push({ id, name: `Nível ${dd.levels.length}`, elevation: Math.round((top.elevation + 3) * 100) / 100, height: 2.8 });
+    }); };
     // camadas
     const ICO_OLHO = '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
     const ICO_TRAVA = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
@@ -658,13 +795,16 @@ class UI {
         <label class="campo"><span>Formato</span><select id="fFmt">${Object.keys(FORMATOS).map((k) => `<option${k === 'A3' ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
         <label class="campo"><span>Escala</span><select id="fEsc"><option value="">Automática</option>${ESCALAS.map((e) => `<option value="${e}">1:${e}</option>`).join('')}</select></label>
       </div>
-      <div class="grupo"><div class="grupo-tit">NÍVEIS (UMA PRANCHA CADA)</div>
-      ${niveis.map((l) => `<label class="check"><input type="checkbox" value="${l.id}"${comAlgo.has(l.id) ? ' checked' : ''}> ${esc(l.name)}</label>`).join('')}</div>
+      <div class="grupo"><div class="grupo-tit">PLANTAS (UMA PRANCHA POR NÍVEL)</div>
+      ${niveis.map((l) => `<label class="check"><input type="checkbox" data-k="n" value="${l.id}"${comAlgo.has(l.id) ? ' checked' : ''}> ${esc(l.name)}</label>`).join('')}</div>
+      <div class="grupo"><div class="grupo-tit">CORTES E FACHADAS</div>
+      ${this.app.secoes().map((s) => `<label class="check"><input type="checkbox" data-k="s" value="${s.id}"${s.kind === 'corte' ? ' checked' : ''}> ${esc(s.name)}</label>`).join('')}</div>
       <div class="linha-acoes"><button class="botao" data-fechar>Cancelar</button><button class="botao primario" id="fOk">Exportar PDF</button></div>`, (dlg) => {
       dlg.querySelector('#fOk').onclick = () => {
-        const ns = [...dlg.querySelectorAll('.check input:checked')].map((i) => i.value);
-        if (!ns.length) { this.app.aviso('Escolha ao menos um nível'); return; }
-        this.app.exportarPDF({ formato: dlg.querySelector('#fFmt').value, escala: parseInt(dlg.querySelector('#fEsc').value, 10) || null, niveis: niveis.map((l) => l.id).filter((id) => ns.includes(id)) });
+        const ns = [...dlg.querySelectorAll('.check input[data-k=n]:checked')].map((i) => i.value);
+        const ss = [...dlg.querySelectorAll('.check input[data-k=s]:checked')].map((i) => i.value);
+        if (!ns.length && !ss.length) { this.app.aviso('Escolha ao menos uma planta ou um corte'); return; }
+        this.app.exportarPDF({ formato: dlg.querySelector('#fFmt').value, escala: parseInt(dlg.querySelector('#fEsc').value, 10) || null, niveis: niveis.map((l) => l.id).filter((id) => ns.includes(id)), cortesIds: ss });
         dlg.close();
       };
     });
@@ -673,7 +813,7 @@ class UI {
   // edição no próprio item da lista (nome e cota), sem janelas do navegador
   editarNivel(id) {
     const m = this.app.modelo, l = m.nivel(id);
-    const li = document.querySelector(`#listaNiveis li[data-n="${id}"]`);
+    const li = document.querySelector(`#mapaProjeto li[data-v=planta][data-n="${id}"]`);
     if (!li) return;
     li.onclick = null;
     li.innerHTML = `<input class="ed-nome" value="${esc(l.name)}" aria-label="Nome do nível"><input class="ed-cota" value="${fmt(l.elevation)}" aria-label="Cota do nível">`;
@@ -764,7 +904,8 @@ class UI {
         '<div class="grupo"><div class="grupo-tit">QUANTIDADES</div>' +
         leitura('Espessura', fmt(t.thickness) + ' m') + leitura('Área líquida', fmt(area) + ' m²') + leitura('Volume', fmt(area * t.thickness, 3) + ' m³') +
         leitura('Aberturas', String(g ? g.aberturas.length : 0)) + '</div>' +
-        '<div class="linha-acoes"><button class="botao" data-acao="inverter">Inverter sentido</button><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
+        '<div class="linha-acoes"><button class="botao" data-acao="cotarParede">Cotar a parede</button><button class="botao" data-acao="inverter">Inverter sentido</button></div>' +
+        '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
     }
     if (e.cls === 'slab') {
       const t = m.tipoLaje(e.type);
@@ -784,6 +925,19 @@ class UI {
         campo('Peitoril', 'peit', e.sill == null ? '' : fmt(e.sill), fmt(t.sill) + ' (do tipo)') +
         campo('Posição', 'pos', fmt(e.s), 'centro, desde a ponta') +
         (md.kind === 'door' ? campoSel('Abre para', 'flip', [['0', 'Um lado'], ['1', 'Outro lado']], e.flip ? '1' : '0') + campoSel('Mão', 'mao', [['esquerda', 'Esquerda'], ['direita', 'Direita']], e.hand) : '') +
+        '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
+    }
+    if (e.cls === 'section') {
+      return `<h2>${esc(e.name)}</h2><p class="sub">Corte ${e.id} · olha para o lado das setas</p>` + campo('Nome', 'snome', e.name) +
+        leitura('Comprimento', fmt(Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1])) + ' m') +
+        '<div class="linha-acoes"><button class="botao primario" data-acao="abrirCorte">Abrir o corte</button><button class="botao" data-acao="inverterCorte">Inverter lado</button></div>' +
+        '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
+    }
+    if (e.cls === 'dim') {
+      const [pa, pb] = resolverCota(m, e);
+      const presa = [e.refA, e.refB].filter(Boolean).length;
+      return `<h2>Cota ${fmt(Math.hypot(pb[0] - pa[0], pb[1] - pa[1]))}</h2><p class="sub">${presa ? `Presa ao modelo (${presa} de 2 pontas): acompanha as mudanças` : 'Solta: não acompanha o modelo'}</p>` +
+        campo('Afastamento', 'coff', fmt(e.off)) + campoSel('Nível', 'nivel', niveis, e.level) +
         '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
     }
     if (e.cls === 'column') {
@@ -866,6 +1020,9 @@ class UI {
     }));
     box.querySelectorAll('[data-acao]').forEach((b) => (b.onclick = () => {
       if (b.dataset.acao === 'apagar') app.apagarSelecao();
+      if (b.dataset.acao === 'abrirCorte') app.abrirCorte(sel[0].id);
+      if (b.dataset.acao === 'inverterCorte') m.operar('Inverter corte', (d) => { const s = d.elements[sel[0].id]; [s.a, s.b] = [s.b, s.a]; });
+      if (b.dataset.acao === 'cotarParede') { const n = m.operar('Cotar parede', (d) => cotarParede(m, d, sel[0].id)); app.aviso(n.length ? `${n.length} cotas presas à parede e aos vãos` : 'Só paredes retas por enquanto'); }
       if (b.dataset.acao === 'refazerAmb') {
         const z = sel[0];
         const o = app.ferramentas.lista.ambiente.obstaculos(z.level), c = pontoRotulo(z.pts), r = detectarAmbienteApp(o, c);
@@ -885,6 +1042,8 @@ class UI {
       ao('rot', () => mudar('Rotação', (el) => { el.rot = num('rot') ?? el.rot; }));
       ao('zob', () => mudar('Altura do objeto', (el) => { el.z = num('zob') || 0; }));
       ao('esp', (x) => mudar('Espelhar objeto', (el) => { el.mirror = x === '1'; }));
+      ao('snome', (x) => mudar('Nome do corte', (el) => { el.name = x.trim() || el.name; }));
+      ao('coff', () => mudar('Afastamento da cota', (el) => { el.off = num('coff') ?? el.off; }));
       ao('znome', (x) => mudar('Nome do ambiente', (el) => { el.name = x.trim() || el.name; }));
       ao('znum', (x) => mudar('Número do ambiente', (el) => { el.number = x.trim(); }));
       ao('zcat', (x) => mudar('Categoria do ambiente', (el) => { el.cat = x; }));

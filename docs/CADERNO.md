@@ -1,6 +1,6 @@
 # CADERNO DE EXERCÍCIOS · BIMVOS STUDIO
 
-> Versão do caderno: 0.3.1 · 30/11/2026 · para o BIMVOS Studio 0.3.1
+> Versão do caderno: 0.4 · 30/11/2026 · para o BIMVOS Studio 0.4
 
 Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem um objetivo, os passos e como conferir. Serve para aula, curso gravado e treinamento de escritório.
 
@@ -157,6 +157,20 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 6. **Ctrl+P**: a prancha sai com os ambientes coloridos, os nomes e as áreas, os pilares cheios e a viga tracejada.
 
 **Confira:** a cozinha dá 17,09 m² (4,235 × 4,035). No IFC, os ambientes saem como IfcSpace com a área útil (NetFloorArea).
+
+## EXERCÍCIO 15 · CORTES, FACHADAS E COTAS (20 min)
+
+**Objetivo:** documentar a casa direto do modelo.
+
+1. Abra o exemplo, Planta. Tecle **N** e clique de cima para baixo cruzando a sala: o **Corte AA**.
+2. No **Mapa do Projeto**, clique em **Corte AA**: o corte vivo, com as paredes cortadas cheias e as linhas de nível.
+3. Clique em **Fachada Sul**. Volte para a planta e mude a largura de uma janela: abra a fachada de novo e veja a janela nova.
+4. Selecione a parede de baixo, clique em **Cotar a parede**: 7 trechos e a cota total de 10,00.
+5. Mova a porta de entrada 50 cm (inspetor, Posição): as cotas acompanham.
+6. Tecle **H** e cote a fachada lateral (7,50), presa às pontas das paredes.
+7. **Ctrl+P**: marque a planta do Térreo, o Corte AA e a Fachada Sul.
+
+**Confira:** um PDF de 3 pranchas (A01 a A03), todas em 1:50, com o carimbo.
 
 ---
 

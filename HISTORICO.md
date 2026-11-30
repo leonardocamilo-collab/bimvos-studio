@@ -2,6 +2,32 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.4.0 · 30/11/2026 · Vistas: Mapa do Projeto, cortes, fachadas e cotas
+
+Pedido do Leonardo: seguir para a 0.4.
+
+- **Mapa do Projeto**, como o Navegador do ArchiCAD:
+  - plantas por nível (os níveis passam a ser editados aqui);
+  - cortes;
+  - quatro fachadas automáticas, com o nome pelo norte verdadeiro;
+  - perspectiva e **vistas salvas** (câmera 3D).
+- **Corte** (N):
+  - linha com o lado para onde se olha;
+  - corte **vivo**: o renderizador ganhou um plano de corte em qualquer direção (antes só cortava na horizontal), com poché no que é cortado;
+  - linhas e cotas de nível;
+  - as fachadas são vistas sem corte.
+- **Cota** (H) **presa ao modelo**:
+  - encaixa em pontas de parede, centros de pilar e bordas de vão;
+  - se a parede ou o vão mudam, a cota acompanha;
+  - **Cotar a parede** gera a cadeia com os trechos e o total;
+  - o texto nunca fica de cabeça para baixo.
+- **Pranchas:**
+  - as plantas ganham cotas (texto girado na linha) e linhas de corte com a letra;
+  - **pranchas de corte e fachada**: a vista renderizada a 200 dpi, em escala exata (1:50 automática na casa), com as linhas de nível em vetor e o carimbo;
+  - o carimbo virou uma função só, usada por todas as pranchas.
+- **Testes:** `test/vistas.test.js` (15 verificações), com as cotas que acompanham o modelo e a prancha com a imagem JPEG.
+- **Fica para a próxima:** estudo de sol e sombras; cortes em vetor (hoje vão como imagem); vistas internas.
+
 ## 0.3.1 · 30/11/2026 · Pilar, viga e ambiente
 
 Pedido do Leonardo: seguir o desenvolvimento das ferramentas (o teste do plugin fica para depois).

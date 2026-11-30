@@ -19,9 +19,11 @@ export const CLASSES = {
   column: { nome: 'Pilar', ifc: 'IfcColumn' },
   beam: { nome: 'Viga', ifc: 'IfcBeam' },
   zone: { nome: 'Ambiente', ifc: 'IfcSpace' },
+  section: { nome: 'Corte', ifc: '' },
+  dim: { nome: 'Cota', ifc: '' },
 };
 
-export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB' };
+export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB', section: 'L-COT', dim: 'L-COT' };
 
 // categorias de ambiente (cor de fundo na planta)
 export const CATEGORIAS_AMBIENTE = [
@@ -82,6 +84,7 @@ export function migrar(doc) {
   doc.materials ||= n.materials;
   doc.objectTypes ||= n.objectTypes;
   doc.columnTypes ||= n.columnTypes;
+  doc.views ||= [];
   doc.beamTypes ||= n.beamTypes;
   for (const e of Object.values(doc.elements || {})) {
     if (CAMADA_PADRAO[e.cls] && !e.layer) e.layer = CAMADA_PADRAO[e.cls];
@@ -109,7 +112,9 @@ export function novoDocumento() {
       { id: 'L-FOR', name: 'Formas (estudo)', visible: true, locked: false },
       { id: 'L-EST', name: 'Estrutura', visible: true, locked: false },
       { id: 'L-AMB', name: 'Ambientes', visible: true, locked: false },
+      { id: 'L-COT', name: 'Cotas e cortes', visible: true, locked: false },
     ],
+    views: [], // vistas salvas (Mapa de Vistas): câmera 3D, nome
     columnTypes: [
       { id: 'PIL-14x30', name: 'Pilar 14 × 30', shape: 'ret', w: 0.14, d: 0.30, material: 'M-CON' },
       { id: 'PIL-20x20', name: 'Pilar 20 × 20', shape: 'ret', w: 0.20, d: 0.20, material: 'M-CON' },
@@ -307,6 +312,22 @@ export class Modelo {
     const id = this.novoId('VIG');
     d.elements[id] = { id, cls: 'beam', level: props.level || d.levels[0].id, type: props.type || d.beamTypes[0].id,
       a: [r4(a[0]), r4(a[1])], b: [r4(b[0]), r4(b[1])], offset: props.offset || 0, name: '', layer: props.layer || CAMADA_PADRAO.beam };
+    return id;
+  }
+
+  criarCorte(d, a, b, props = {}) {
+    const id = this.novoId('COR');
+    const n = Object.values(d.elements).filter((e) => e.cls === 'section').length;
+    const letra = String.fromCharCode(65 + (n % 26));
+    d.elements[id] = { id, cls: 'section', kind: 'corte', a: [r4(a[0]), r4(a[1])], b: [r4(b[0]), r4(b[1])], name: props.name || `Corte ${letra}${letra}`,
+      letra, level: props.level || d.levels[0].id, layer: CAMADA_PADRAO.section };
+    return id;
+  }
+
+  criarCota(d, a, b, off, props = {}) {
+    const id = this.novoId('COT');
+    d.elements[id] = { id, cls: 'dim', level: props.level || d.levels[0].id, a: [r4(a[0]), r4(a[1])], b: [r4(b[0]), r4(b[1])], off: r4(off),
+      refA: props.refA || null, refB: props.refB || null, layer: CAMADA_PADRAO.dim };
     return id;
   }
 

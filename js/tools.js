@@ -6,6 +6,7 @@ import { v2, closestOnSegment, fmt, parseNum } from './math.js';
 import { caminho, projetar, contornoPilar } from './geom.js';
 import { detectarAmbiente } from './ambientes.js';
 import { dentroPoligono } from './model.js';
+import { pontoRef, resolverCota, desenhoCota, camCorte } from './vistas.js';
 import { copiar, moverElementos, girar, espelhar, paralela, estender, aparar, dividir, cortesNaParede, rotacao, reflexao } from './edicao.js';
 
 const TOL_PX = 12;
@@ -22,6 +23,7 @@ export class Ferramentas {
       estender: new Estender(app), aparar: new Aparar(app), dividir: new Dividir(app), eixos: new Eixos(app),
       forma: new Forma(app), empurrar: new Empurrar(app),
       pilar: new Pilar(app), viga: new Viga(app), ambiente: new Ambiente(app),
+      corte: new Corte(app), cota: new Cota(app),
     };
     this.lista.copiar = this.lista.mover; // copiar = mover com Ctrl
   }
@@ -67,6 +69,11 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
   for (const f of app.modelo.elementos.filter((e) => e.cls === 'mass' && e.level === nivel && app.modelo.visivel(e))) f.pts.forEach((q) => prop(q, 'ponta', 'Canto da forma', 3));
   for (const c of app.modelo.elementos.filter((e) => e.cls === 'column' && e.level === nivel && app.modelo.visivel(e) && !(opcoes.ignorar || []).includes(e.id))) prop(c.p, 'ponta', 'Centro do pilar', 3);
   for (const b of app.modelo.elementos.filter((e) => e.cls === 'beam' && e.level === nivel && app.modelo.visivel(e))) { prop(b.a, 'ponta', 'Ponta da viga', 3); prop(b.b, 'ponta', 'Ponta da viga', 3); }
+  for (const o of app.modelo.elementos.filter((e) => e.cls === 'opening')) {
+    const w = app.modelo.el(o.wall);
+    if (!w || w.level !== nivel || !app.modelo.visivel(w)) continue;
+    for (const k of ['s0', 's1']) { const q = pontoRef(app.modelo, { id: o.id, k }); if (q) prop(q, 'ponta', 'Borda do vão', 2); }
+  }
   const ucs = app.modelo.doc.workAxes || { origin: [0, 0], angle: 0 };
   prop(ucs.origin, 'ponta', 'Origem do eixo', 2);
   if (opcoes.extra) opcoes.extra.forEach((q) => prop(q, 'ponta', 'Ponto', 3));
@@ -169,8 +176,28 @@ class Selecionar {
     }
     app.temp(segs.length ? [{ segs, cor: COR.sel }] : []);
   }
+  // cotas e linhas de corte (não estão na malha): pela distância na tela
+  linhaPerto(ev) {
+    const app = this.app;
+    if (app.renderer.modo !== 'planta') return null;
+    const z = app.nivelAtual().elevation;
+    let melhor = null;
+    const testa = (id, a, b) => {
+      const ta = app.renderer.naTela([a[0], a[1], z]), tb = app.renderer.naTela([b[0], b[1], z]);
+      const q = closestOnSegment([ev.x, ev.y], [ta[0], ta[1]], [tb[0], tb[1]]), d = Math.hypot(q[0] - ev.x, q[1] - ev.y);
+      if (d < 7 && (!melhor || d < melhor.d)) melhor = { id, d };
+    };
+    for (const e of app.modelo.elementos) {
+      if (!app.modelo.visivel(e) || app.modelo.travado(e)) continue;
+      if (e.cls === 'section') testa(e.id, e.a, e.b);
+      if (e.cls === 'dim' && e.level === app.nivelAtualId) { const [pa, pb] = resolverCota(app.modelo, e), dc = desenhoCota(pa, pb, e.off); if (dc) testa(e.id, dc.segs[0][0], dc.segs[0][1]); }
+    }
+    return melhor?.id || null;
+  }
   baixar(ev) {
     if (this.alca) { this.arrasto = { ...this.alca }; return true; }
+    const linha = this.linhaPerto(ev);
+    if (linha) { this.app.ultimoClique = null; this.app.selecionar(linha, ev.shiftKey); this.mostrarAlcas(); return false; }
     const id = this.app.renderer.escolher(ev.x, ev.y);
     this.app.selecionar(id, ev.shiftKey);
     this.mostrarAlcas();
@@ -861,6 +888,95 @@ class Ambiente {
     if (e.key === 'Escape' && this.pts.length) { this.pts = []; this.app.temp([]); return true; }
     return false;
   }
+}
+
+// ---------- corte (linha com o lado para onde se olha) ----------
+class Corte {
+  constructor(app) { this.app = app; this.a = null; this.inv = false; }
+  ativar() { this.a = null; if (this.app.renderer.modo !== 'planta') this.app.modo('planta'); this.app.dica('Corte: clique no começo e no fim da linha · as setas mostram para onde se olha · F inverte'); }
+  desativar() { this.a = null; this.app.temp([]); }
+  mover(ev) {
+    const e = encaixar(this.app, ev.x, ev.y, this.a);
+    if (!e) return;
+    const segs = marcarEncaixe(this.app, e);
+    if (this.a && v2.dist(this.a, e.p) > 0.05) {
+      const [a, b] = this.inv ? [e.p, this.a] : [this.a, e.p];
+      segs.push({ segs: simboloCorte(a, b, e.z), cor: [0.1, 0.45, 0.85, 1] });
+    }
+    this.app.temp(segs, e);
+  }
+  baixar(ev) {
+    const e = encaixar(this.app, ev.x, ev.y, this.a);
+    if (!e) return;
+    if (!this.a) { this.a = e.p; return; }
+    if (v2.dist(this.a, e.p) < 0.05) return;
+    const [a, b] = this.inv ? [e.p, this.a] : [this.a, e.p], m = this.app.modelo;
+    const id = m.operar('Corte', (d) => m.criarCorte(d, a, b, { level: this.app.nivelAtualId }));
+    this.a = null; this.app.temp([]);
+    this.app.aviso(`${m.el(id).name} criado · abra pelo Mapa do Projeto`);
+  }
+  tecla(e) { if (e.key.toLowerCase() === 'f') { this.inv = !this.inv; return true; } if (e.key === 'Escape' && this.a) { this.a = null; this.app.temp([]); return true; } return false; }
+}
+export function simboloCorte(a, b, z) {
+  const { n } = camCorte({ a, b }), segs = [[L3(a, z), L3(b, z)]];
+  for (const p of [a, b]) {
+    const q = v2.add(p, v2.mul(n, 0.6));
+    segs.push([L3(p, z), L3(q, z)]);
+    const u = v2.perp(n);
+    segs.push([L3(q, z), L3(v2.add(v2.sub(q, v2.mul(n, 0.2)), v2.mul(u, 0.12)), z)], [L3(q, z), L3(v2.sub(v2.sub(q, v2.mul(n, 0.2)), v2.mul(u, 0.12)), z)]);
+  }
+  return segs;
+}
+
+// ---------- cota (H): dois pontos e o afastamento; presa às pontas, pilares e bordas de vão ----------
+class Cota {
+  constructor(app) { this.app = app; this.a = null; this.b = null; }
+  ativar() { this.reiniciar(); }
+  reiniciar() { this.a = this.b = null; this.app.dica('Cota: clique nos dois pontos e depois no afastamento · digite o afastamento · presa às paredes e vãos'); }
+  desativar() { this.reiniciar(); this.app.temp([]); this.app.vcb('', ''); }
+  ref(p) {
+    const m = this.app.modelo, nv = this.app.nivelAtualId, perto = (q) => q && v2.dist(q, p) < 0.002;
+    for (const e of m.elementos) {
+      if (e.level === nv && e.cls === 'wall') for (const k of ['a', 'b']) if (perto(e[k])) return { id: e.id, k };
+      if (e.level === nv && e.cls === 'column' && perto(e.p)) return { id: e.id, k: 'p' };
+      if (e.cls === 'opening') for (const k of ['s0', 's1']) if (perto(pontoRef(m, { id: e.id, k }))) return { id: e.id, k };
+    }
+    return null;
+  }
+  offset(p) { const u = v2.norm(v2.sub(this.b.p, this.a.p)); return v2.dot(v2.sub(p, this.a.p), v2.perp(u)); }
+  mover(ev) {
+    const z = this.app.nivelAtual().elevation;
+    if (this.a && this.b) {
+      const r = this.app.renderer.noPlano(ev.x, ev.y, z);
+      if (!r) return;
+      this.off = Math.round(this.offset([r[0], r[1]]) * 100) / 100;
+      const dc = desenhoCota(this.a.p, this.b.p, this.off);
+      if (dc) this.app.temp([{ segs: dc.segs.map(([p, q]) => [L3(p, z), L3(q, z)]), cor: [0.1, 0.45, 0.85, 1] }]);
+      this.app.vcb('Afastamento', fmt(this.off));
+      return;
+    }
+    const e = encaixar(this.app, ev.x, ev.y, this.a?.p);
+    if (!e) return;
+    const segs = marcarEncaixe(this.app, e);
+    if (this.a) { segs.push({ segs: [[L3(this.a.p, z), L3(e.p, z)]], cor: [0.1, 0.45, 0.85, 1] }); this.app.vcb('Medida', fmt(v2.dist(this.a.p, e.p))); }
+    this.app.temp(segs, e);
+  }
+  baixar(ev) {
+    if (this.a && this.b) { this.criar(this.off ?? 0.6); return; }
+    const e = encaixar(this.app, ev.x, ev.y, this.a?.p);
+    if (!e) return;
+    const ponto = { p: e.p, ref: this.ref(e.p) };
+    if (!this.a) { this.a = ponto; return; }
+    if (v2.dist(this.a.p, e.p) < 0.005) return;
+    this.b = ponto;
+  }
+  criar(off) {
+    const m = this.app.modelo, a = this.a, b = this.b;
+    m.operar('Cota', (d) => m.criarCota(d, a.p, b.p, off, { level: this.app.nivelAtualId, refA: a.ref, refB: b.ref }));
+    this.reiniciar(); this.app.temp([]); this.app.vcb('', '');
+  }
+  valor(txt) { const v = parseNum(txt); if (this.a && this.b && !isNaN(v)) this.criar(v); }
+  tecla(e) { if (e.key === 'Escape' && this.a) { this.reiniciar(); this.app.temp([]); return true; } return false; }
 }
 
 // ---------- parede ----------

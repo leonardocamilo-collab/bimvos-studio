@@ -129,9 +129,10 @@ A API de um programa é o mapa honesto do que ele sabe fazer. Lemos as duas para
 |---|---|---|
 | Planta com corte e poché | ArchiCAD | ✅ 0.1 |
 | Pranchas em PDF: uma por nível, em escala, com carimbo, norte e escala gráfica | ArchiCAD, plugin | ✅ 0.2 |
-| Mapa do Projeto e Mapa de Vistas | ArchiCAD | ⏭ 0.4 |
-| Cortes, fachadas e vistas internas | todos | ⏭ 0.4 |
-| Cotas presas ao modelo, etiquetas, textos | todos, plugin | ⏭ 0.4 |
+| Mapa do Projeto e vistas salvas | ArchiCAD | ✅ 0.4 |
+| Cortes vivos e fachadas automáticas | todos | ✅ 0.4 · ⏭ vistas internas e cortes em vetor |
+| Cotas presas ao modelo; cadeia de cotas da parede | todos, plugin | ✅ 0.4 · ⏭ etiquetas e textos |
+| Estudo de sol e sombras | SketchUp | ⏭ 0.4.1 |
 | Caderno de Pranchas, prancha-mestre, Publicador | ArchiCAD, plugin | ⏭ 0.5 |
 | Quadros de esquadrias, áreas e acabamentos | plugin | ⏭ 0.5 |
 | "Projeto legal" de um clique | plugin | ⏭ 0.5 |

@@ -244,3 +244,13 @@ html, body {
 .lista.ambientes li.total:hover { background: transparent; }
 .lista.ambientes li.vazia { cursor: default; color: var(--texto-3); font-size: 12px; }
 .dock button { width: 52px; }
+
+/* mapa do projeto, cotas e cortes */
+.lista.mapa li.grupo-mapa { cursor: default; font-size: 10.5px; color: var(--texto-3); letter-spacing: 0.04em; padding: 6px 8px 2px; }
+.lista.mapa li.grupo-mapa:hover { background: transparent; }
+.rot-cota { position: absolute; font-size: 10.5px; font-weight: 600; color: #0b5bb5; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px #fff, 0 0 3px #fff; white-space: nowrap; }
+.rot-cota.sel { color: #3d6b00; }
+.rot-corte { position: absolute; transform: translate(-50%, -150%); font-size: 12px; font-weight: 700; color: #0b5bb5; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.rot-nivel { position: absolute; transform: translate(6px, -100%); display: flex; gap: 6px; font-size: 11px; color: #0b5bb5; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.rot-nivel span { font-variant-numeric: tabular-nums; }
+.lista.mapa li.grupo-acao { display: flex; justify-content: space-between; align-items: center; }

@@ -12,12 +12,12 @@ void main(){ vNor = aNor; vPos = aPos; gl_Position = uVP * vec4(aPos, 1.0); gl_P
 const FS = `#version 300 es
 precision highp float;
 in vec3 vNor; in vec3 vPos;
-uniform vec4 uCor; uniform float uClip; uniform vec3 uPoche; uniform float uSel; uniform vec3 uSelCor; uniform vec3 uOlho; uniform float uDupla;
+uniform vec4 uCor; uniform vec4 uPlano; uniform float uCortando; uniform vec3 uPoche; uniform float uSel; uniform vec3 uSelCor; uniform vec3 uOlho; uniform float uDupla;
 out vec4 cor;
 void main(){
-  if (vPos.z > uClip) discard;
+  if (dot(uPlano.xyz, vPos) > uPlano.w) discard;
   // poché no corte; peças importadas (faces às vezes invertidas no SketchUp) aparecem dos dois lados no 3D
-  if (!gl_FrontFacing && (uDupla < 0.5 || uClip < 1e8)) { cor = vec4(uPoche, 1.0); return; }
+  if (!gl_FrontFacing && (uDupla < 0.5 || uCortando > 0.5)) { cor = vec4(uPoche, 1.0); return; }
   vec3 n = normalize(gl_FrontFacing ? vNor : -vNor);
   vec3 l1 = normalize(vec3(-0.45, -0.6, 0.85)), l2 = normalize(vec3(0.6, 0.35, 0.45));
   float d = 0.58 + 0.34 * max(dot(n, l1), 0.0) + 0.16 * max(dot(n, l2), 0.0) + 0.06 * n.z;
@@ -33,10 +33,10 @@ void main(){ vPos = aPos; gl_Position = uVP * vec4(aPos, 1.0); gl_Position.z -= 
 
 const FSL = `#version 300 es
 precision highp float;
-in vec3 vPos; uniform vec4 uCor; uniform float uClip; uniform vec3 uFade; uniform float uFadeR;
+in vec3 vPos; uniform vec4 uCor; uniform vec4 uPlano; uniform vec3 uFade; uniform float uFadeR;
 out vec4 cor;
 void main(){
-  if (vPos.z > uClip + 0.0005) discard;
+  if (dot(uPlano.xyz, vPos) > uPlano.w + 0.0005) discard;
   float a = uCor.a;
   if (uFadeR > 0.0) { float r = length(vPos.xy - uFade.xy); a *= clamp(1.0 - r / uFadeR, 0.0, 1.0); }
   cor = vec4(uCor.rgb, a);
@@ -44,9 +44,9 @@ void main(){
 
 const FSPICK = `#version 300 es
 precision highp float;
-in vec3 vNor; in vec3 vPos; uniform vec4 uCor; uniform float uClip;
+in vec3 vNor; in vec3 vPos; uniform vec4 uCor; uniform vec4 uPlano;
 out vec4 cor;
-void main(){ if (vPos.z > uClip) discard; cor = uCor; }`;
+void main(){ if (dot(uPlano.xyz, vPos) > uPlano.w) discard; cor = uCor; }`;
 
 function compilar(gl, vs, fs) {
   const p = gl.createProgram();
@@ -84,6 +84,9 @@ export class Renderer {
     this.cam = { alvo: [3, 2, 1], yaw: -0.85, pitch: 0.62, dist: 22, fov: 0.75 };
     this.cam2 = { centro: [3, 2], escala: 0.025 }; // planta: metros por pixel
     this.clip = 1e9; // planta: z do corte
+    // corte/fachada: o (ponto da linha), n (para onde se olha), centro [s, z] na tela, escala (m/px), cortar
+    this.cam3 = { o: [0, 0], n: [0, 1], centro: [0, 1.5], escala: 0.02, cortar: true };
+    this.fixas3d = []; // linhas de nível no corte
     this.nivelZ = 0;
     this.poche = [0.17, 0.17, 0.18];
     this.pickFbo = null;
@@ -172,6 +175,14 @@ export class Renderer {
       const P = ortho(-hw, hw, -hh, hh, 1, 1000);
       return { V, P, VP: mul4(P, V), olho: [c.centro[0], c.centro[1], 500] };
     }
+    if (this.modo === 'corte') {
+      const c = this.cam3, u = [c.n[1], -c.n[0]], hw = this.W / 2 * c.escala, hh = this.H / 2 * c.escala;
+      const alvo = [c.o[0] + u[0] * c.centro[0], c.o[1] + u[1] * c.centro[0], c.centro[1]];
+      const olho = [alvo[0] - c.n[0] * 500, alvo[1] - c.n[1] * 500, alvo[2]];
+      const V = lookAt(olho, alvo, [0, 0, 1]);
+      const P = ortho(-hw, hw, -hh, hh, 1, 1500);
+      return { V, P, VP: mul4(P, V), olho };
+    }
     const c = this.cam;
     const olho = [c.alvo[0] + c.dist * Math.cos(c.pitch) * Math.cos(c.yaw), c.alvo[1] + c.dist * Math.cos(c.pitch) * Math.sin(c.yaw),
       c.alvo[2] + c.dist * Math.sin(c.pitch)];
@@ -186,7 +197,7 @@ export class Renderer {
     const inv = invert4(VP);
     const nx = (x / this.W) * 2 - 1, ny = 1 - (y / this.H) * 2;
     const a = transform4(inv, [nx, ny, -1]), b = transform4(inv, [nx, ny, 1]);
-    return { o: this.modo === 'planta' ? a : olho, d: v3.norm(v3.sub(b, a)), a };
+    return { o: this.modo !== '3d' ? a : olho, d: v3.norm(v3.sub(b, a)), a };
   }
 
   // ponto do pixel no plano horizontal z
@@ -208,6 +219,7 @@ export class Renderer {
 
   arrastar(dx, dy) {
     if (this.modo === 'planta') { this.cam2.centro[0] -= dx * this.cam2.escala; this.cam2.centro[1] += dy * this.cam2.escala; }
+    else if (this.modo === 'corte') { this.cam3.centro[0] -= dx * this.cam3.escala; this.cam3.centro[1] += dy * this.cam3.escala; }
     else {
       // arrasta o chão junto com o cursor: direita da tela e "para frente" no plano
       const c = this.cam, k = c.dist * 0.0016;
@@ -219,7 +231,11 @@ export class Renderer {
   }
 
   zoom(fator, x, y) {
-    if (this.modo === 'planta') {
+    if (this.modo === 'corte') {
+      const c = this.cam3, sx = c.centro[0] + (x - this.W / 2) * c.escala, sz = c.centro[1] - (y - this.H / 2) * c.escala;
+      c.escala = Math.max(0.0005, Math.min(0.5, c.escala * fator));
+      c.centro = [sx - (x - this.W / 2) * c.escala, sz + (y - this.H / 2) * c.escala];
+    } else if (this.modo === 'planta') {
       const antes = this.noPlano(x, y, 0);
       this.cam2.escala = Math.max(0.0005, Math.min(0.5, this.cam2.escala * fator));
       const depois = this.noPlano(x, y, 0);
@@ -249,6 +265,28 @@ export class Renderer {
     this.precisa = true;
   }
 
+  // plano de corte: descarta o que fica do lado de fora (dot(n, p) > d)
+  plano() {
+    if (this.modo === 'planta') return { v: [0, 0, 1, this.clip], cortando: 1 };
+    if (this.modo === 'corte') {
+      const c = this.cam3;
+      if (!c.cortar) return { v: [0, 0, 1, 1e9], cortando: 0 };
+      return { v: [-c.n[0], -c.n[1], 0, -(c.n[0] * c.o[0] + c.n[1] * c.o[1])], cortando: 1 };
+    }
+    return { v: [0, 0, 1, 1e9], cortando: 0 };
+  }
+
+  // enquadra o corte: caixa do modelo projetada na linha do corte
+  enquadrarCorte(caixa) {
+    if (!caixa) return;
+    const [mn, mx] = caixa, c = this.cam3, u = [c.n[1], -c.n[0]];
+    let s0 = Infinity, s1 = -Infinity;
+    for (const x of [mn[0], mx[0]]) for (const y of [mn[1], mx[1]]) { const s = (x - c.o[0]) * u[0] + (y - c.o[1]) * u[1]; s0 = Math.min(s0, s); s1 = Math.max(s1, s); }
+    c.centro = [(s0 + s1) / 2, (mn[2] + mx[2]) / 2];
+    c.escala = Math.max((s1 - s0 + 3) / Math.max(this.W - 620, this.W * 0.5), (mx[2] - mn[2] + 2) / Math.max(this.H - 220, this.H * 0.5), 0.004) * 1.05;
+    this.precisa = true;
+  }
+
   // ---------- desenho ----------
   desenhar() {
     const gl = this.gl;
@@ -257,17 +295,18 @@ export class Renderer {
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const planta = this.modo === 'planta';
-    const clip = planta ? this.clip : 1e9;
+    const planta = this.modo === 'planta', orto = this.modo !== '3d';
+    const pl = this.plano();
     const selCor = [0.62, 0.86, 0.0];
 
     // grade
-    if (this.mostrarGrade) this._grade(VP, planta);
+    if (this.mostrarGrade && this.modo !== 'corte') this._grade(VP, planta);
 
     const P = this.prog;
     gl.useProgram(P.p);
     gl.uniformMatrix4fv(P.u.uVP, false, VP);
-    gl.uniform1f(P.u.uClip, clip);
+    gl.uniform4fv(P.u.uPlano, pl.v);
+    gl.uniform1f(P.u.uCortando, pl.cortando);
     gl.uniform3fv(P.u.uPoche, this.poche);
     gl.uniform3fv(P.u.uSelCor, selCor);
     gl.uniform3fv(P.u.uOlho, olho);
@@ -295,14 +334,14 @@ export class Renderer {
     const L = this.progL;
     gl.useProgram(L.p);
     gl.uniformMatrix4fv(L.u.uVP, false, VP);
-    gl.uniform1f(L.u.uClip, clip);
+    gl.uniform4fv(L.u.uPlano, pl.v);
     gl.uniform1f(L.u.uFadeR, 0);
-    gl.uniform1f(L.u.uLift, planta ? 0.0 : 0.00002);
+    gl.uniform1f(L.u.uLift, orto ? 0.0 : 0.00002);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     for (const it of this.itens.values()) {
       if (it.oculto) continue;
-      const c = it.sel ? [0.45, 0.66, 0.0, 1] : it.hover ? [0.45, 0.66, 0.0, 0.8] : [0.12, 0.12, 0.13, planta ? 0.9 : 0.55];
+      const c = it.sel ? [0.45, 0.66, 0.0, 1] : it.hover ? [0.45, 0.66, 0.0, 0.8] : [0.12, 0.12, 0.13, orto ? 0.9 : 0.55];
       gl.uniform4f(L.u.uCor, ...c);
       for (const k of ['solid', 'frame', 'glass', 'leaf']) {
         const m = it[k];
@@ -325,7 +364,7 @@ export class Renderer {
 
     // planta: símbolos (giro das portas) e prévia das ferramentas
     gl.useProgram(L.p);
-    gl.uniform1f(L.u.uClip, 1e9);
+    gl.uniform4fv(L.u.uPlano, [0, 0, 1, 1e9]);
     if (planta && this.linhasFixas) {
       gl.disable(gl.DEPTH_TEST);
       gl.uniform4f(L.u.uCor, 0.15, 0.15, 0.16, 0.95);
@@ -359,7 +398,7 @@ export class Renderer {
     for (let y = y0; y <= y1; y += passo) seg(Math.abs(y % (passo * 5)) < 1e-9 ? forte : fina, [x0, y], [x1, y]);
     gl.useProgram(L.p);
     gl.uniformMatrix4fv(L.u.uVP, false, VP);
-    gl.uniform1f(L.u.uClip, 1e9);
+    gl.uniform4fv(L.u.uPlano, [0, 0, 1, 1e9]);
     gl.uniform1f(L.u.uLift, 0);
     gl.uniform3f(L.u.uFade, c[0], c[1], 0);
     gl.uniform1f(L.u.uFadeR, raio);
@@ -391,7 +430,7 @@ export class Renderer {
   _temporarios(VP) {
     const gl = this.gl;
     const L = this.progL;
-    const t = { linhas: [...this.temp.linhas, ...this.destaque] };
+    const t = { linhas: [...this.temp.linhas, ...this.destaque, ...(this.modo === 'corte' ? this.fixas3d : [])] };
     if (!t.linhas.length) return;
     gl.disable(gl.DEPTH_TEST);
     gl.uniformMatrix4fv(L.u.uVP, false, VP);
@@ -433,7 +472,7 @@ export class Renderer {
     const P = this.progP;
     gl.useProgram(P.p);
     gl.uniformMatrix4fv(P.u.uVP, false, VP);
-    gl.uniform1f(P.u.uClip, this.modo === 'planta' ? this.clip : 1e9);
+    gl.uniform4fv(P.u.uPlano, this.plano().v);
     gl.uniform1f(P.u.uOffset, 0);
     gl.disable(gl.BLEND);
     for (const it of this.itens.values()) {
