@@ -101,3 +101,9 @@ O plugin BIMVOS para SketchUp já resolve, em Ruby puro e testado:
 - peças modeladas da biblioteca.
 
 O BIMVOS Studio porta essa lógica para JavaScript, módulo a módulo, com os mesmos testes.
+
+---
+
+## 6. As APIs (30/11/2026)
+
+O estudo das APIs do SketchUp (Ruby) e do ArchiCAD, classe por classe, virou o catálogo `docs/FERRAMENTAS.md`, com o status e a versão de cada ferramenta.

@@ -1,5 +1,5 @@
 // Projeto de exemplo: casa térrea de 10 × 7,5 m com sala, cozinha, dois quartos e banheiro,
-// laje de cobertura e um muro curvo no jardim.
+// laje de cobertura, um muro curvo no jardim e o mobiliário da biblioteca.
 
 import { Modelo, novoDocumento } from './model.js';
 
@@ -36,6 +36,19 @@ export function casaExemplo() {
     m.criarParede(d, [-1.5, 8.5], [-1.5, -1.0], { type: 'ALV-14', level: 'N0', bulge: -1.6, height: 1.2 });
     // varanda
     m.criarLaje(d, [[10, 1.0], [12.2, 1.0], [12.2, 6.5], [10, 6.5]], { type: 'PS-05', level: 'N0', offset: -0.05 });
+    // mobiliário da biblioteca (encostado nas paredes)
+    const ob = (t, p, rot) => m.criarObjeto(d, t, p, { level: 'N0', rot });
+    ob('OB-CAMA-C', [2.4, 7.405], 180);
+    ob('OB-SOFA3', [1.6, 3.53], 180);
+    ob('OB-MESA6', [3.9, 1.2], 0);
+    ob('OB-BANC', [9.905, 2.0], 90);
+    ob('OB-FOG', [9.905, 3.3], 90);
+    ob('OB-GEL', [9.905, 0.55], 90);
+    ob('OB-MESA4', [7.4, 1.4], 0);
+    ob('OB-BACIA', [6.3, 7.405], 180);
+    ob('OB-LAV', [7.45, 4.27], 0);
+    ob('OB-BOX', [7.83, 6.95], 90);
+    ob('OB-CAMA-S', [8.95, 7.405], 180);
     void c4;
   });
   return m.doc;

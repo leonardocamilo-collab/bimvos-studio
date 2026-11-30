@@ -4,7 +4,8 @@ import { Modelo, novoDocumento, CLASSES } from './model.js';
 import { construirTudo, quantitativos, caminho } from './geom.js';
 import { Renderer } from './renderer.js';
 import { Ferramentas } from './tools.js';
-import { exportarIFC } from './ifc.js';
+import { exportarIFC, ESQUEMAS } from './ifc.js';
+import { exportarPDF, FORMATOS, ESCALAS } from './pdf.js';
 import { fmt, parseNum, v2 } from './math.js';
 import { casaExemplo } from './exemplo.js';
 
@@ -17,9 +18,24 @@ const ICONES = {
   porta: '<path d="M6 21V4h9v17M4 21h16M12 12.5h.01" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 4c3.5 2 5 5 5 9" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="1.5 2"/>',
   janela: '<rect x="4" y="5" width="16" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 5v14M4 12h16" fill="none" stroke="currentColor" stroke-width="1.4"/>',
   medir: '<path d="M3 16l13-13 5 5L8 21z M7 12l2 2M10 9l2 2M13 6l2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
+  objeto: '<path d="M4 13h16v5H4zM6 13V9a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v4M6 18v2M18 18v2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
+  eixos: '<path d="M5 19V5M5 19h14M5 5l-2 3M5 5l2 3M19 19l-3-2M19 19l-3 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="5" cy="19" r="1.6" fill="currentColor"/>',
+  copiar: '<rect x="8" y="8" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  girar: '<path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  espelhar: '<path d="M12 3v18" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2"/><path d="M9 7L3 17h6zM15 7l6 10h-6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+  paralela: '<path d="M4 8h16M4 16h16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 9.5v5M10.5 13l1.5 1.5 1.5-1.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>',
+  estender: '<path d="M3 12h11M20 4v16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14 12h5M16 9.5l3 2.5-3 2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="1.5 1.5"/>',
+  aparar: '<path d="M8 4v16M3 12h5M16 12h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8 12h8" stroke="currentColor" stroke-width="1.4" stroke-dasharray="1.5 2"/><circle cx="12" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M13.3 8.5L15 11M10.7 8.5L9 11" stroke="currentColor" stroke-width="1.3"/>',
+  dividir: '<path d="M3 12h7M14 12h7M12 6v12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  apagar: '<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
 };
-const DOCK = [['selecionar', 'Selecionar', 'V'], ['mover', 'Mover', 'M'], '|', ['parede', 'Parede', 'W'], ['laje', 'Laje', 'S'], ['porta', 'Porta', 'D'], ['janela', 'Janela', 'J'], '|', ['medir', 'Medir', 'T']];
-const ATALHOS = { v: 'selecionar', m: 'mover', w: 'parede', s: 'laje', d: 'porta', j: 'janela', t: 'medir' };
+const DOCK = [['selecionar', 'Selecionar', 'V'], '|', ['parede', 'Parede', 'W'], ['laje', 'Laje', 'S'], ['porta', 'Porta', 'D'], ['janela', 'Janela', 'J'], ['objeto', 'Objeto', 'O'], '|', ['medir', 'Medir', 'T'], ['eixos', 'Eixo', 'Y']];
+// barra de edição: aparece com algo selecionado ou com uma ferramenta de edição ativa
+const EDICAO = [['mover', 'Mover', 'M'], ['copiar', 'Copiar', 'C'], ['girar', 'Girar', 'Q'], ['espelhar', 'Espelhar', 'K'], '|',
+  ['paralela', 'Paralela', 'F'], ['estender', 'Estender', 'E'], ['aparar', 'Aparar', 'X'], ['dividir', 'Dividir', 'B'], '|', ['apagar', 'Apagar', 'Del']];
+const FERR_EDICAO = new Set(['mover', 'copiar', 'girar', 'espelhar', 'paralela', 'estender', 'aparar', 'dividir']);
+const ATALHOS = { v: 'selecionar', m: 'mover', c: 'copiar', w: 'parede', s: 'laje', d: 'porta', j: 'janela', o: 'objeto', t: 'medir', y: 'eixos',
+  q: 'girar', k: 'espelhar', f: 'paralela', e: 'estender', x: 'aparar', b: 'dividir' };
 const CHAVE_LOCAL = 'bimvos-studio:projeto';
 
 class App {
@@ -34,6 +50,7 @@ class App {
     this.opcoesLaje = { type: 'LJ-12', offset: 0 };
     this.opcoesPorta = { type: 'P-80' };
     this.opcoesJanela = { type: 'J-120' };
+    this.opcoesObjeto = { type: 'OB-CAMA-C' };
     this.ui = new UI(this);
     this.ferramentas = new Ferramentas(this);
     this.modelo.ouvir(() => this.modeloMudou());
@@ -54,10 +71,12 @@ class App {
     const itens = [];
     for (const [id, g] of this.geos) {
       const e = this.modelo.el(id);
-      const cor = e.cls === 'wall' ? this.modelo.tipoParede(e.type).color : this.modelo.tipoLaje(e.type).color;
+      const cor = e.cls === 'wall' ? this.modelo.tipoParede(e.type).color : e.cls === 'slab' ? this.modelo.tipoLaje(e.type).color
+        : (this.modelo.material(this.modelo.tipoObjeto(e.type).material)?.color || '#e8e6e1');
       itens.push({ id, geo: g, cor, nivel: e.level });
     }
     this.renderer.definirCena(itens);
+    this.renderer.ucs = this.modelo.doc.workAxes;
     // aberturas: selecionáveis pela esquadria dentro da parede (o clique na esquadria seleciona a abertura)
     this.mapaAberturas();
     this.aplicarVisibilidade();
@@ -105,7 +124,7 @@ class App {
     this.renderer.clip = nv.elevation + 1.2;
     const segs = [];
     for (const it of this.renderer.itens.values()) {
-      it.oculto = planta && it.nivel !== this.nivelAtualId;
+      it.oculto = (planta && it.nivel !== this.nivelAtualId) || !this.modelo.visivel(this.modelo.el(it.id) || {});
       const g = this.geos.get(it.id);
       if (planta && !it.oculto && g && g.plan) segs.push(...g.plan);
     }
@@ -127,6 +146,7 @@ class App {
   }
 
   selecionar(id, somar = false) {
+    if (id && this.modelo.el(id) && this.modelo.travado(this.modelo.el(id))) { this.aviso('Camada travada: destrave para editar'); id = null; }
     // o clique na esquadria seleciona a porta/janela
     if (id && this.ultimoClique) {
       const ab = this.aberturaEm(this.ultimoClique[0], this.ultimoClique[1]);
@@ -201,8 +221,20 @@ class App {
 
   pedirDesenho() { this.renderer.precisa = true; }
 
+  // a rosa dos ventos acompanha a vista (planta e 3D)
+  bussola() {
+    const r = this.renderer, na = ((this.modelo.doc.project?.northAngle || 0) * Math.PI) / 180;
+    const c = r.modo === 'planta' ? [r.cam2.centro[0], r.cam2.centro[1]] : [r.cam.alvo[0], r.cam.alvo[1]];
+    const z = this.nivelAtual().elevation, k = r.modo === 'planta' ? r.cam2.escala * 50 : r.cam.dist * 0.05;
+    const a = r.naTela([c[0], c[1], z]), b = r.naTela([c[0] - Math.sin(na) * k, c[1] + Math.cos(na) * k, z]);
+    if (!a || !b) return;
+    const ang = Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180 / Math.PI;
+    const el = $('#bussola');
+    if (el) el.style.setProperty('--ang', ang.toFixed(1) + 'deg');
+  }
+
   loop() {
-    const f = () => { if (this.renderer.precisa) this.renderer.desenhar(); requestAnimationFrame(f); };
+    const f = () => { if (this.renderer.precisa) { this.renderer.desenhar(); this.bussola(); } requestAnimationFrame(f); };
     requestAnimationFrame(f);
   }
 
@@ -282,15 +314,19 @@ class App {
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); const r = e.shiftKey ? this.modelo.redo() : this.modelo.undo(); if (r) this.aviso((e.shiftKey ? 'Refeito: ' : 'Desfeito: ') + r); return; }
       if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); const r = this.modelo.redo(); if (r) this.aviso('Refeito: ' + r); return; }
       if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); this.salvarArquivo(); return; }
-      if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); this.selecao = new Set(this.modelo.elementos.filter((x) => x.cls !== 'opening').map((x) => x.id)); this.selecionar(null, true); return; }
+      if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); this.selecao = new Set(this.modelo.elementos.filter((x) => x.cls !== 'opening' && this.modelo.visivel(x) && !this.modelo.travado(x)).map((x) => x.id)); this.selecionar(null, true); return; }
+      if (mod && e.key.toLowerCase() === 'p') { e.preventDefault(); this.ui.dialogoPDF(); return; }
       if (alvo.id === 'vcb') {
         if (e.key === 'Enter') { e.preventDefault(); const t = alvo.value; alvo.value = ''; alvo.blur(); this.ferramentas.atual.valor?.(t); }
         if (e.key === 'Escape') { alvo.value = ''; alvo.blur(); }
         return;
       }
       // dígitos vão direto para a caixa de medida, como no SketchUp
-      if (/^[0-9.,;-]$/.test(e.key) && !mod) { const v = $('#vcb'); v.value = ''; v.focus(); return; }
+      // depois de copiar, "x3", "*3" ou "/3" fazem a matriz
+      const matriz = this.ferramentas.atual.ultimaCopia && /^[x*\/]$/i.test(e.key);
+      if ((/^[0-9.,;-]$/.test(e.key) || matriz) && !mod) { const v = $('#vcb'); v.value = ''; v.focus(); return; }
       if (this.ferramentas.atual.tecla?.(e)) { e.preventDefault(); this.pedirDesenho(); return; }
+      if (mod) return;
       if (e.key === 'Escape') { this.ferramentas.usar('selecionar'); this.selecionar(null); return; }
       if (e.key === 'Delete' || e.key === 'Backspace') { this.apagarSelecao(); return; }
       const k = e.key.toLowerCase();
@@ -311,10 +347,16 @@ class App {
   }
   nomeArquivo(ext) { return (this.modelo.doc.name || 'projeto').replace(/[\\/:*?"<>|]+/g, '_') + ext; }
   salvarArquivo() { this.baixar(this.nomeArquivo('.bimvos'), JSON.stringify(this.modelo.doc, null, 1), 'application/json'); this.aviso('Projeto salvo'); }
-  exportarIFC() {
-    const txt = exportarIFC(this.modelo, this.geos);
-    this.baixar(this.nomeArquivo('.ifc'), txt, 'application/x-step');
-    this.aviso('IFC 4 exportado');
+  exportarIFC(esquema = 'IFC4') {
+    const txt = exportarIFC(this.modelo, this.geos, { esquema });
+    const suf = { IFC2X3: '_IFC2x3', IFC4: '_IFC4', IFC4X3: '_IFC4x3' }[esquema] || '';
+    this.baixar(this.nomeArquivo(suf + '.ifc'), txt, 'application/x-step');
+    this.aviso(`${ESQUEMAS[esquema].nome} exportado`);
+  }
+  exportarPDF(op) {
+    const r = exportarPDF(this.modelo, this.geos, op);
+    this.baixar(this.nomeArquivo('_pranchas.pdf'), r.bytes, 'application/pdf');
+    this.aviso(`${r.paginas} prancha${r.paginas > 1 ? 's' : ''} em PDF`);
   }
   abrirArquivo(texto) {
     try {
@@ -338,6 +380,20 @@ class UI {
     dock.innerHTML = DOCK.map((d) => d === '|' ? '<div class="div"></div>'
       : `<button data-f="${d[0]}" title="${d[1]} (${d[2]})"><svg viewBox="0 0 24 24">${ICONES[d[0]]}</svg><span>${d[1]}</span><kbd>${d[2]}</kbd></button>`).join('');
     dock.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) app.ferramentas.usar(b.dataset.f); });
+    const bar = $('#barraEdicao');
+    bar.innerHTML = EDICAO.map((d) => d === '|' ? '<div class="div"></div>'
+      : `<button data-f="${d[0]}" title="${d[1]} (${d[2]})"><svg viewBox="0 0 24 24">${ICONES[d[0]]}</svg><span>${d[1]}</span></button>`).join('');
+    bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.f === 'apagar') app.apagarSelecao(); else app.ferramentas.usar(b.dataset.f); });
+    const menuP = $('#menuProjeto');
+    $('#bProjeto').onclick = (e) => { e.stopPropagation(); $('#menuArquivo').classList.remove('aberto'); menuP.classList.toggle('aberto'); };
+    document.addEventListener('click', () => menuP.classList.remove('aberto'));
+    menuP.onclick = (e) => {
+      const a = e.target.dataset.acao;
+      if (a === 'local') this.dialogoProjeto();
+      if (a === 'materiais') this.dialogoMateriais();
+      if (a === 'eixoReset') app.modelo.operar('Eixo de trabalho', (d) => { d.workAxes = { origin: [0, 0], angle: 0 }; });
+    };
+    $('#bNovaCamada').onclick = () => app.modelo.operar('Nova camada', (d) => { d.layers.push({ id: 'L-' + d.seq++, name: `Camada ${d.layers.length + 1}`, visible: true, locked: false }); });
     document.querySelectorAll('.segmentado button').forEach((b) => (b.onclick = () => app.modo(b.dataset.modo)));
     $('#nivel').onchange = (e) => app.mudarNivel(e.target.value);
     $('#bDesfazer').onclick = () => { const r = app.modelo.undo(); if (r) app.aviso('Desfeito: ' + r); };
@@ -346,7 +402,7 @@ class UI {
     nome.onchange = () => app.modelo.operar('Nome do projeto', (d) => { d.name = nome.value.trim() || 'Projeto sem título'; });
     nome.onkeydown = (e) => { if (e.key === 'Enter') nome.blur(); };
     const menu = $('#menuArquivo');
-    $('#bArquivo').onclick = (e) => { e.stopPropagation(); menu.classList.toggle('aberto'); };
+    $('#bArquivo').onclick = (e) => { e.stopPropagation(); $('#menuProjeto').classList.remove('aberto'); menu.classList.toggle('aberto'); };
     document.addEventListener('click', () => menu.classList.remove('aberto'));
     menu.onclick = (e) => {
       const a = e.target.dataset.acao;
@@ -354,7 +410,8 @@ class UI {
       if (a === 'exemplo') app.exemplo();
       if (a === 'abrir') $('#arquivo').click();
       if (a === 'salvar') app.salvarArquivo();
-      if (a === 'ifc') app.exportarIFC();
+      if (a === 'ifc') this.dialogoIFC();
+      if (a === 'pdf') this.dialogoPDF();
       if (a === 'png') { app.renderer.desenhar(); app.canvas.toBlob((b) => app.baixar(app.nomeArquivo('.png'), b, 'image/png')); }
     };
     $('#arquivo').onchange = (e) => { const f = e.target.files[0]; if (f) f.text().then((t) => app.abrirArquivo(t)); e.target.value = ''; };
@@ -369,7 +426,8 @@ class UI {
   }
 
   ferramentaMudou(nome) {
-    document.querySelectorAll('#dock button').forEach((b) => b.classList.toggle('ativo', b.dataset.f === nome));
+    document.querySelectorAll('#dock button, #barraEdicao button').forEach((b) => b.classList.toggle('ativo', b.dataset.f === nome));
+    this.barra();
     this.app.canvas.style.cursor = nome === 'selecionar' ? '' : 'crosshair';
     this.inspetor();
   }
@@ -386,10 +444,29 @@ class UI {
       li.onclick = () => this.app.mudarNivel(li.dataset.n);
       li.ondblclick = () => this.editarNivel(li.dataset.n);
     });
+    // camadas
+    const ICO_OLHO = '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+    const ICO_TRAVA = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+    $('#listaCamadas').innerHTML = d.layers.map((l) => {
+      const n = m.elementos.filter((e) => e.layer === l.id).length;
+      return `<li data-l="${l.id}" class="${l.visible === false ? 'apagada' : ''}"><span class="nome-c">${esc(l.name)}</span><span class="meta">${n}</span>
+        <button class="mini olho${l.visible === false ? ' off' : ''}" data-x="vis" title="Mostrar/ocultar">${ICO_OLHO}</button>
+        <button class="mini trava${l.locked ? ' on' : ''}" data-x="trava" title="Travar/destravar">${ICO_TRAVA}</button></li>`;
+    }).join('');
+    $('#listaCamadas').querySelectorAll('li').forEach((li) => {
+      const id = li.dataset.l;
+      li.querySelectorAll('button').forEach((b) => (b.onclick = (ev) => {
+        ev.stopPropagation();
+        m.operar(b.dataset.x === 'vis' ? 'Mostrar camada' : 'Travar camada', (dd) => { const l = dd.layers.find((x) => x.id === id); if (b.dataset.x === 'vis') l.visible = l.visible === false; else l.locked = !l.locked; });
+        if (b.dataset.x === 'vis' || b.dataset.x === 'trava') for (const sid of [...this.app.selecao]) { const e = m.el(sid); if (e && (!m.visivel(e) || m.travado(e))) this.app.selecao.delete(sid); }
+      }));
+      li.onclick = () => { this.app.selecao = new Set(m.elementos.filter((e) => e.layer === id && m.visivel(e) && !m.travado(e)).map((e) => e.id)); this.app.selecionar(null, true); };
+      li.ondblclick = () => this.renomearCamada(id);
+    });
     // modelo
     const cont = (c) => m.elementos.filter((e) => e.cls === c).length;
     const portas = m.elementos.filter((e) => e.cls === 'opening' && m.medidasAbertura(e).kind === 'door').length;
-    $('#listaElementos').innerHTML = [['Paredes', cont('wall'), 'wall'], ['Lajes', cont('slab'), 'slab'], ['Portas', portas, 'door'], ['Janelas', cont('opening') - portas, 'window']]
+    $('#listaElementos').innerHTML = [['Paredes', cont('wall'), 'wall'], ['Lajes', cont('slab'), 'slab'], ['Portas', portas, 'door'], ['Janelas', cont('opening') - portas, 'window'], ['Objetos', cont('object'), 'object']]
       .map(([n, k, c]) => `<li data-c="${c}"><span>${n}</span><span class="meta">${k}</span></li>`).join('');
     $('#listaElementos').querySelectorAll('li').forEach((li) => (li.onclick = () => {
       const c = li.dataset.c;
@@ -406,8 +483,120 @@ class UI {
       ['Lajes (área)', fmt(soma((l) => l.cls === 'slab', 'area')) + ' m²'],
       ['Concreto (volume)', fmt(soma((l) => l.cls === 'slab', 'volume')) + ' m³'],
       ['Esquadrias (área)', fmt(soma((l) => l.cls === 'opening', 'area')) + ' m²'],
+      ['Objetos', String(q.filter((l) => l.cls === 'object').length) + ' un'],
     ].map(([a, b]) => `<span class="q-rot">${a}</span><span class="q-val">${b}</span>`).join('');
     this.inspetor();
+    this.barra();
+  }
+
+  barra() {
+    const f = this.app.ferramentas?.nomeAtual;
+    const mostrar = this.app.selecao.size > 0 || FERR_EDICAO.has(f);
+    $('#barraEdicao').classList.toggle('visivel', mostrar);
+  }
+
+  renomearCamada(id) {
+    const m = this.app.modelo, l = m.camada(id);
+    const li = document.querySelector(`#listaCamadas li[data-l="${id}"]`);
+    if (!li || !l) return;
+    li.onclick = null;
+    li.innerHTML = `<input class="ed-nome" value="${esc(l.name)}" aria-label="Nome da camada">`;
+    const n = li.querySelector('input');
+    n.focus(); n.select();
+    const salvar = () => { m.operar('Renomear camada', (d) => { const x = d.layers.find((v) => v.id === id); x.name = n.value.trim() || x.name; }); this.atualizar(); };
+    n.onkeydown = (e) => { if (e.key === 'Enter') salvar(); if (e.key === 'Escape') this.atualizar(); e.stopPropagation(); };
+    n.onblur = salvar;
+  }
+
+  // ---------- diálogos ----------
+  abrirDialogo(html, ligar) {
+    const dlg = $('#dlg');
+    dlg.innerHTML = html;
+    dlg.showModal();
+    dlg.querySelectorAll('[data-fechar]').forEach((b) => (b.onclick = () => dlg.close()));
+    ligar?.(dlg);
+  }
+
+  dialogoProjeto() {
+    const d = this.app.modelo.doc, p = d.project, l = p.location, s = p.survey;
+    const c = (rot, id, v, ph = '') => `<label class="campo"><span>${rot}</span><input id="${id}" value="${esc(v)}" placeholder="${esc(ph)}"></label>`;
+    this.abrirDialogo(`<h2>PROJETO</h2><p class="sub">Local, norte e ponto de levantamento. Vão para o IFC, o estudo de sol e as pranchas.</p>
+      <div class="grade2">
+        ${c('Nome', 'pNome', d.name)}${c('Autor', 'pAutor', d.author, 'Seu nome ou escritório')}
+        ${c('Endereço', 'pEnd', l.address, 'Rua, número')}${c('Cidade', 'pCid', l.city)}
+        ${c('Latitude', 'pLat', fmt(l.lat, 5), '-23,30450')}${c('Longitude', 'pLon', fmt(l.lon, 5), '-51,16960')}
+        ${c('Altitude (m)', 'pAlt', fmt(l.alt, 1))}${c('Fuso (UTC)', 'pTz', String(l.tz))}
+      </div>
+      <div class="grupo"><div class="grupo-tit">NORTE E PONTO DE LEVANTAMENTO</div>
+      <div class="grade2">
+        ${c('Norte verdadeiro (°)', 'pNorte', fmt(p.northAngle, 2), '0 = para cima na planta')}${c('Sistema (EPSG)', 'pEpsg', String(s.epsg || ''), '31982')}
+        ${c('Leste (E, m)', 'pE', fmt(s.e, 3))}${c('Norte (N, m)', 'pN', fmt(s.n, 3))}
+        ${c('Cota (m)', 'pZ', fmt(s.z, 3))}${c('Nome do sistema', 'pCrs', s.crs || '')}
+      </div></div>
+      <div class="linha-acoes"><button class="botao" data-fechar>Cancelar</button><button class="botao primario" id="pSalvar">Salvar</button></div>`, (dlg) => {
+      dlg.querySelector('#pSalvar').onclick = () => {
+        const v = (id) => dlg.querySelector('#' + id).value.trim(), nn = (id, def) => { const x = parseNum(v(id)); return isNaN(x) ? def : x; };
+        this.app.modelo.operar('Projeto', (dd) => {
+          dd.name = v('pNome') || dd.name; dd.author = v('pAutor');
+          const L = dd.project.location, S = dd.project.survey;
+          L.address = v('pEnd'); L.city = v('pCid'); L.lat = nn('pLat', L.lat); L.lon = nn('pLon', L.lon); L.alt = nn('pAlt', L.alt); L.tz = nn('pTz', L.tz);
+          dd.project.northAngle = nn('pNorte', 0);
+          S.e = nn('pE', 0); S.n = nn('pN', 0); S.z = nn('pZ', 0); S.epsg = parseInt(v('pEpsg'), 10) || null; S.crs = v('pCrs');
+        });
+        dlg.close();
+        this.app.aviso('Projeto atualizado');
+      };
+    });
+  }
+
+  dialogoMateriais() {
+    const m = this.app.modelo;
+    const linhas = () => m.doc.materials.map((x) => `<tr data-m="${x.id}"><td><input type="color" value="${x.color}" data-k="color" aria-label="Cor"></td>
+      <td><input value="${esc(x.name)}" data-k="name"></td><td><input value="${esc(x.category || '')}" data-k="category"></td>
+      <td><input class="num" value="${x.priority}" data-k="priority" inputmode="numeric"></td></tr>`).join('');
+    this.abrirDialogo(`<h2>MATERIAIS</h2><p class="sub">Materiais de construção. A prioridade (0 a 999) decide quem corta quem nas interseções, como no ArchiCAD.</p>
+      <div class="tabela-rolar"><table class="tabela"><thead><tr><th></th><th>Nome</th><th>Categoria</th><th>Prioridade</th></tr></thead><tbody id="tMat">${linhas()}</tbody></table></div>
+      <div class="linha-acoes"><button class="botao" id="mNovo">Novo material</button><button class="botao primario" data-fechar>Pronto</button></div>`, (dlg) => {
+      const ligar = () => dlg.querySelectorAll('#tMat input').forEach((inp) => (inp.onchange = () => {
+        const id = inp.closest('tr').dataset.m, k = inp.dataset.k;
+        m.operar('Material', (d) => { const x = d.materials.find((y) => y.id === id); x[k] = k === 'priority' ? Math.max(0, Math.min(999, parseInt(inp.value, 10) || 0)) : inp.value; });
+      }));
+      ligar();
+      dlg.querySelector('#mNovo').onclick = () => { m.operar('Novo material', (d) => d.materials.push({ id: 'M-' + d.seq++, name: 'Novo material', color: '#d9d6cf', priority: 500, category: '' })); dlg.querySelector('#tMat').innerHTML = linhas(); ligar(); };
+    });
+  }
+
+  dialogoIFC() {
+    this.abrirDialogo(`<h2>EXPORTAR IFC</h2><p class="sub">Escolha a versão pedida pelo cliente ou pela prefeitura.</p>
+      <div class="opcoes-radio">
+        <label><input type="radio" name="esq" value="IFC2X3"><span><b>IFC 2x3</b><small>Coordination View 2.0 · o mais aceito por órgãos públicos e softwares antigos</small></span></label>
+        <label><input type="radio" name="esq" value="IFC4" checked><span><b>IFC 4</b><small>Reference View · materiais em camadas, ponto de levantamento</small></span></label>
+        <label><input type="radio" name="esq" value="IFC4X3"><span><b>IFC 4.3</b><small>Versão ISO 16739-1:2024 · a mais nova</small></span></label>
+      </div>
+      <div class="linha-acoes"><button class="botao" data-fechar>Cancelar</button><button class="botao primario" id="iOk">Exportar</button></div>`, (dlg) => {
+      dlg.querySelector('#iOk').onclick = () => { this.app.exportarIFC(dlg.querySelector('input[name=esq]:checked').value); dlg.close(); };
+    });
+  }
+
+  dialogoPDF() {
+    const m = this.app.modelo;
+    const comAlgo = new Set(m.elementos.map((e) => e.level));
+    const niveis = m.niveisOrdenados();
+    this.abrirDialogo(`<h2>PRANCHAS EM PDF</h2><p class="sub">Uma planta por nível, em escala, com carimbo. Vetorial: imprime nítido em qualquer tamanho.</p>
+      <div class="grade2">
+        <label class="campo"><span>Formato</span><select id="fFmt">${Object.keys(FORMATOS).map((k) => `<option${k === 'A3' ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
+        <label class="campo"><span>Escala</span><select id="fEsc"><option value="">Automática</option>${ESCALAS.map((e) => `<option value="${e}">1:${e}</option>`).join('')}</select></label>
+      </div>
+      <div class="grupo"><div class="grupo-tit">NÍVEIS (UMA PRANCHA CADA)</div>
+      ${niveis.map((l) => `<label class="check"><input type="checkbox" value="${l.id}"${comAlgo.has(l.id) ? ' checked' : ''}> ${esc(l.name)}</label>`).join('')}</div>
+      <div class="linha-acoes"><button class="botao" data-fechar>Cancelar</button><button class="botao primario" id="fOk">Exportar PDF</button></div>`, (dlg) => {
+      dlg.querySelector('#fOk').onclick = () => {
+        const ns = [...dlg.querySelectorAll('.check input:checked')].map((i) => i.value);
+        if (!ns.length) { this.app.aviso('Escolha ao menos um nível'); return; }
+        this.app.exportarPDF({ formato: dlg.querySelector('#fFmt').value, escala: parseInt(dlg.querySelector('#fEsc').value, 10) || null, niveis: niveis.map((l) => l.id).filter((id) => ns.includes(id)) });
+        dlg.close();
+      };
+    });
   }
 
   // edição no próprio item da lista (nome e cota), sem janelas do navegador
@@ -439,6 +628,8 @@ class UI {
       h = `<h2>${sel.length} elementos</h2><p class="sub">${[...new Set(sel.map((e) => CLASSES[e.cls].nome))].join(', ')}</p>`;
       const paredes = sel.filter((e) => e.cls === 'wall');
       if (paredes.length === sel.length) h += campoSel('Tipo', 'm_tipo', m.doc.wallTypes.map((t) => [t.id, t.name]), paredes.every((p) => p.type === paredes[0].type) ? paredes[0].type : '');
+      const cs = sel.filter((e) => e.cls !== 'opening');
+      if (cs.length) h += campoSel('Camada', 'm_camada', m.doc.layers.map((l) => [l.id, l.name]), cs.every((e) => e.layer === cs[0].layer) ? cs[0].layer : '');
       h += '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
     } else if (f === 'parede') {
       const o = app.opcoesParede;
@@ -449,6 +640,15 @@ class UI {
       const o = app.opcoesLaje;
       h = '<h2>Laje</h2><p class="sub">Contorno pelos cantos ou retângulo (R)</p>' + campoSel('Tipo', 'op_tipo', m.doc.slabTypes.map((t) => [t.id, t.name]), o.type) +
         campo('Topo (m)', 'op_off', fmt(o.offset), '0,00 = no nível');
+    } else if (f === 'objeto') {
+      const cats = [...new Set(m.doc.objectTypes.map((t) => t.cat))];
+      h = '<h2>Biblioteca</h2><p class="sub">Escolha e passe perto de uma parede · R gira · F espelha</p>' + cats.map((c) => `<div class="grupo-tit">${esc(c.toUpperCase())}</div><div class="biblioteca">` +
+        m.doc.objectTypes.filter((t) => t.cat === c).map((t) => `<button class="item-bib${t.id === app.opcoesObjeto.type ? ' ativo' : ''}" data-obj="${t.id}"><span>${esc(t.name)}</span><small>${fmt(t.w)} × ${fmt(t.d)} × ${fmt(t.h)}</small></button>`).join('') + '</div>').join('');
+    } else if (f === 'eixos') {
+      const ua = m.doc.workAxes;
+      h = `<h2>Eixo de trabalho</h2><p class="sub">Encaixes, eixos e grade seguem o eixo de trabalho, como os Eixos do SketchUp e o plano de edição do ArchiCAD.</p>` +
+        leitura('Origem', `${fmt(ua.origin[0])} ; ${fmt(ua.origin[1])}`) + leitura('Ângulo', fmt(ua.angle, 1) + '°') +
+        '<div class="linha-acoes"><button class="botao" data-acao="eixoReset">Voltar ao eixo do projeto</button></div>';
     } else if (f === 'porta' || f === 'janela') {
       const kind = f === 'porta' ? 'door' : 'window', o = f === 'porta' ? app.opcoesPorta : app.opcoesJanela;
       h = `<h2>${f === 'porta' ? 'Porta' : 'Janela'}</h2><p class="sub">Passe sobre uma parede · F inverte o lado</p>` +
@@ -463,12 +663,13 @@ class UI {
   painelElemento(e) {
     const app = this.app, m = app.modelo, g = app.geos.get(e.id);
     const niveis = m.niveisOrdenados().map((l) => [l.id, l.name]);
+    const camadas = campoSel('Camada', 'camada', m.doc.layers.map((l) => [l.id, l.name]), e.layer || '');
     if (e.cls === 'wall') {
       const t = m.tipoParede(e.type);
       const area = g ? g.L * g.H - g.aberturas.reduce((s, a) => s + (a.s1 - a.s0) * (a.z1 - a.z0), 0) : 0;
       return `<h2>Parede</h2><p class="sub"><span class="etiqueta">IfcWall</span> ${e.id}</p>` +
         campoSel('Tipo', 'tipo', m.doc.wallTypes.map((x) => [x.id, x.name]), e.type) +
-        campoSel('Nível', 'nivel', niveis, e.level) +
+        campoSel('Nível', 'nivel', niveis, e.level) + camadas +
         campo('Comprimento', 'comp', g ? fmt(g.L) : '', '', !!Math.abs(e.bulge || 0)) +
         campo('Altura', 'alt', e.height == null ? '' : fmt(e.height), `${fmt(m.alturaParede(e))} (até o nível de cima)`) +
         campo('Flecha (curva)', 'flecha', fmt(e.bulge || 0), '0 = reta') +
@@ -480,7 +681,7 @@ class UI {
     if (e.cls === 'slab') {
       const t = m.tipoLaje(e.type);
       return `<h2>Laje</h2><p class="sub"><span class="etiqueta">IfcSlab</span> ${e.id}</p>` +
-        campoSel('Tipo', 'tipo', m.doc.slabTypes.map((x) => [x.id, x.name]), e.type) + campoSel('Nível', 'nivel', niveis, e.level) +
+        campoSel('Tipo', 'tipo', m.doc.slabTypes.map((x) => [x.id, x.name]), e.type) + campoSel('Nível', 'nivel', niveis, e.level) + camadas +
         campo('Topo (m)', 'off', fmt(e.offset || 0)) +
         '<div class="grupo"><div class="grupo-tit">QUANTIDADES</div>' + leitura('Espessura', fmt(t.thickness) + ' m') +
         leitura('Área', fmt(g ? g.area : 0) + ' m²') + leitura('Volume', fmt((g ? g.area : 0) * t.thickness, 3) + ' m³') + leitura('Cantos', String(e.pts.length)) + '</div>' +
@@ -497,6 +698,18 @@ class UI {
         (md.kind === 'door' ? campoSel('Abre para', 'flip', [['0', 'Um lado'], ['1', 'Outro lado']], e.flip ? '1' : '0') + campoSel('Mão', 'mao', [['esquerda', 'Esquerda'], ['direita', 'Direita']], e.hand) : '') +
         '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
     }
+    if (e.cls === 'object') {
+      const t = m.tipoObjeto(e.type), mt = m.material(t.material);
+      const ifc = t.ifc;
+      return `<h2>${esc(t.name)}</h2><p class="sub"><span class="etiqueta">${ifc}</span> ${e.id} · ${esc(t.cat)}</p>` +
+        campoSel('Tipo', 'tipo', m.doc.objectTypes.filter((x) => x.cat === t.cat).map((x) => [x.id, x.name]), e.type) +
+        campoSel('Nível', 'nivel', niveis, e.level) + camadas +
+        campo('Rotação (°)', 'rot', fmt(e.rot || 0, 1)) + campo('Altura sobre o nível', 'zob', fmt(e.z || 0)) +
+        campoSel('Espelhado', 'esp', [['0', 'Não'], ['1', 'Sim']], e.mirror ? '1' : '0') +
+        '<div class="grupo"><div class="grupo-tit">MEDIDAS E MATERIAL</div>' + leitura('Largura', fmt(t.w) + ' m') + leitura('Profundidade', fmt(t.d) + ' m') +
+        leitura('Altura', fmt(t.h) + ' m') + leitura('Material', mt ? mt.name : '—') + '</div>' +
+        '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
+    }
     return '';
   }
 
@@ -504,8 +717,10 @@ class UI {
     const app = this.app, m = app.modelo, box = $('#inspetor');
     const v = (id) => box.querySelector('#' + id);
     const num = (id) => { const x = v(id); return x && x.value.trim() !== '' ? parseNum(x.value) : null; };
+    box.querySelectorAll('[data-obj]').forEach((b) => (b.onclick = () => { app.opcoesObjeto.type = b.dataset.obj; this.inspetor(); }));
     box.querySelectorAll('[data-acao]').forEach((b) => (b.onclick = () => {
       if (b.dataset.acao === 'apagar') app.apagarSelecao();
+      if (b.dataset.acao === 'eixoReset') { m.operar('Eixo de trabalho', (d) => { d.workAxes = { origin: [0, 0], angle: 0 }; }); app.ferramentas.usar('selecionar'); }
       if (b.dataset.acao === 'inverter') m.operar('Inverter parede', (d) => { const w = d.elements[sel[0].id]; [w.a, w.b] = [w.b, w.a]; w.bulge = -(w.bulge || 0);
         Object.values(d.elements).forEach((o) => { if (o.cls === 'opening' && o.wall === w.id) o.s = caminho(w).L - o.s; }); });
     }));
@@ -515,6 +730,10 @@ class UI {
       const mudar = (nome, fn) => m.operar(nome, (d) => fn(d.elements[id], d));
       ao('tipo', (x) => mudar('Tipo', (el) => { el.type = x; }));
       ao('nivel', (x) => mudar('Nível', (el) => { el.level = x; }));
+      ao('camada', (x) => mudar('Camada', (el) => { el.layer = x; }));
+      ao('rot', () => mudar('Rotação', (el) => { el.rot = num('rot') ?? el.rot; }));
+      ao('zob', () => mudar('Altura do objeto', (el) => { el.z = num('zob') || 0; }));
+      ao('esp', (x) => mudar('Espelhar objeto', (el) => { el.mirror = x === '1'; }));
       ao('alt', () => mudar('Altura', (el) => { el.height = num('alt'); }));
       ao('flecha', () => mudar('Curvatura', (el) => { el.bulge = num('flecha') || 0; }));
       ao('comp', () => { const L = num('comp'); if (L > 0) app.ferramentas.lista.selecionar.valor(String(L)); });
@@ -527,6 +746,7 @@ class UI {
       ao('mao', (x) => mudar('Mão da porta', (el) => { el.hand = x; }));
     } else if (sel.length > 1) {
       ao('m_tipo', (x) => { if (x) m.operar('Tipo', (d) => sel.forEach((e) => { d.elements[e.id].type = x; })); });
+      ao('m_camada', (x) => { if (x) m.operar('Camada', (d) => sel.forEach((e) => { if (e.cls !== 'opening') d.elements[e.id].layer = x; })); });
     } else {
       if (f === 'parede') { ao('op_tipo', (x) => { app.opcoesParede.type = x; }); ao('op_alt', () => { app.opcoesParede.height = num('op_alt'); }); }
       if (f === 'laje') { ao('op_tipo', (x) => { app.opcoesLaje.type = x; }); ao('op_off', () => { app.opcoesLaje.offset = num('op_off') || 0; }); }

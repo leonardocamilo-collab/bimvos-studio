@@ -3,6 +3,7 @@
 // Malha = { pos: Float32Array (triângulos), nor: Float32Array, edges: Float32Array (segmentos) }
 
 import { v2, intersectLines, closestOnSegment } from './math.js';
+import { geometriaObjeto } from './objetos.js';
 
 const EPS = 1e-6;
 
@@ -388,6 +389,9 @@ export function construirTudo(modelo) {
   modelo.elementos.filter((e) => e.cls === 'slab').forEach((s) => {
     try { const g = geometriaLaje(modelo, s); if (g) res.set(s.id, g); } catch (e) { console.warn('laje', s.id, e); }
   });
+  modelo.elementos.filter((e) => e.cls === 'object').forEach((o) => {
+    try { const g = geometriaObjeto(modelo, o); if (g) res.set(o.id, g); } catch (e) { console.warn('objeto', o.id, e); }
+  });
   return res;
 }
 
@@ -407,6 +411,9 @@ export function quantitativos(modelo, geos) {
       const m = modelo.medidasAbertura(e);
       const w = modelo.el(e.wall);
       linhas.push({ id: e.id, cls: 'opening', tipo: m.nome, nivel: w ? modelo.nivel(w.level).name : '', area: m.width * m.height, kind: m.kind });
+    } else if (e.cls === 'object') {
+      const t = modelo.tipoObjeto(e.type);
+      linhas.push({ id: e.id, cls: 'object', tipo: t.name, nivel: modelo.nivel(e.level).name, cat: t.cat, un: 1 });
     }
   }
   return linhas;

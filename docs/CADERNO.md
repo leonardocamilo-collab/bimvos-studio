@@ -1,6 +1,6 @@
 # CADERNO DE EXERCÍCIOS · BIMVOS STUDIO
 
-> Versão do caderno: 0.1 · 30/11/2026 · para o BIMVOS Studio 0.1
+> Versão do caderno: 0.2 · 30/11/2026 · para o BIMVOS Studio 0.2
 
 Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem um objetivo, os passos e como conferir. Serve para aula, curso gravado e treinamento de escritório.
 
@@ -16,7 +16,7 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 4. Clique numa parede e leia no inspetor: tipo, comprimento, área líquida, volume, classe IFC.
 5. Clique numa janela e veja a largura, a altura e o peitoril do tipo.
 
-**Confira:** no painel da esquerda, o exemplo tem 9 paredes, 3 lajes, 5 portas e 7 janelas.
+**Confira:** no painel da esquerda, o exemplo tem 9 paredes, 3 lajes, 5 portas, 7 janelas e 11 objetos.
 
 ## EXERCÍCIO 2 · A PRIMEIRA SALA (15 min)
 
@@ -78,7 +78,56 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 3. **Arquivo → Exportar IFC 4** e abra o arquivo num visualizador IFC (BIMcollab Zoom, Trimble Connect).
 4. Confira no visualizador: pavimentos, paredes com o material em camadas, portas e janelas nos vãos, quantidades.
 
+## EXERCÍCIO 8 · EDITAR COMO NO ARCHICAD (15 min)
+
+**Objetivo:** paralela, estender, aparar e dividir.
+
+1. Novo projeto, Planta. **W**: uma parede de 6 m em x, outra cruzando no meio (de `3;-2` até `3;2`) e uma terceira em x = 8, vertical.
+2. **E** (Estender): clique perto da ponta direita da primeira. Ela vai até a parede em x = 8.
+3. **X** (Aparar): clique no trecho entre x = 3 e x = 8. Ele some.
+4. **F** (Paralela): passe sobre a primeira parede, aponte para cima, digite `1,2` e Enter.
+5. **B** (Dividir): clique no meio da paralela.
+
+**Confira:** 5 paredes; a paralela está a 1,20 m da primeira e partida em duas.
+
+## EXERCÍCIO 9 · COPIAR, MATRIZ, GIRAR E ESPELHAR (15 min)
+
+**Objetivo:** repetir e girar elementos com precisão.
+
+1. Selecione uma parede e tecle **C**.
+2. Clique na ponta, mova para a direita, digite `2` e Enter. Logo depois, digite `x4` e Enter: 4 cópias a cada 2 m.
+3. Selecione todas as cópias (Shift), tecle **Q**, clique no centro, na direção de partida e digite `45`.
+4. Tecle **K**, segure **Ctrl** e clique em dois pontos de um eixo: o espelho fica, o original também.
+
+## EXERCÍCIO 10 · MOBILIAR (15 min)
+
+**Objetivo:** usar a biblioteca e as camadas.
+
+1. Abra o exemplo, Planta. Tecle **O**.
+2. Escolha **Guarda-roupa 180** e passe perto da parede do quarto: ele encosta sozinho. Clique.
+3. Escolha **Cadeira**, tecle **R** para girar e clique em volta da mesa.
+4. No painel **Camadas**, clique no olho de **Mobiliário**: os móveis somem. Clique de novo.
+5. Trave a camada **Paredes** (cadeado) e tente selecionar uma parede.
+
+**Confira:** a contagem de **Objetos** subiu, e a parede travada não se seleciona.
+
+## EXERCÍCIO 11 · LUGAR, EIXO E ENTREGA (20 min)
+
+**Objetivo:** pôr o projeto no mundo e entregar.
+
+1. **Projeto → Local, norte e levantamento:** endereço, norte `25` e o ponto de levantamento (E e N do seu levantamento topográfico).
+2. Veja a rosa dos ventos girar. Tecle **Y**, clique num canto e digite `25`: agora a grade segue o lote.
+3. Desenhe um muro na divisa: os encaixes seguem o eixo novo.
+4. **Arquivo → Pranchas em PDF:** A3, escala automática, todos os níveis.
+5. **Arquivo → Exportar IFC:** gere o 2x3 para a prefeitura e o 4.3 para o coordenador.
+
+**Confira:** o PDF tem uma prancha por nível com o norte girado. No visualizador IFC, o terreno tem latitude e longitude.
+
 ---
 
 ### Próximos exercícios (com as próximas versões)
-Forma livre e empurrar/puxar (0.2), famílias e tipos (0.3), mapa de vistas e cotas (0.4), caderno de pranchas e Projeto legal (0.5), fachada paramétrica com nós (0.6).
+- 0.3: forma livre e empurrar/puxar; pilares, vigas e ambientes; tipos.
+- 0.4: mapa de vistas, cortes, fachadas e cotas.
+- 0.5: caderno de pranchas e Projeto legal.
+- 0.6: cobertura, escada e parede cortina.
+- 0.7: fachada paramétrica com nós.

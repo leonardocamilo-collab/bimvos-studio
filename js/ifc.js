@@ -1,5 +1,22 @@
-// Exportação IFC4 (texto STEP), escrita à mão: paredes com camadas de material, vãos,
-// portas e janelas, lajes, pavimentos, propriedades e quantidades.
+// Exportação IFC (texto STEP), escrita à mão, nos esquemas IFC2X3, IFC4 e IFC4X3_ADD2:
+// paredes com camadas de material, vãos, portas e janelas, lajes, objetos (brep), pavimentos,
+// localização do terreno, norte, ponto de levantamento, camadas, propriedades e quantidades.
+
+export const ESQUEMAS = {
+  IFC2X3: { nome: 'IFC 2x3', mvd: 'CoordinationView_V2.0', arquivo: 'IFC2X3' },
+  IFC4: { nome: 'IFC 4', mvd: 'ReferenceView_V1.2', arquivo: 'IFC4' },
+  IFC4X3: { nome: 'IFC 4.3', mvd: 'ReferenceView', arquivo: 'IFC4X3_ADD2' },
+};
+
+// ângulo decimal → graus, minutos, segundos, milionésimos (IfcCompoundPlaneAngleMeasure)
+export function gms(v) {
+  const sinal = v < 0 ? -1 : 1;
+  let x = Math.abs(v);
+  const g = Math.floor(x); x = (x - g) * 60;
+  const m = Math.floor(x); x = (x - m) * 60;
+  const s = Math.floor(x); const mi = Math.round((x - s) * 1e6);
+  return [g, m, s, mi].map((k) => k * sinal);
+}
 
 const B64 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
 
@@ -32,6 +49,8 @@ export function str(t) {
 }
 
 export function exportarIFC(modelo, geos, opcoes = {}) {
+  const esquema = ESQUEMAS[opcoes.esquema] ? opcoes.esquema : 'IFC4';
+  const x3 = esquema === 'IFC2X3';
   const linhas = [];
   let n = 0;
   const e = (txt) => { n++; linhas.push(`#${n}=${txt};`); return `#${n}`; };
@@ -40,39 +59,75 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
   const pt = (p) => e(`IFCCARTESIANPOINT((${p.map(R).join(',')}))`);
   const dir = (d) => e(`IFCDIRECTION((${d.map(R).join(',')}))`);
 
+  const prj = doc.project || {};
+  const loc = prj.location || {}, sv = prj.survey || {};
+  const agoraS = Math.floor((opcoes.data || new Date()).getTime() / 1000);
+  // dono e aplicação (obrigatório no IFC 2x3)
+  const pessoa = e(`IFCPERSON($,${str(doc.author || 'Autor')},$,$,$,$,$,$)`);
+  const org = e(`IFCORGANIZATION($,'BIMVOS',$,$,$)`);
+  const po = e(`IFCPERSONANDORGANIZATION(${pessoa},${org},$)`);
+  const app = e(`IFCAPPLICATION(${org},'0.2','BIMVOS Studio','BIMVOS-STUDIO')`);
+  const dono = e(`IFCOWNERHISTORY(${po},${app},$,.ADDED.,$,$,$,${agoraS})`);
+  const OH = dono;
+
   const origem = pt([0, 0, 0]);
   const dz = dir([0, 0, 1]), dx = dir([1, 0, 0]);
   const eixoMundo = e(`IFCAXIS2PLACEMENT3D(${origem},${dz},${dx})`);
-  const ctx = e(`IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,${eixoMundo},$)`);
+  // norte verdadeiro: direção do norte no sistema do projeto
+  const na = ((prj.northAngle || 0) * Math.PI) / 180;
+  const norte = e(`IFCDIRECTION((${R(-Math.sin(na))},${R(Math.cos(na))}))`);
+  const ctx = e(`IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,${eixoMundo},${norte})`);
   const body = e(`IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Body','Model',*,*,*,*,${ctx},$,.MODEL_VIEW.,$)`);
   const unidades = [
     e(`IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)`), e(`IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.)`),
     e(`IFCSIUNIT(*,.VOLUMEUNIT.,$,.CUBIC_METRE.)`), e(`IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.)`)];
   const ua = e(`IFCUNITASSIGNMENT((${unidades.join(',')}))`);
-  const projeto = e(`IFCPROJECT(${G('projeto')},$,${str(doc.name)},$,$,$,$,(${ctx}),${ua})`);
+  const projeto = e(`IFCPROJECT(${G('projeto')},${OH},${str(doc.name)},$,$,$,$,(${ctx}),${ua})`);
+  // ponto de levantamento (IFC4+): a origem do projeto em coordenadas de mapa
+  if (!x3 && (sv.e || sv.n || sv.z || na)) {
+    const crs = e(`IFCPROJECTEDCRS(${str(sv.epsg ? 'EPSG:' + sv.epsg : sv.crs || 'Local')},${str(sv.crs || '')},$,$,$,$,$)`);
+    e(`IFCMAPCONVERSION(${ctx},${crs},${R(sv.e || 0)},${R(sv.n || 0)},${R(sv.z || 0)},${R(Math.cos(na))},${R(-Math.sin(na))},$${esquema === 'IFC4X3' ? ',$,$' : ''})`);
+  }
 
   const lugar = (rel, p = [0, 0, 0], x = [1, 0, 0]) => {
     const ax = e(`IFCAXIS2PLACEMENT3D(${pt(p)},${dz},${dir(x)})`);
     return e(`IFCLOCALPLACEMENT(${rel || '$'},${ax})`);
   };
   const lpSite = lugar(null);
-  const site = e(`IFCSITE(${G('site')},$,'Terreno',$,$,${lpSite},$,$,.ELEMENT.,$,$,$,$,$)`);
+  const lat = loc.lat != null ? `(${gms(loc.lat).join(',')})` : '$', lon = loc.lon != null ? `(${gms(loc.lon).join(',')})` : '$';
+  const ender = loc.address || loc.city ? e(`IFCPOSTALADDRESS($,$,$,$,(${str(loc.address || '')}),$,${str(loc.city || '')},$,$,${str(loc.country || '')})`) : '$';
+  const site = e(`IFCSITE(${G('site')},${OH},'Terreno',$,$,${lpSite},$,$,.ELEMENT.,${lat},${lon},${loc.alt != null ? R(loc.alt) : '$'},$,${ender})`);
   const lpEd = lugar(lpSite);
-  const edif = e(`IFCBUILDING(${G('edificio')},$,${str(opcoes.edificio || 'Edifício')},$,$,${lpEd},$,$,.ELEMENT.,$,$,$)`);
-  e(`IFCRELAGGREGATES(${G('agr-projeto')},$,$,$,${projeto},(${site}))`);
-  e(`IFCRELAGGREGATES(${G('agr-site')},$,$,$,${site},(${edif}))`);
+  const edif = e(`IFCBUILDING(${G('edificio')},${OH},${str(opcoes.edificio || doc.name || 'Edifício')},$,$,${lpEd},$,$,.ELEMENT.,$,$,$)`);
+  e(`IFCRELAGGREGATES(${G('agr-projeto')},${OH},$,$,${projeto},(${site}))`);
+  e(`IFCRELAGGREGATES(${G('agr-site')},${OH},$,$,${site},(${edif}))`);
 
   const pav = {};
   for (const lv of modelo.niveisOrdenados()) {
     const lp = lugar(lpEd, [0, 0, lv.elevation]);
-    pav[lv.id] = { lp, ent: e(`IFCBUILDINGSTOREY(${G('nivel-' + lv.id)},$,${str(lv.name)},$,$,${lp},$,$,.ELEMENT.,${R(lv.elevation)})`), itens: [] };
+    pav[lv.id] = { lp, ent: e(`IFCBUILDINGSTOREY(${G('nivel-' + lv.id)},${OH},${str(lv.name)},$,$,${lp},$,$,.ELEMENT.,${R(lv.elevation)})`), itens: [] };
   }
-  e(`IFCRELAGGREGATES(${G('agr-edificio')},$,$,$,${edif},(${Object.values(pav).map((p) => p.ent).join(',')}))`);
+  e(`IFCRELAGGREGATES(${G('agr-edificio')},${OH},$,$,${edif},(${Object.values(pav).map((p) => p.ent).join(',')}))`);
+  // camadas (IfcPresentationLayerAssignment): representações por camada
+  const porCamada = {};
+  const naCamada = (el, rep) => { if (el.layer) (porCamada[el.layer] ||= []).push(rep); };
 
   const poli = (pts2) => e(`IFCPOLYLINE((${[...pts2, pts2[0]].map((p) => pt([p[0], p[1]])).join(',')}))`);
+  let ultimaRep = null;
   const forma = (solido, tipo = 'SweptSolid') => {
     const rep = e(`IFCSHAPEREPRESENTATION(${body},'Body',${str(tipo)},(${solido}))`);
+    ultimaRep = rep;
     return e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${rep}))`);
+  };
+  // malha de triângulos → IfcFacetedBrep (objetos da biblioteca)
+  const brep = (tris) => {
+    const cache = new Map();
+    const P3 = (p) => { const k = p.map((v) => v.toFixed(5)).join(','); if (!cache.has(k)) cache.set(k, pt(p)); return cache.get(k); };
+    const faces = tris.map((f) => {
+      const loop = e(`IFCPOLYLOOP((${f.map(P3).join(',')}))`);
+      return e(`IFCFACE((${e(`IFCFACEOUTERBOUND(${loop},.T.)`)}))`);
+    });
+    return e(`IFCFACETEDBREP(${e(`IFCCLOSEDSHELL((${faces.join(',')}))`)})`);
   };
   const extrusao = (perfil, altura, z = 0) => {
     const ax = e(`IFCAXIS2PLACEMENT3D(${pt([0, 0, z])},$,$)`);
@@ -80,22 +135,25 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
   };
   const psets = (alvo, nome, props) => {
     const ps = props.map(([k, tipo, v]) => e(`IFCPROPERTYSINGLEVALUE(${str(k)},$,${tipo}(${v}),$)`));
-    const set = e(`IFCPROPERTYSET(${G('pset-' + nome + alvo)},$,${str(nome)},$,(${ps.join(',')}))`);
-    e(`IFCRELDEFINESBYPROPERTIES(${G('rdp-' + nome + alvo)},$,$,$,(${alvo}),${set})`);
+    const set = e(`IFCPROPERTYSET(${G('pset-' + nome + alvo)},${OH},${str(nome)},$,(${ps.join(',')}))`);
+    e(`IFCRELDEFINESBYPROPERTIES(${G('rdp-' + nome + alvo)},${OH},$,$,(${alvo}),${set})`);
   };
   const qtos = (alvo, nome, qs) => {
-    const q = qs.map(([k, tipo, v]) => e(`IFCQUANTITY${tipo}(${str(k)},$,$,${R(v)},$)`));
-    const set = e(`IFCELEMENTQUANTITY(${G('qto-' + nome + alvo)},$,${str(nome)},$,$,(${q.join(',')}))`);
-    e(`IFCRELDEFINESBYPROPERTIES(${G('rdq-' + nome + alvo)},$,$,$,(${alvo}),${set})`);
+    const q = qs.map(([k, tipo, v]) => e(x3 ? `IFCQUANTITY${tipo}(${str(k)},$,$,${R(v)})` : `IFCQUANTITY${tipo}(${str(k)},$,$,${R(v)},$)`));
+    const set = e(`IFCELEMENTQUANTITY(${G('qto-' + nome + alvo)},${OH},${str(nome)},$,$,(${q.join(',')}))`);
+    e(`IFCRELDEFINESBYPROPERTIES(${G('rdq-' + nome + alvo)},${OH},$,$,(${alvo}),${set})`);
   };
 
   // materiais por tipo de parede (conjunto de camadas)
   const mats = {};
-  const material = (nome) => (mats[nome] ||= e(`IFCMATERIAL(${str(nome)},$,$)`));
+  const material = (nome) => (mats[nome] ||= e(x3 ? `IFCMATERIAL(${str(nome)})` : `IFCMATERIAL(${str(nome)},$,$)`));
   const camadas = {};
   for (const t of doc.wallTypes) {
-    const ls = (t.layers || [[t.name, t.thickness]]).map(([nm, esp]) => e(`IFCMATERIALLAYER(${material(nm)},${R(esp)},$,${str(nm)},$,$,$)`));
-    camadas[t.id] = e(`IFCMATERIALLAYERSET((${ls.join(',')}),${str(t.name)},$)`);
+    const ls = (t.layers || [[t.name, t.thickness]]).map(([nm, esp]) => {
+      const mt = modelo.material ? modelo.material(nm) : null;
+      return e(x3 ? `IFCMATERIALLAYER(${material(nm)},${R(esp)},$)` : `IFCMATERIALLAYER(${material(nm)},${R(esp)},$,${str(nm)},$,$,${mt ? Math.max(0, Math.min(100, Math.round(mt.priority / 10))) : '$'})`);
+    });
+    camadas[t.id] = e(x3 ? `IFCMATERIALLAYERSET((${ls.join(',')}),${str(t.name)})` : `IFCMATERIALLAYERSET((${ls.join(',')}),${str(t.name)},$)`);
   }
   const usos = {};
 
@@ -110,10 +168,14 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     const lp = lugar(P.lp);
     const perfil = e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${poli(g.contorno)})`);
     const tipo = modelo.tipoParede(w.type);
-    const parede = e(`IFCWALL(${G(w.id)},$,${str(w.name || tipo.name)},$,${str(tipo.name)},${lp},${forma(extrusao(perfil, g.H))},${str(w.id)},.STANDARD.)`);
+    const fp = forma(extrusao(perfil, g.H));
+    naCamada(w, ultimaRep);
+    const parede = e(x3 ? `IFCWALLSTANDARDCASE(${G(w.id)},${OH},${str(w.name || tipo.name)},$,${str(tipo.name)},${lp},${fp},${str(w.id)})`
+      : `IFCWALL(${G(w.id)},${OH},${str(w.name || tipo.name)},$,${str(tipo.name)},${lp},${fp},${str(w.id)},.STANDARD.)`);
     P.itens.push(parede);
-    const uso = usos[w.type] ||= e(`IFCMATERIALLAYERSETUSAGE(${camadas[w.type]},.AXIS2.,.POSITIVE.,${R(-tipo.thickness / 2)},$)`);
-    e(`IFCRELASSOCIATESMATERIAL(${G('mat-' + w.id)},$,$,$,(${parede}),${uso})`);
+    const uso = usos[w.type] ||= e(x3 ? `IFCMATERIALLAYERSETUSAGE(${camadas[w.type]},.AXIS2.,.POSITIVE.,${R(-tipo.thickness / 2)})`
+      : `IFCMATERIALLAYERSETUSAGE(${camadas[w.type]},.AXIS2.,.POSITIVE.,${R(-tipo.thickness / 2)},$)`);
+    e(`IFCRELASSOCIATESMATERIAL(${G('mat-' + w.id)},${OH},$,$,(${parede}),${uso})`);
     const area = g.L * g.H - g.aberturas.reduce((s, a) => s + (a.s1 - a.s0) * (a.z1 - a.z0), 0);
     psets(parede, 'Pset_WallCommon', [['Reference', 'IFCIDENTIFIER', str(tipo.name)], ['IsExternal', 'IFCBOOLEAN', externas.has(w.id) ? '.T.' : '.F.'],
       ['LoadBearing', 'IFCBOOLEAN', '.F.']]);
@@ -126,16 +188,22 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
       const lpv = lugar(lp, [c[0], c[1], a.z0], [T[0], T[1], 0]);
       const ax2 = e(`IFCAXIS2PLACEMENT2D(${pt([0, 0])},$)`);
       const ret = e(`IFCRECTANGLEPROFILEDEF(.AREA.,$,${ax2},${R(a.s1 - a.s0)},${R(tipo.thickness + 0.1)})`);
-      const vao = e(`IFCOPENINGELEMENT(${G('vao-' + o.id)},$,${str('Vão ' + o.id)},$,$,${lpv},${forma(extrusao(ret, a.z1 - a.z0))},$,.OPENING.)`);
-      e(`IFCRELVOIDSELEMENT(${G('rv-' + o.id)},$,$,$,${parede},${vao})`);
+      const fv = forma(extrusao(ret, a.z1 - a.z0));
+      const vao = e(x3 ? `IFCOPENINGELEMENT(${G('vao-' + o.id)},${OH},${str('Vão ' + o.id)},$,$,${lpv},${fv},$)`
+        : `IFCOPENINGELEMENT(${G('vao-' + o.id)},${OH},${str('Vão ' + o.id)},$,$,${lpv},${fv},$,.OPENING.)`);
+      e(`IFCRELVOIDSELEMENT(${G('rv-' + o.id)},${OH},$,$,${parede},${vao})`);
       const lpe = lugar(lpv);
       const ret2 = e(`IFCRECTANGLEPROFILEDEF(.AREA.,$,${ax2},${R(a.s1 - a.s0)},${R(0.05)})`);
       const geo = forma(extrusao(ret2, a.z1 - a.z0));
       const nome = str(o.name || m.nome);
-      const esq = m.kind === 'door'
-        ? e(`IFCDOOR(${G(o.id)},$,${nome},$,${str(m.nome)},${lpe},${geo},${str(o.id)},${R(m.height)},${R(m.width)},.DOOR.,${o.hand === 'direita' ? '.SINGLE_SWING_RIGHT.' : '.SINGLE_SWING_LEFT.'},$)`)
-        : e(`IFCWINDOW(${G(o.id)},$,${nome},$,${str(m.nome)},${lpe},${geo},${str(o.id)},${R(m.height)},${R(m.width)},.WINDOW.,.DOUBLE_PANEL_VERTICAL.,$)`);
-      e(`IFCRELFILLSELEMENT(${G('rf-' + o.id)},$,$,$,${vao},${esq})`);
+      naCamada(w, ultimaRep);
+      const classe = m.kind === 'door' ? 'IFCDOOR' : 'IFCWINDOW';
+      const esq = x3
+        ? e(`${classe}(${G(o.id)},${OH},${nome},$,${str(m.nome)},${lpe},${geo},${str(o.id)},${R(m.height)},${R(m.width)})`)
+        : m.kind === 'door'
+          ? e(`IFCDOOR(${G(o.id)},${OH},${nome},$,${str(m.nome)},${lpe},${geo},${str(o.id)},${R(m.height)},${R(m.width)},.DOOR.,${o.hand === 'direita' ? '.SINGLE_SWING_RIGHT.' : '.SINGLE_SWING_LEFT.'},$)`)
+          : e(`IFCWINDOW(${G(o.id)},${OH},${nome},$,${str(m.nome)},${lpe},${geo},${str(o.id)},${R(m.height)},${R(m.width)},.WINDOW.,.DOUBLE_PANEL_VERTICAL.,$)`);
+      e(`IFCRELFILLSELEMENT(${G('rf-' + o.id)},${OH},$,$,${vao},${esq})`);
       P.itens.push(esq);
       qtos(esq, m.kind === 'door' ? 'Qto_DoorBaseQuantities' : 'Qto_WindowBaseQuantities', [['Width', 'LENGTH', m.width], ['Height', 'LENGTH', m.height], ['Area', 'AREA', m.width * m.height]]);
     }
@@ -148,20 +216,48 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     const lp = lugar(P.lp);
     const t = modelo.tipoLaje(s.type);
     const perfil = e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${poli(s.pts)})`);
-    const laje = e(`IFCSLAB(${G(s.id)},$,${str(s.name || t.name)},$,${str(t.name)},${lp},${forma(extrusao(perfil, t.thickness, (s.offset || 0) - t.thickness))},${str(s.id)},.FLOOR.)`);
+    const fl = forma(extrusao(perfil, t.thickness, (s.offset || 0) - t.thickness));
+    naCamada(s, ultimaRep);
+    const laje = e(`IFCSLAB(${G(s.id)},${OH},${str(s.name || t.name)},$,${str(t.name)},${lp},${fl},${str(s.id)},.FLOOR.)`);
     P.itens.push(laje);
-    e(`IFCRELASSOCIATESMATERIAL(${G('mat-' + s.id)},$,$,$,(${laje}),${material(t.name)})`);
+    e(`IFCRELASSOCIATESMATERIAL(${G('mat-' + s.id)},${OH},$,$,(${laje}),${material(t.name)})`);
     qtos(laje, 'Qto_SlabBaseQuantities', [['Depth', 'LENGTH', t.thickness], ['NetArea', 'AREA', g.area], ['NetVolume', 'VOLUME', g.area * t.thickness]]);
   }
 
+  // objetos da biblioteca: brep em coordenadas do pavimento
+  for (const o of modelo.elementos.filter((x) => x.cls === 'object')) {
+    const g = geos.get(o.id);
+    if (!g || !g.tris || !g.tris.length) continue;
+    const P = pav[o.level];
+    const t = modelo.tipoObjeto(o.type);
+    const z = modelo.nivel(o.level).elevation;
+    const fo = forma(brep(g.tris.map((f) => f.map((p) => [p[0], p[1], p[2] - z]))), 'Brep');
+    naCamada(o, ultimaRep);
+    const lp = lugar(P.lp);
+    let ent;
+    if (x3) ent = e(`${t.ifc === 'IfcFurniture' ? 'IFCFURNISHINGELEMENT' : 'IFCFLOWTERMINAL'}(${G(o.id)},${OH},${str(o.name || t.name)},$,${str(t.name)},${lp},${fo},${str(o.id)})`);
+    else {
+      const classe = { IfcFurniture: 'IFCFURNITURE', IfcSanitaryTerminal: 'IFCSANITARYTERMINAL', IfcElectricAppliance: 'IFCELECTRICAPPLIANCE' }[t.ifc] || 'IFCFURNITURE';
+      ent = e(`${classe}(${G(o.id)},${OH},${str(o.name || t.name)},$,${str(t.name)},${lp},${fo},${str(o.id)},.NOTDEFINED.)`);
+    }
+    P.itens.push(ent);
+    const mt = modelo.material ? modelo.material(t.material) : null;
+    if (mt) e(`IFCRELASSOCIATESMATERIAL(${G('mat-' + o.id)},${OH},$,$,(${ent}),${material(mt.name)})`);
+    psets(ent, 'BIMVOS_Objeto', [['Categoria', 'IFCLABEL', str(t.cat)], ['Largura', 'IFCPOSITIVELENGTHMEASURE', R(t.w)], ['Profundidade', 'IFCPOSITIVELENGTHMEASURE', R(t.d)], ['Altura', 'IFCPOSITIVELENGTHMEASURE', R(t.h)]]);
+  }
+
   for (const [id, P] of Object.entries(pav)) {
-    if (P.itens.length) e(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${G('cont-' + id)},$,$,$,(${P.itens.join(',')}),${P.ent})`);
+    if (P.itens.length) e(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${G('cont-' + id)},${OH},$,$,(${P.itens.join(',')}),${P.ent})`);
+  }
+  for (const [lid, reps] of Object.entries(porCamada)) {
+    const l = (doc.layers || []).find((x) => x.id === lid);
+    e(`IFCPRESENTATIONLAYERASSIGNMENT(${str(l ? l.name : lid)},$,(${reps.join(',')}),${str(lid)})`);
   }
 
   const agora = (opcoes.data || new Date()).toISOString().slice(0, 19);
   const nomeArq = (doc.name || 'projeto').replace(/[^\w\-]+/g, '_') + '.ifc';
   return ['ISO-10303-21;', 'HEADER;',
-    "FILE_DESCRIPTION(('ViewDefinition [ReferenceView_V1.2]'),'2;1');",
-    `FILE_NAME(${str(nomeArq)},'${agora}',(${str(doc.author || '')}),('BIMVOS'),'BIMVOS Studio 0.1','BIMVOS Studio','');`,
-    "FILE_SCHEMA(('IFC4'));", 'ENDSEC;', 'DATA;', ...linhas, 'ENDSEC;', 'END-ISO-10303-21;', ''].join('\n');
+    `FILE_DESCRIPTION(('ViewDefinition [${ESQUEMAS[esquema].mvd}]'),'2;1');`,
+    `FILE_NAME(${str(nomeArq)},'${agora}',(${str(doc.author || '')}),('BIMVOS'),'BIMVOS Studio 0.2','BIMVOS Studio','');`,
+    `FILE_SCHEMA(('${ESQUEMAS[esquema].arquivo}'));`, 'ENDSEC;', 'DATA;', ...linhas, 'ENDSEC;', 'END-ISO-10303-21;', ''].join('\n');
 }

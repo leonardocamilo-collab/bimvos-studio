@@ -1,8 +1,10 @@
-// Ferramentas: selecionar (com alças), mover, parede (reta e arco), laje, porta, janela, medir.
-// Encaixes como no SketchUp: ponta, meio, na parede, eixos x/y; medida digitada (Enter).
+// Ferramentas: selecionar (com alças), mover/copiar (com matriz), parede (reta e arco), laje, porta, janela,
+// objeto da biblioteca, girar, espelhar, paralela, estender, aparar, dividir, eixo de trabalho, medir.
+// Encaixes como no SketchUp: ponta, meio, na parede, cantos, eixos do eixo de trabalho; medida digitada (Enter).
 
 import { v2, closestOnSegment, fmt, parseNum } from './math.js';
 import { caminho, projetar } from './geom.js';
+import { copiar, moverElementos, girar, espelhar, paralela, estender, aparar, dividir, cortesNaParede, rotacao, reflexao } from './edicao.js';
 
 const TOL_PX = 12;
 const COR = { prev: [0.1, 0.1, 0.12, 1], eixoX: [0.85, 0.2, 0.15, 1], eixoY: [0.15, 0.6, 0.2, 1], sel: [0.45, 0.68, 0.0, 1], guia: [0.4, 0.4, 0.45, 0.6] };
@@ -14,13 +16,17 @@ export class Ferramentas {
     this.lista = {
       selecionar: new Selecionar(app), mover: new Mover(app), parede: new Parede(app), laje: new Laje(app),
       porta: new Abertura(app, 'door'), janela: new Abertura(app, 'window'), medir: new Medir(app),
+      objeto: new Objeto(app), girar: new Girar(app), espelhar: new Espelhar(app), paralela: new Paralela(app),
+      estender: new Estender(app), aparar: new Aparar(app), dividir: new Dividir(app), eixos: new Eixos(app),
     };
+    this.lista.copiar = this.lista.mover; // copiar = mover com Ctrl
   }
 
   usar(nome) {
     if (this.atual) this.atual.desativar?.();
     this.nomeAtual = nome;
     this.atual = this.lista[nome];
+    if (nome === 'copiar' || nome === 'mover') this.atual.copia = nome === 'copiar';
     this.atual.ativar?.();
     this.app.ui.ferramentaMudou(nome);
     this.app.pedirDesenho();
@@ -42,14 +48,20 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
     if (d < TOL_PX && (!melhor || prio > melhor.prio || (prio === melhor.prio && d < melhor.d))) melhor = { p: q, tipo, rotulo, d, prio };
   };
   const nivel = app.nivelAtualId;
-  const paredes = app.modelo.paredes(nivel).filter((w) => !(opcoes.ignorar || []).includes(w.id));
+  const paredes = app.modelo.paredes(nivel).filter((w) => !(opcoes.ignorar || []).includes(w.id) && app.modelo.visivel(w));
   for (const w of paredes) {
     prop(w.a, 'ponta', 'Ponta', 3);
     prop(w.b, 'ponta', 'Ponta', 3);
     const cm = caminho(w);
     prop(cm.P(cm.L / 2), 'meio', 'Meio', 2);
   }
-  for (const s of app.modelo.elementos.filter((e) => e.cls === 'slab' && e.level === nivel)) s.pts.forEach((q) => prop(q, 'ponta', 'Canto da laje', 3));
+  for (const s of app.modelo.elementos.filter((e) => e.cls === 'slab' && e.level === nivel && app.modelo.visivel(e))) s.pts.forEach((q) => prop(q, 'ponta', 'Canto da laje', 3));
+  for (const o of app.modelo.elementos.filter((e) => e.cls === 'object' && e.level === nivel && app.modelo.visivel(e) && !(opcoes.ignorar || []).includes(e.id))) {
+    const g = app.geos.get(o.id);
+    if (g && g.pegada) g.pegada.forEach((q) => prop(q, 'ponta', 'Canto do objeto', 2));
+  }
+  const ucs = app.modelo.doc.workAxes || { origin: [0, 0], angle: 0 };
+  prop(ucs.origin, 'ponta', 'Origem do eixo', 2);
   if (opcoes.extra) opcoes.extra.forEach((q) => prop(q, 'ponta', 'Ponto', 3));
   if (!melhor) {
     for (const w of paredes) {
@@ -65,9 +77,10 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
     const dv = v2.sub(p, base), L = v2.len(dv);
     if (L > 1e-6) {
       const ang = Math.atan2(dv[1], dv[0]);
-      const cands = [[0, 'x'], [Math.PI / 2, 'y'], [Math.PI, 'x'], [-Math.PI / 2, 'y']];
+      const a0 = (ucs.angle || 0) * Math.PI / 180;
+      const cands = [[a0, 'x'], [a0 + Math.PI / 2, 'y'], [a0 + Math.PI, 'x'], [a0 - Math.PI / 2, 'y']];
       for (const [a, nome] of cands) {
-        let da = Math.abs(ang - a); da = Math.min(da, 2 * Math.PI - da);
+        let da = Math.abs(ang - a) % (2 * Math.PI); da = Math.min(da, 2 * Math.PI - da);
         if (da < 0.06) { eixo = nome; p = v2.add(base, v2.mul([Math.cos(a), Math.sin(a)], L)); break; }
       }
       // perto de alinhar com a ponta de outra parede (guia)
@@ -78,7 +91,12 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
       }
     }
   }
-  if (!melhor && !eixo) p = [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]; // 1 cm
+  if (!melhor && !eixo) { // 1 cm no eixo de trabalho
+    const a0 = (ucs.angle || 0) * Math.PI / 180, c = Math.cos(a0), sn = Math.sin(a0), o = ucs.origin;
+    const lx = (p[0] - o[0]) * c + (p[1] - o[1]) * sn, ly = -(p[0] - o[0]) * sn + (p[1] - o[1]) * c;
+    const rx = Math.round(lx * 100) / 100, ry = Math.round(ly * 100) / 100;
+    p = [o[0] + rx * c - ry * sn, o[1] + rx * sn + ry * c];
+  }
   return { p, z, tipo: melhor?.tipo || (eixo ? 'eixo' : 'livre'), rotulo: melhor?.rotulo || (eixo ? (eixo === 'x' ? 'No eixo vermelho' : 'No eixo verde') : ''), eixo, parede: melhor?.parede, guia: melhor?.guia };
 }
 
@@ -201,8 +219,13 @@ function arcoSegs(a, b, h, z) {
 
 // ---------- mover ----------
 class Mover {
-  constructor(app) { this.app = app; this.base = null; }
-  ativar() { this.base = null; this.app.dica(this.app.selecao.size ? 'Clique no ponto base e depois no destino · digite a distância' : 'Selecione o que vai mover e use M'); }
+  constructor(app) { this.app = app; this.base = null; this.copia = false; }
+  ativar() { this.base = null; this.dica(); }
+  dica() {
+    this.app.dica(!this.app.selecao.size ? 'Selecione o que vai mover e use M (ou C para copiar)'
+      : this.copia ? 'Copiar: ponto base e destino · depois digite x3 para uma matriz de 3 · Ctrl volta a mover'
+        : 'Mover: ponto base e destino · digite a distância · Ctrl copia');
+  }
   desativar() { this.app.temp([]); this.app.vcb('', ''); }
   mover(ev) {
     const e = encaixar(this.app, ev.x, ev.y, this.base);
@@ -211,6 +234,8 @@ class Mover {
     const segs = marcarEncaixe(this.app, e);
     if (this.base) {
       segs.push({ segs: [[L3(this.base, e.z), L3(e.p, e.z)]], cor: e.eixo === 'x' ? COR.eixoX : e.eixo === 'y' ? COR.eixoY : COR.prev });
+      const dv = v2.sub(e.p, this.base);
+      segs.push({ segs: contornosSelecao(this.app, (p) => v2.add(p, dv)), cor: COR.sel });
       this.app.vcb('Distância', fmt(v2.dist(this.base, e.p)));
     }
     this.app.temp(segs, e);
@@ -218,34 +243,332 @@ class Mover {
   baixar(ev) {
     const e = encaixar(this.app, ev.x, ev.y, this.base);
     if (!e || !this.app.selecao.size) return;
-    if (!this.base) { this.base = e.p; return; }
+    if (!this.base) { this.base = e.p; this.ultimaCopia = null; return; }
     this.aplicar(v2.sub(e.p, this.base));
   }
   aplicar(dv) {
-    const ids = new Set(this.app.selecao);
-    this.app.modelo.operar('Mover', (d) => {
-      for (const id of ids) {
-        const el = d.elements[id];
-        if (!el) continue;
-        if (el.cls === 'wall') { el.a = v2.add(el.a, dv); el.b = v2.add(el.b, dv); }
-        else if (el.cls === 'slab') el.pts = el.pts.map((q) => v2.add(q, dv));
-        else if (el.cls === 'opening' && !ids.has(el.wall)) {
-          const w = d.elements[el.wall];
-          const T = v2.norm(v2.sub(w.b, w.a));
-          el.s = Math.max(0, el.s + v2.dot(dv, T));
-        }
-      }
-    });
+    const app = this.app, m = app.modelo;
+    const ids = [...app.selecao];
+    if (this.copia) {
+      const novos = m.operar('Copiar', (d) => copiar(m, d, ids, (p) => v2.add(p, dv)));
+      this.ultimaCopia = { ids, dv };
+      app.selecao = new Set(novos); app.selecionar(null, true);
+    } else m.operar('Mover', (d) => moverElementos(d, ids, dv));
     this.base = null;
     this.app.vcb('', '');
   }
   valor(txt) {
+    // matriz depois de copiar: "x3" ou "*3" (mais cópias na mesma distância) e "/3" (divide a distância)
+    const mt = /^\s*([x*\/])\s*(\d+)\s*$/i.exec(txt);
+    if (mt && this.ultimaCopia) {
+      const n = parseInt(mt[2], 10), { ids, dv } = this.ultimaCopia, m = this.app.modelo;
+      if (n < 2) return;
+      m.undo();
+      const passo = mt[1] === '/' ? v2.mul(dv, 1 / n) : dv;
+      const novos = m.operar('Matriz', (d) => { const out = []; for (let i = 1; i <= n - (mt[1] === '/' ? 0 : 0); i++) out.push(...copiar(m, d, ids, (p) => v2.add(p, v2.mul(passo, i)))); return out; });
+      this.app.aviso(`Matriz: ${n} cópias`);
+      this.app.selecao = new Set(novos); this.app.selecionar(null, true);
+      this.ultimaCopia = null;
+      return;
+    }
     const v = parseNum(txt);
     if (!this.base || !this.ultimo || !(v > 0)) return;
     const dir = v2.norm(v2.sub(this.ultimo.p, this.base));
     this.aplicar(v2.mul(dir, v));
   }
-  tecla(e) { if (e.key === 'Escape') { this.base = null; this.app.temp([]); return true; } return false; }
+  tecla(e) {
+    if (e.key === 'Escape') { this.base = null; this.app.temp([]); return true; }
+    if (e.key === 'Control' || e.key === 'Meta') { this.copia = !this.copia; this.dica(); this.app.ui.ferramentaMudou(this.copia ? 'copiar' : 'mover'); return true; }
+    return false;
+  }
+}
+
+// contornos da seleção (para a prévia de mover, girar, espelhar), transformados por f
+function contornosSelecao(app, f) {
+  const z = app.nivelAtual().elevation, segs = [];
+  for (const id of app.selecao) {
+    const el = app.modelo.el(id), g = app.geos.get(id);
+    if (!el) continue;
+    let pol = null;
+    if (el.cls === 'wall' && g) pol = g.contorno;
+    else if (el.cls === 'slab') pol = el.pts;
+    else if (el.cls === 'object' && g) pol = g.pegada;
+    if (!pol) continue;
+    const q = pol.map(f);
+    for (let i = 0; i < q.length; i++) segs.push([L3(q[i], z), L3(q[(i + 1) % q.length], z)]);
+  }
+  return segs;
+}
+
+// parede mais próxima do cursor (só no nível atual e nas camadas visíveis e destravadas)
+function paredePerto(app, ev, soRetas = false) {
+  const z = app.nivelAtual().elevation;
+  const r = app.renderer.noPlano(ev.x, ev.y, z);
+  if (!r) return null;
+  const p = [r[0], r[1]];
+  let melhor = null;
+  const tolM = (app.renderer.modo === 'planta' ? app.renderer.cam2.escala : app.renderer.cam.dist * 0.0015) * 14;
+  for (const w of app.modelo.paredes(app.nivelAtualId)) {
+    if (!app.modelo.visivel(w) || app.modelo.travado(w)) continue;
+    if (soRetas && Math.abs(w.bulge || 0) > 1e-6) continue;
+    const pr = projetar(w, p);
+    const tol = Math.max(app.modelo.tipoParede(w.type).thickness, tolM);
+    if (pr.d < tol && (!melhor || pr.d < melhor.pr.d)) melhor = { w, pr, p };
+  }
+  return melhor;
+}
+
+// ---------- girar (Q) ----------
+class Girar {
+  constructor(app) { this.app = app; }
+  ativar() { this.c = null; this.ref = null; this.app.dica(this.app.selecao.size ? 'Girar: clique no centro, depois na direção de partida e na final · digite o ângulo · Ctrl copia' : 'Selecione o que vai girar e use Q'); }
+  desativar() { this.app.temp([]); this.app.vcb('', ''); }
+  angulo(p) {
+    let a = Math.atan2(p[1] - this.c[1], p[0] - this.c[0]) - Math.atan2(this.ref[1] - this.c[1], this.ref[0] - this.c[0]);
+    let g = ((a * 180) / Math.PI + 540) % 360 - 180;
+    const q = Math.round(g / 15) * 15; if (Math.abs(g - q) < 2) g = q; // trava a cada 15°, como o transferidor do SketchUp
+    return g;
+  }
+  mover(ev) {
+    const e = encaixar(this.app, ev.x, ev.y, this.c);
+    if (!e) return;
+    this.ultimo = e;
+    const z = e.z, segs = marcarEncaixe(this.app, e);
+    if (this.c) segs.push({ segs: [[L3(this.c, z), L3(this.ref || e.p, z)]], cor: COR.guia });
+    if (this.c && this.ref) {
+      const g = this.angulo(e.p);
+      segs.push({ segs: [[L3(this.c, z), L3(e.p, z)]], cor: COR.prev }, { segs: contornosSelecao(this.app, rotacao(this.c, (g * Math.PI) / 180)), cor: COR.sel });
+      this.app.vcb('Ângulo', fmt(g, 1));
+    }
+    this.app.temp(segs, e);
+  }
+  baixar(ev) {
+    if (!this.app.selecao.size) return;
+    const e = encaixar(this.app, ev.x, ev.y, this.c);
+    if (!e) return;
+    if (!this.c) { this.c = e.p; return; }
+    if (!this.ref) { if (v2.dist(e.p, this.c) > 1e-3) this.ref = e.p; return; }
+    this.aplicar(this.angulo(e.p));
+  }
+  aplicar(g) {
+    const m = this.app.modelo, ids = [...this.app.selecao], c = this.c, a = (g * Math.PI) / 180;
+    if (this.copia) { const n = m.operar('Copiar girando', (d) => copiar(m, d, ids, rotacao(c, a), a)); this.app.selecao = new Set(n); this.app.selecionar(null, true); }
+    else m.operar('Girar', (d) => girar(d, ids, c, a));
+    this.ativar();
+    this.app.temp([]);
+  }
+  valor(txt) { const g = parseNum(txt); if (this.c && !isNaN(g)) { if (!this.ref) this.ref = v2.add(this.c, [1, 0]); this.aplicar(g); } }
+  tecla(e) {
+    if (e.key === 'Escape') { this.ativar(); this.app.temp([]); return true; }
+    if (e.key === 'Control' || e.key === 'Meta') { this.copia = !this.copia; this.app.aviso(this.copia ? 'Girar uma cópia' : 'Girar o original'); return true; }
+    return false;
+  }
+}
+
+// ---------- espelhar (K) ----------
+class Espelhar {
+  constructor(app) { this.app = app; this.manter = false; }
+  ativar() { this.a = null; this.app.dica(this.app.selecao.size ? 'Espelhar: clique em dois pontos do eixo de simetria · Ctrl mantém o original' : 'Selecione o que vai espelhar e use K'); }
+  desativar() { this.app.temp([]); }
+  mover(ev) {
+    const e = encaixar(this.app, ev.x, ev.y, this.a);
+    if (!e) return;
+    const segs = marcarEncaixe(this.app, e);
+    if (this.a && v2.dist(this.a, e.p) > 1e-3) {
+      const u = v2.norm(v2.sub(e.p, this.a)), k = 50;
+      segs.push({ segs: [[L3(v2.sub(this.a, v2.mul(u, k)), e.z), L3(v2.add(this.a, v2.mul(u, k)), e.z)]], cor: COR.guia },
+        { segs: contornosSelecao(this.app, reflexao(this.a, e.p)), cor: COR.sel });
+    }
+    this.app.temp(segs, e);
+  }
+  baixar(ev) {
+    if (!this.app.selecao.size) return;
+    const e = encaixar(this.app, ev.x, ev.y, this.a);
+    if (!e) return;
+    if (!this.a) { this.a = e.p; return; }
+    if (v2.dist(this.a, e.p) < 1e-3) return;
+    const m = this.app.modelo, ids = [...this.app.selecao], a = this.a;
+    const r = m.operar('Espelhar', (d) => espelhar(m, d, ids, a, e.p, this.manter));
+    if (this.manter) { this.app.selecao = new Set(r); this.app.selecionar(null, true); }
+    this.ativar(); this.app.temp([]);
+  }
+  tecla(e) {
+    if (e.key === 'Escape') { this.ativar(); this.app.temp([]); return true; }
+    if (e.key === 'Control' || e.key === 'Meta') { this.manter = !this.manter; this.app.aviso(this.manter ? 'Espelhar mantendo o original' : 'Espelhar o original'); return true; }
+    return false;
+  }
+}
+
+// ---------- paralela (F): copia a parede a uma distância ----------
+class Paralela {
+  constructor(app) { this.app = app; }
+  ativar() { this.w = null; this.app.dica('Paralela: passe sobre uma parede e clique do lado em que a nova vai ficar · digite a distância'); }
+  desativar() { this.app.temp([]); this.app.vcb('', ''); }
+  mover(ev) {
+    const pp = paredePerto(this.app, ev) || (this.w && { w: this.w, p: this.app.renderer.noPlano(ev.x, ev.y, this.app.nivelAtual().elevation) });
+    if (!pp || !pp.p) { this.app.temp([]); return; }
+    const w = pp.w, z = this.app.nivelAtual().elevation;
+    const p = [pp.p[0], pp.p[1]];
+    const pr = projetar(w, p);
+    this.w = w;
+    this.lado = pr.lado >= 0 ? 1 : -1;
+    this.dist = Math.max(0.01, Math.round(pr.d * 100) / 100);
+    const cm = caminho(w), segs = [];
+    const off = (s, k) => v2.add(cm.P(s), v2.mul(v2.perp(cm.T(s)), k));
+    const n = Math.max(2, Math.ceil(cm.L / 0.2));
+    for (let i = 0; i < n; i++) segs.push([L3(off((cm.L * i) / n, this.lado * this.dist), z), L3(off((cm.L * (i + 1)) / n, this.lado * this.dist), z)]);
+    this.app.temp([{ segs, cor: COR.sel }]);
+    this.app.vcb('Distância', fmt(this.dist));
+  }
+  baixar() { if (this.w) this.criar(this.dist); }
+  criar(dist) {
+    const m = this.app.modelo, id = this.w.id, k = this.lado * dist;
+    m.operar('Paralela', (d) => paralela(m, d, id, k));
+  }
+  valor(txt) { const v = parseNum(txt); if (this.w && v > 0) this.criar(v); }
+}
+
+// ---------- estender (E): leva a ponta da parede até a próxima parede ----------
+class Estender {
+  constructor(app) { this.app = app; }
+  ativar() { this.app.dica('Estender: clique perto da ponta que vai até a próxima parede'); }
+  desativar() { this.app.temp([]); }
+  mover(ev) {
+    const pp = paredePerto(this.app, ev, true);
+    this.alvo = null;
+    if (!pp) { this.app.temp([]); return; }
+    const ponta = pp.pr.s < caminho(pp.w).L / 2 ? 'a' : 'b';
+    const copia = JSON.parse(JSON.stringify(this.app.modelo.doc));
+    if (!estender(copia, pp.w.id, ponta)) { this.app.temp([]); this.app.dica('Estender: nenhuma parede à frente desta ponta'); return; }
+    this.alvo = { id: pp.w.id, ponta };
+    const z = this.app.nivelAtual().elevation, nw = copia.elements[pp.w.id];
+    this.app.temp([{ segs: [[L3(pp.w[ponta], z), L3(nw[ponta], z)]], cor: COR.sel }]);
+    this.app.dica('Estender: clique para levar a ponta até a parede');
+  }
+  baixar() { const a = this.alvo; if (a) this.app.modelo.operar('Estender', (d) => estender(d, a.id, a.ponta)); this.app.temp([]); }
+}
+
+// ---------- aparar (X): apaga o trecho entre cruzamentos ----------
+class Aparar {
+  constructor(app) { this.app = app; }
+  ativar() { this.app.dica('Aparar: clique no trecho da parede que sai (entre os cruzamentos)'); }
+  desativar() { this.app.temp([]); }
+  mover(ev) {
+    const pp = paredePerto(this.app, ev, true);
+    this.alvo = null;
+    if (!pp) { this.app.temp([]); return; }
+    const w = pp.w, L = v2.dist(w.a, w.b), cs = cortesNaParede(this.app.modelo.doc, w);
+    if (!cs.length) { this.app.temp([]); return; }
+    let lo = 0, hi = L;
+    for (const s of cs) { if (s <= pp.pr.s) lo = s; else { hi = s; break; } }
+    this.alvo = { id: w.id, s: pp.pr.s };
+    const z = this.app.nivelAtual().elevation, u = v2.norm(v2.sub(w.b, w.a));
+    this.app.temp([{ segs: [[L3(v2.add(w.a, v2.mul(u, lo)), z), L3(v2.add(w.a, v2.mul(u, hi)), z)]], cor: [0.9, 0.25, 0.2, 1] }]);
+  }
+  baixar() { const a = this.alvo; if (!a) return; const m = this.app.modelo; m.operar('Aparar', (d) => aparar(m, d, a.id, a.s)); this.app.temp([]); }
+}
+
+// ---------- dividir (B): parte a parede em duas ----------
+class Dividir {
+  constructor(app) { this.app = app; }
+  ativar() { this.app.dica('Dividir: clique no ponto da parede onde ela se parte · digite a distância desde a ponta'); }
+  desativar() { this.app.temp([]); this.app.vcb('', ''); }
+  mover(ev) {
+    const pp = paredePerto(this.app, ev, true);
+    this.alvo = null;
+    if (!pp) { this.app.temp([]); return; }
+    const w = pp.w, L = v2.dist(w.a, w.b);
+    let s = Math.round(pp.pr.s * 100) / 100;
+    if (Math.abs(s - L / 2) < L * 0.04) s = L / 2;
+    this.alvo = { id: w.id, s };
+    const z = this.app.nivelAtual().elevation, u = v2.norm(v2.sub(w.b, w.a)), n = v2.perp(u), c = v2.add(w.a, v2.mul(u, s)), t = this.app.modelo.tipoParede(w.type).thickness;
+    this.app.temp([{ segs: [[L3(v2.add(c, v2.mul(n, t)), z), L3(v2.sub(c, v2.mul(n, t)), z)]], cor: [0.9, 0.25, 0.2, 1] }]);
+    this.app.vcb('Da ponta', fmt(s));
+  }
+  baixar() { const a = this.alvo; if (!a) return; const m = this.app.modelo; m.operar('Dividir', (d) => dividir(m, d, a.id, a.s)); }
+  valor(txt) { const v = parseNum(txt); const a = this.alvo; if (a && v > 0) { const m = this.app.modelo; m.operar('Dividir', (d) => dividir(m, d, a.id, v)); } }
+}
+
+// ---------- eixo de trabalho (Y): origem e direção do x ----------
+class Eixos {
+  constructor(app) { this.app = app; }
+  ativar() { this.o = null; this.app.dica('Eixo de trabalho: clique na nova origem e depois na direção do eixo vermelho · Esc mantém'); }
+  desativar() { this.app.temp([]); }
+  mover(ev) {
+    const e = encaixar(this.app, ev.x, ev.y, this.o);
+    if (!e) return;
+    const segs = marcarEncaixe(this.app, e);
+    if (this.o) {
+      const u = v2.norm(v2.sub(e.p, this.o)), k = 3;
+      if (u[0] || u[1]) segs.push({ segs: [[L3(this.o, e.z), L3(v2.add(this.o, v2.mul(u, k)), e.z)]], cor: COR.eixoX }, { segs: [[L3(this.o, e.z), L3(v2.add(this.o, v2.mul(v2.perp(u), k)), e.z)]], cor: COR.eixoY });
+      const g = (Math.atan2(u[1], u[0]) * 180) / Math.PI;
+      this.app.vcb('Ângulo', fmt(g, 1));
+    }
+    this.app.temp(segs, e);
+  }
+  baixar(ev) {
+    const e = encaixar(this.app, ev.x, ev.y, this.o);
+    if (!e) return;
+    if (!this.o) { this.o = e.p; return; }
+    if (v2.dist(e.p, this.o) < 1e-3) return;
+    this.definir(this.o, (Math.atan2(e.p[1] - this.o[1], e.p[0] - this.o[0]) * 180) / Math.PI);
+  }
+  definir(o, g) {
+    this.app.modelo.operar('Eixo de trabalho', (d) => { d.workAxes = { origin: [Math.round(o[0] * 1e4) / 1e4, Math.round(o[1] * 1e4) / 1e4], angle: Math.round(g * 1000) / 1000 }; });
+    this.app.aviso(`Eixo de trabalho: ${fmt(g, 1)}°`);
+    this.app.ferramentas.usar('selecionar');
+  }
+  valor(txt) { const g = parseNum(txt); if (this.o && !isNaN(g)) this.definir(this.o, g); }
+  tecla(e) { if (e.key === 'Escape') { this.app.ferramentas.usar('selecionar'); return true; } return false; }
+}
+
+// ---------- objeto da biblioteca (O): encosta na parede sozinho ----------
+class Objeto {
+  constructor(app) { this.app = app; this.rot = 0; this.mirror = false; }
+  ativar() { this.app.dica('Objeto: passe perto de uma parede para encostar · R gira 90° · F espelha · escolha na biblioteca, à direita'); }
+  desativar() { this.app.temp([]); }
+  tipo() { return this.app.modelo.tipoObjeto(this.app.opcoesObjeto.type); }
+  achar(ev) {
+    const app = this.app, z = app.nivelAtual().elevation, t = this.tipo();
+    const e = encaixar(app, ev.x, ev.y);
+    if (!e) return null;
+    const pp = paredePerto(app, ev);
+    if (pp && pp.pr.d < Math.max(0.6, t.d)) {
+      const cm = caminho(pp.w), T = cm.T(pp.pr.s), n = v2.mul(v2.perp(T), pp.pr.lado >= 0 ? 1 : -1);
+      const esp = app.modelo.tipoParede(pp.w.type).thickness;
+      const base = cm.P(Math.round(pp.pr.s / 0.05) * 0.05);
+      const rot = (Math.atan2(n[1], n[0]) * 180) / Math.PI - 90 + this.rot;
+      return { p: v2.add(base, v2.mul(n, esp / 2 + 0.005)), rot, parede: true };
+    }
+    return { p: e.p, rot: (app.modelo.doc.workAxes?.angle || 0) + this.rot };
+  }
+  mover(ev) {
+    const a = this.achar(ev);
+    this.ultimo = a;
+    if (!a) { this.app.temp([]); return; }
+    const t = this.tipo(), z = this.app.nivelAtual().elevation;
+    const o = { p: a.p, rot: a.rot, mirror: this.mirror };
+    const r = (o.rot * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r), mm = o.mirror ? -1 : 1;
+    const P = (x, y) => [o.p[0] + x * mm * c - y * s, o.p[1] + x * mm * s + y * c];
+    const pts = [P(-t.w / 2, 0), P(t.w / 2, 0), P(t.w / 2, t.d), P(-t.w / 2, t.d)];
+    const segs = [];
+    for (const zz of [z, z + t.h]) for (let i = 0; i < 4; i++) segs.push([L3(pts[i], zz), L3(pts[(i + 1) % 4], zz)]);
+    for (const q of pts) segs.push([L3(q, z), L3(q, z + t.h)]);
+    segs.push([L3(P(0, t.d), z), L3(P(0, t.d + 0.25), z)]); // frente
+    this.app.temp([{ segs, cor: COR.sel }]);
+  }
+  baixar() {
+    const a = this.ultimo;
+    if (!a) return;
+    const m = this.app.modelo;
+    m.operar('Objeto', (d) => m.criarObjeto(d, this.app.opcoesObjeto.type, a.p, { level: this.app.nivelAtualId, rot: Math.round(((a.rot % 360) + 360) % 360 * 100) / 100, mirror: this.mirror }));
+  }
+  tecla(e) {
+    const k = e.key.toLowerCase();
+    if (k === 'r') { this.rot = (this.rot + 90) % 360; return true; }
+    if (k === 'f') { this.mirror = !this.mirror; return true; }
+    return false;
+  }
 }
 
 // ---------- parede ----------

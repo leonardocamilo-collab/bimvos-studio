@@ -1,6 +1,6 @@
 # BIMVOS Studio
 
-Modelagem BIM no navegador, simples como desenhar. Protótipo 0.1 (30/11/2026).
+Modelagem BIM no navegador, simples como desenhar. Protótipo 0.2 (30/11/2026).
 
 **Abrir o Studio:** https://leonardocamilo-collab.github.io/bimvos-studio/
 
@@ -18,6 +18,15 @@ python3 -m http.server 8000   # ou qualquer servidor de arquivos
 ```
 
 Também roda no GitHub Pages (Settings → Pages → branch `main`, pasta `/`).
+
+## Novo na 0.2
+
+- Barra de edição: mover, copiar com matriz, girar, espelhar, paralela, estender, aparar, dividir.
+- Biblioteca de objetos (18), camadas, materiais com prioridade.
+- Local do projeto, norte verdadeiro, ponto de levantamento, eixo de trabalho.
+- IFC 2x3, 4 e 4.3; pranchas em PDF.
+
+O catálogo completo de ferramentas, e de onde cada uma vem, está em `docs/FERRAMENTAS.md`. O uso está em `docs/MANUAL.md` e os exercícios em `docs/CADERNO.md`.
 
 ## O que já faz (0.1)
 
@@ -69,9 +78,12 @@ Navegação:
 | `js/geom.js` | Geometria refeita do modelo: parede como grade (ao longo × altura) com os vãos vazios, juntas, arcos, lajes, esquadrias, símbolos da planta, quantitativos |
 | `js/renderer.js` | WebGL2 próprio: luz suave, arestas, vidro, grade, corte com poché, seleção por cor |
 | `js/tools.js` | Ferramentas e encaixes |
-| `js/ifc.js` | Exportação IFC 4 (STEP) |
+| `js/ifc.js` | Exportação IFC 2x3, 4 e 4.3 (STEP) |
+| `js/edicao.js` | Copiar, girar, espelhar, paralela, estender, aparar, dividir |
+| `js/objetos.js` | Biblioteca de objetos paramétricos |
+| `js/pdf.js` | Pranchas em PDF vetorial |
 | `js/app.js` | Interface: topo, dock, inspetor, navegador, atalhos |
-| `test/*.test.js` | Testes (`node test/geom.test.js`, `node test/ifc.test.js`) |
+| `test/*.test.js` | Testes: `for t in test/*.test.js; do node $t; done` |
 
 O modelo é a base. Geometria, planta, quantitativos e IFC são extraídos dele a cada mudança: é paramétrico desde o início.
 

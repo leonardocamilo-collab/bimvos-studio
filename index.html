@@ -11,7 +11,7 @@
 <body>
 <header class="topo">
   <div class="marca">
-    <svg viewBox="0 0 24 24" class="logo" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="#1b1a1a"/><path d="M7 16V8h5.2a2.3 2.3 0 0 1 0 4.6H7m5.6 0a2.3 2.3 0 0 1 0 4.6H7" fill="none" stroke="#bfff03" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <svg viewBox="0 0 24 24" class="logo" aria-hidden="true"><defs><linearGradient id="gLogo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d8ff5a"/><stop offset="1" stop-color="#8fd400"/></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#gLogo)"/><path d="M7 16V8h5.2a2.3 2.3 0 0 1 0 4.6H7m5.6 0a2.3 2.3 0 0 1 0 4.6H7" fill="none" stroke="#1b1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span class="nome-app">BIMVOS Studio</span>
     <span class="sep">/</span>
     <input id="nomeProjeto" class="nome-projeto" spellcheck="false" aria-label="Nome do projeto">
@@ -28,6 +28,15 @@
     <button class="icone" id="bDesfazer" title="Desfazer (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="icone" id="bRefazer" title="Refazer (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="menu-wrap">
+      <button class="botao" id="bProjeto">Projeto</button>
+      <div class="menu" id="menuProjeto">
+        <button data-acao="local">Local, norte e levantamento…</button>
+        <button data-acao="materiais">Materiais…</button>
+        <hr>
+        <button data-acao="eixoReset">Voltar ao eixo do projeto</button>
+      </div>
+    </div>
+    <div class="menu-wrap">
       <button class="botao" id="bArquivo">Arquivo</button>
       <div class="menu" id="menuArquivo">
         <button data-acao="novo">Novo projeto</button>
@@ -35,11 +44,12 @@
         <button data-acao="abrir">Abrir…</button>
         <hr>
         <button data-acao="salvar">Salvar (.bimvos)</button>
-        <button data-acao="ifc">Exportar IFC 4</button>
+        <button data-acao="ifc">Exportar IFC (2x3, 4, 4.3)…</button>
+        <button data-acao="pdf">Pranchas em PDF…<kbd>Ctrl P</kbd></button>
         <button data-acao="png">Salvar imagem da vista</button>
       </div>
     </div>
-    <button class="licenca" id="bLicenca" title="Licença">Educacional</button>
+    <button class="licenca" id="bLicenca" title="Licença"><i></i>Educacional</button>
   </div>
 </header>
 
@@ -47,6 +57,10 @@
   <section>
     <div class="titulo-sec"><span>NÍVEIS</span><button class="mini" id="bNovoNivel" title="Novo nível">+</button></div>
     <ul id="listaNiveis" class="lista"></ul>
+  </section>
+  <section>
+    <div class="titulo-sec"><span>CAMADAS</span><button class="mini" id="bNovaCamada" title="Nova camada">+</button></div>
+    <ul id="listaCamadas" class="lista camadas"></ul>
   </section>
   <section>
     <div class="titulo-sec"><span>MODELO</span></div>
@@ -61,6 +75,7 @@
 <main class="palco">
   <canvas id="vista"></canvas>
   <div id="rotulo" class="rotulo-encaixe"></div>
+  <div id="bussola" class="bussola" title="Norte verdadeiro (Projeto ▸ Local)"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-opacity=".18"/><path d="M20 5l5 15h-10z" fill="#1d1d1f"/><path d="M20 35l-5-15h10z" fill="#c7c7cc"/></svg><b>N</b></div>
   <div id="vazio" class="vazio">
     <h1>Comece pelo desenho.</h1>
     <p>Escolha <b>Parede</b> no dock e clique na grade. Digite a medida a qualquer momento.</p>
@@ -70,6 +85,7 @@
 
 <aside class="inspetor" id="inspetor" hidden></aside>
 
+<nav class="barra-edicao" id="barraEdicao" aria-label="Edição"></nav>
 <nav class="dock" id="dock" aria-label="Ferramentas"></nav>
 
 <div class="rodape">
@@ -79,6 +95,7 @@
 
 <div id="avisos" class="avisos" aria-live="polite"></div>
 <input type="file" id="arquivo" accept=".bimvos,.json" hidden>
+<dialog id="dlg" class="dialogo largo"></dialog>
 <dialog id="dlgLicenca" class="dialogo">
   <h2>Licença educacional</h2>
   <p class="sub">Este é o protótipo do BIMVOS Studio. A licença educacional é para ensino e pesquisa, sem uso comercial.</p>

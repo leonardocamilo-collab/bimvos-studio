@@ -343,12 +343,18 @@ export class Renderer {
     const c = planta ? [this.cam2.centro[0], this.cam2.centro[1]] : [this.cam.alvo[0], this.cam.alvo[1]];
     const raio = planta ? Math.max(this.W, this.H) * this.cam2.escala : Math.max(20, this.cam.dist * 2.2);
     const passo = raio > 300 ? 10 : raio > 60 ? 5 : 1;
-    const x0 = Math.floor((c[0] - raio) / passo) * passo, x1 = Math.ceil((c[0] + raio) / passo) * passo;
-    const y0 = Math.floor((c[1] - raio) / passo) * passo, y1 = Math.ceil((c[1] + raio) / passo) * passo;
+    // a grade segue o eixo de trabalho (origem e ângulo)
+    const u = this.ucs || { origin: [0, 0], angle: 0 };
+    const an = (u.angle || 0) * Math.PI / 180, co = Math.cos(an), si = Math.sin(an), o = u.origin || [0, 0];
+    const W2 = (x, y) => [o[0] + x * co - y * si, o[1] + x * si + y * co];
+    const lc = [(c[0] - o[0]) * co + (c[1] - o[1]) * si, -(c[0] - o[0]) * si + (c[1] - o[1]) * co];
+    const x0 = Math.floor((lc[0] - raio) / passo) * passo, x1 = Math.ceil((lc[0] + raio) / passo) * passo;
+    const y0 = Math.floor((lc[1] - raio) / passo) * passo, y1 = Math.ceil((lc[1] + raio) / passo) * passo;
     const fina = [], forte = [];
     const z = this.nivelZ - 0.001;
-    for (let x = x0; x <= x1; x += passo) (Math.abs(x % (passo * 5)) < 1e-9 ? forte : fina).push(x, y0, z, x, y1, z);
-    for (let y = y0; y <= y1; y += passo) (Math.abs(y % (passo * 5)) < 1e-9 ? forte : fina).push(x0, y, z, x1, y, z);
+    const seg = (arr, a, b) => { const p = W2(a[0], a[1]), q = W2(b[0], b[1]); arr.push(p[0], p[1], z, q[0], q[1], z); };
+    for (let x = x0; x <= x1; x += passo) seg(Math.abs(x % (passo * 5)) < 1e-9 ? forte : fina, [x, y0], [x, y1]);
+    for (let y = y0; y <= y1; y += passo) seg(Math.abs(y % (passo * 5)) < 1e-9 ? forte : fina, [x0, y], [x1, y]);
     gl.useProgram(L.p);
     gl.uniformMatrix4fv(L.u.uVP, false, VP);
     gl.uniform1f(L.u.uClip, 1e9);
@@ -368,7 +374,8 @@ export class Renderer {
       gl.drawArrays(gl.LINES, 0, arr.length / 3);
     }
     // eixos
-    const ex = [c[0] - raio, 0, z, c[0] + raio, 0, z], ey = [0, c[1] - raio, z, 0, c[1] + raio, z];
+    const ex = [], ey = [];
+    seg(ex, [lc[0] - raio, 0], [lc[0] + raio, 0]); seg(ey, [0, lc[1] - raio], [0, lc[1] + raio]);
     for (const [arr, cor] of [[ex, [0.85, 0.25, 0.2, 0.35]], [ey, [0.25, 0.55, 0.25, 0.35]]]) {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.bufTemp);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW);

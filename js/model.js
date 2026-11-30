@@ -5,19 +5,97 @@
 //   parede   { id, cls:'wall', level, type, a:[x,y], b:[x,y], bulge (flecha, m; + à esquerda de a→b), height|null, name }
 //   laje     { id, cls:'slab', level, type, pts:[[x,y]...], offset (m, topo em relação ao nível) }
 //   abertura { id, cls:'opening', wall, type, s (m ao longo da parede, centro), flip, hand }
+//   objeto   { id, cls:'object', level, type, p:[x,y], rot (graus), z (m sobre o nível), mirror }
+// Paredes, lajes e objetos têm camada (layer), como no ArchiCAD.
 // Medidas em metros; x para leste, y para norte, z para cima.
 
 export const CLASSES = {
   wall: { nome: 'Parede', ifc: 'IfcWall' },
   slab: { nome: 'Laje', ifc: 'IfcSlab' },
   opening: { nome: 'Abertura', ifc: 'IfcDoor / IfcWindow' },
+  object: { nome: 'Objeto', ifc: 'IfcFurniture' },
 };
+
+export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB' };
+
+// Materiais de construção, com prioridade de interseção (como no ArchiCAD: o de maior prioridade "corta" o outro)
+export const MATERIAIS_PADRAO = [
+  ['M-REB', 'Reboco', '#efece6', 300, 'Revestimento'],
+  ['M-BC9', 'Bloco cerâmico 9', '#c98f6b', 500, 'Alvenaria'],
+  ['M-BC14', 'Bloco cerâmico 14', '#c48a66', 500, 'Alvenaria'],
+  ['M-GES', 'Gesso', '#f6f6f3', 250, 'Revestimento'],
+  ['M-MON', 'Montante 75', '#d9dde2', 200, 'Estrutura leve'],
+  ['M-CON', 'Concreto', '#c9c9c4', 900, 'Estrutura'],
+  ['M-CP', 'Contrapiso', '#d8d4cb', 400, 'Piso'],
+  ['M-MAD', 'Madeira', '#b98a5e', 350, 'Madeira'],
+  ['M-VID', 'Vidro', '#bcd8e6', 100, 'Vidro'],
+  ['M-LOU', 'Louça sanitária', '#fbfbfa', 600, 'Louça'],
+  ['M-TEC', 'Tecido', '#a7adb4', 50, 'Acabamento'],
+  ['M-ACO', 'Aço inox', '#c4c8cc', 800, 'Metal'],
+];
+
+// Biblioteca de objetos: medidas em metros (largura x profundidade x altura); a forma é paramétrica
+export const OBJETOS_PADRAO = [
+  // id, categoria, nome, forma, largura, profundidade, altura, classe IFC, material
+  ['OB-CAMA-C', 'Dormitório', 'Cama de casal 138', 'cama', 1.38, 1.88, 0.50, 'IfcFurniture', 'M-TEC'],
+  ['OB-CAMA-S', 'Dormitório', 'Cama de solteiro 88', 'cama', 0.88, 1.88, 0.50, 'IfcFurniture', 'M-TEC'],
+  ['OB-ROUP', 'Dormitório', 'Guarda-roupa 180', 'armario', 1.80, 0.60, 2.20, 'IfcFurniture', 'M-MAD'],
+  ['OB-SOFA3', 'Estar', 'Sofá 3 lugares', 'sofa', 2.10, 0.90, 0.85, 'IfcFurniture', 'M-TEC'],
+  ['OB-POLT', 'Estar', 'Poltrona', 'sofa', 0.80, 0.80, 0.85, 'IfcFurniture', 'M-TEC'],
+  ['OB-RACK', 'Estar', 'Rack 180', 'armario', 1.80, 0.45, 0.55, 'IfcFurniture', 'M-MAD'],
+  ['OB-MESA6', 'Jantar', 'Mesa 6 lugares 180 × 90', 'mesa', 1.80, 0.90, 0.75, 'IfcFurniture', 'M-MAD'],
+  ['OB-MESA4', 'Jantar', 'Mesa redonda Ø 100', 'mesaRedonda', 1.00, 1.00, 0.75, 'IfcFurniture', 'M-MAD'],
+  ['OB-CAD', 'Jantar', 'Cadeira', 'cadeira', 0.45, 0.50, 0.90, 'IfcFurniture', 'M-MAD'],
+  ['OB-BANC', 'Cozinha', 'Bancada com cuba 180', 'bancadaCuba', 1.80, 0.60, 0.90, 'IfcSanitaryTerminal', 'M-ACO'],
+  ['OB-FOG', 'Cozinha', 'Fogão 4 bocas', 'fogao', 0.55, 0.60, 0.85, 'IfcElectricAppliance', 'M-ACO'],
+  ['OB-GEL', 'Cozinha', 'Geladeira', 'geladeira', 0.70, 0.72, 1.85, 'IfcElectricAppliance', 'M-ACO'],
+  ['OB-BACIA', 'Banheiro', 'Bacia sanitária com caixa', 'bacia', 0.38, 0.68, 0.78, 'IfcSanitaryTerminal', 'M-LOU'],
+  ['OB-LAV', 'Banheiro', 'Lavatório com gabinete 60', 'lavatorio', 0.60, 0.45, 0.85, 'IfcSanitaryTerminal', 'M-LOU'],
+  ['OB-BOX', 'Banheiro', 'Box 90 × 90', 'box', 0.90, 0.90, 1.90, 'IfcSanitaryTerminal', 'M-VID'],
+  ['OB-TANQ', 'Serviço', 'Tanque', 'lavatorio', 0.55, 0.50, 0.85, 'IfcSanitaryTerminal', 'M-LOU'],
+  ['OB-MLAV', 'Serviço', 'Máquina de lavar', 'geladeira', 0.60, 0.65, 0.90, 'IfcElectricAppliance', 'M-ACO'],
+  ['OB-MESAT', 'Escritório', 'Mesa de trabalho 140', 'mesa', 1.40, 0.70, 0.75, 'IfcFurniture', 'M-MAD'],
+];
+
+// Atualiza projetos antigos para o formato atual sem perder nada
+export function migrar(doc) {
+  const n = novoDocumento();
+  doc.version = Math.max(doc.version || 1, 2);
+  doc.project ||= n.project;
+  doc.project.location ||= n.project.location;
+  doc.project.survey ||= n.project.survey;
+  if (doc.project.northAngle == null) doc.project.northAngle = 0;
+  doc.workAxes ||= { origin: [0, 0], angle: 0 };
+  doc.layers ||= n.layers;
+  for (const l of n.layers) if (!doc.layers.some((x) => x.id === l.id)) doc.layers.push(l);
+  doc.materials ||= n.materials;
+  doc.objectTypes ||= n.objectTypes;
+  for (const e of Object.values(doc.elements || {})) {
+    if (CAMADA_PADRAO[e.cls] && !e.layer) e.layer = CAMADA_PADRAO[e.cls];
+  }
+  return doc;
+}
 
 export function novoDocumento() {
   return {
-    format: 'bimvos-studio', version: 1,
+    format: 'bimvos-studio', version: 2,
     name: 'Projeto sem título',
     author: '',
+    // Local do projeto (como a Localização do Projeto do ArchiCAD e o ShadowInfo do SketchUp)
+    project: {
+      location: { address: '', city: 'Londrina, PR', country: 'Brasil', lat: -23.3045, lon: -51.1696, alt: 610, tz: -3 },
+      northAngle: 0, // graus: o norte verdadeiro girado a partir do eixo y do projeto, anti-horário
+      survey: { e: 0, n: 0, z: 0, crs: 'SIRGAS 2000 / UTM 22S', epsg: 31982 }, // ponto de levantamento: a origem do projeto no mundo
+    },
+    workAxes: { origin: [0, 0], angle: 0 }, // eixo de trabalho (plano de edição)
+    layers: [
+      { id: 'L-PAR', name: 'Paredes', visible: true, locked: false },
+      { id: 'L-LAJ', name: 'Lajes e pisos', visible: true, locked: false },
+      { id: 'L-MOB', name: 'Mobiliário', visible: true, locked: false },
+      { id: 'L-REF', name: 'Referência', visible: true, locked: false },
+    ],
+    materials: MATERIAIS_PADRAO.map(([id, name, color, priority, category]) => ({ id, name, color, priority, category })),
+    objectTypes: OBJETOS_PADRAO.map(([id, cat, name, shape, w, d, h, ifc, material]) => ({ id, cat, name, shape, w, d, h, ifc, material })),
     levels: [
       { id: 'N0', name: 'Térreo', elevation: 0, height: 2.8 },
       { id: 'N1', name: 'Pavimento 1', elevation: 3.0, height: 2.8 },
@@ -50,7 +128,7 @@ export function novoDocumento() {
 
 export class Modelo {
   constructor(doc) {
-    this.doc = doc || novoDocumento();
+    this.doc = migrar(doc || novoDocumento());
     this.desfazer = [];
     this.refazer = [];
     this.ouvintes = new Set();
@@ -93,7 +171,7 @@ export class Modelo {
   }
 
   substituir(doc) {
-    this.doc = doc;
+    this.doc = migrar(doc);
     this.desfazer = [];
     this.refazer = [];
     this.avisar({ nome: 'Abrir', tudo: true });
@@ -105,6 +183,17 @@ export class Modelo {
   nivel(id) { return this.doc.levels.find((l) => l.id === id) || this.doc.levels[0]; }
   tipoParede(id) { return this.doc.wallTypes.find((t) => t.id === id) || this.doc.wallTypes[0]; }
   tipoLaje(id) { return this.doc.slabTypes.find((t) => t.id === id) || this.doc.slabTypes[0]; }
+  tipoObjeto(id) { return this.doc.objectTypes.find((t) => t.id === id) || this.doc.objectTypes[0]; }
+  camada(id) { return this.doc.layers.find((l) => l.id === id); }
+  material(nomeOuId) { return this.doc.materials.find((m) => m.id === nomeOuId || m.name === nomeOuId); }
+  visivel(e) {
+    if (e.cls === 'opening') { const w = this.el(e.wall); return w ? this.visivel(w) : true; }
+    const l = this.camada(e.layer); return !l || l.visible !== false;
+  }
+  travado(e) {
+    if (e.cls === 'opening') { const w = this.el(e.wall); return w ? this.travado(w) : false; }
+    const l = this.camada(e.layer); return !!(l && l.locked);
+  }
   tipoAbertura(id) { return this.doc.openingTypes.find((t) => t.id === id) || this.doc.openingTypes[0]; }
   paredes(nivel) { return this.elementos.filter((e) => e.cls === 'wall' && (!nivel || e.level === nivel)); }
   aberturasDe(wid) { return this.elementos.filter((e) => e.cls === 'opening' && e.wall === wid); }
@@ -137,14 +226,14 @@ export class Modelo {
   criarParede(d, a, b, props = {}) {
     const id = this.novoId('PAR');
     d.elements[id] = { id, cls: 'wall', level: props.level || d.levels[0].id, type: props.type || d.wallTypes[0].id,
-      a: [r4(a[0]), r4(a[1])], b: [r4(b[0]), r4(b[1])], bulge: props.bulge || 0, height: props.height ?? null, name: '' };
+      a: [r4(a[0]), r4(a[1])], b: [r4(b[0]), r4(b[1])], bulge: props.bulge || 0, height: props.height ?? null, name: '', layer: props.layer || CAMADA_PADRAO.wall };
     return id;
   }
 
   criarLaje(d, pts, props = {}) {
     const id = this.novoId('LAJ');
     d.elements[id] = { id, cls: 'slab', level: props.level || d.levels[0].id, type: props.type || d.slabTypes[0].id,
-      pts: pts.map((p) => [r4(p[0]), r4(p[1])]), offset: props.offset ?? 0, name: '' };
+      pts: pts.map((p) => [r4(p[0]), r4(p[1])]), offset: props.offset ?? 0, name: '', layer: props.layer || CAMADA_PADRAO.slab };
     return id;
   }
 
@@ -152,6 +241,13 @@ export class Modelo {
     const id = this.novoId(this.tipoAbertura(type).kind === 'door' ? 'POR' : 'JAN');
     d.elements[id] = { id, cls: 'opening', wall, type, s: r4(s), flip: !!props.flip, hand: props.hand || 'esquerda',
       width: null, height: null, sill: null, name: '' };
+    return id;
+  }
+
+  criarObjeto(d, type, p, props = {}) {
+    const id = this.novoId('OBJ');
+    d.elements[id] = { id, cls: 'object', level: props.level || d.levels[0].id, type, p: [r4(p[0]), r4(p[1])], rot: props.rot || 0, z: props.z || 0,
+      mirror: !!props.mirror, name: '', layer: props.layer || CAMADA_PADRAO.object };
     return id;
   }
 

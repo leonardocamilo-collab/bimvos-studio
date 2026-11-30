@@ -1,6 +1,6 @@
 # MANUAL DE USO · BIMVOS STUDIO
 
-> Versão do manual: 0.1 · 30/11/2026 · acompanha o BIMVOS Studio 0.1 (protótipo)
+> Versão do manual: 0.2 · 30/11/2026 · acompanha o BIMVOS Studio 0.2 (protótipo)
 
 O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você desenha como num croqui, e cada traço já é informação: o tipo da parede, o material, a área, o volume, a porta com sua medida. Dessa informação saem a planta, os quantitativos e o arquivo IFC.
 
@@ -10,9 +10,11 @@ O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você des
 
 | Parte | Onde fica | Para que serve |
 |---|---|---|
-| **Barra de cima** | Topo | Nome do projeto, 3D ou Planta, nível em que você trabalha, desfazer e refazer, menu Arquivo, licença |
-| **Painel do projeto** | Esquerda | Níveis, contagem dos elementos (clique para selecionar todos de uma classe) e quantitativos ao vivo |
-| **Dock** | Embaixo, no centro | As ferramentas. A letra no canto é o atalho |
+| **Barra de cima** | Topo | Nome do projeto, 3D ou Planta, nível em que você trabalha, desfazer e refazer, menus Projeto e Arquivo, licença |
+| **Barra de edição** | Abaixo do topo, no centro | Aparece quando há algo selecionado: mover, copiar, girar, espelhar, paralela, estender, aparar, dividir, apagar |
+| **Painel do projeto** | Esquerda | Níveis, camadas, contagem dos elementos (clique para selecionar todos de uma classe) e quantitativos ao vivo |
+| **Dock** | Embaixo, no centro | As ferramentas de criar. A letra no canto é o atalho |
+| **Rosa dos ventos** | Embaixo, à direita | Aponta o norte verdadeiro, em planta e em 3D |
 | **Inspetor** | Direita | Aparece quando há algo selecionado ou uma ferramenta ativa: tipo, medidas, quantidades |
 | **Medida** | Embaixo, à direita | A caixa de medida: digite e tecle Enter a qualquer momento |
 | **Dica** | Acima do dock | O que a ferramenta espera de você agora |
@@ -34,9 +36,18 @@ Ao passar o cursor, o BIMVOS mostra onde o ponto vai cair:
 - **Ponta** (verde): fim de uma parede ou canto de uma laje.
 - **Meio** (azul): meio de uma parede.
 - **Na parede** (laranja): qualquer ponto sobre o eixo.
-- **No eixo vermelho / verde**: a linha está alinhada com x ou y.
+- **No eixo vermelho / verde**: a linha está alinhada com os eixos do eixo de trabalho.
+- **Canto do objeto** e **Origem do eixo**.
 
-Sem encaixe, o ponto anda de 1 em 1 cm.
+Sem encaixe, o ponto anda de 1 em 1 cm, medido no eixo de trabalho.
+
+### Eixo de trabalho (Y)
+Para desenhar um bloco girado, mude o eixo de trabalho, como os Eixos do SketchUp:
+1. Tecle **Y**.
+2. Clique na nova origem (o ponto zero).
+3. Clique na direção do eixo vermelho, ou digite o ângulo e tecle Enter.
+
+A grade, os eixos e os encaixes passam a seguir o novo eixo. Para voltar, use **Projeto → Voltar ao eixo do projeto**.
 
 ### Medida digitada
 Com uma ferramenta em uso, **digite um número** (vai direto para a caixa Medida) e tecle Enter:
@@ -74,36 +85,85 @@ Selecione, tecle M, clique no ponto base e no destino, ou digite a distância.
 - Digite um número para pôr a esquadria a essa distância da ponta da parede.
 - Selecionada, a esquadria tem no inspetor largura, altura e peitoril próprios (vazio = os do tipo), posição, lado e mão.
 
+### Objeto (O): a biblioteca
+- No inspetor, escolha o objeto: dormitório, estar, jantar, cozinha, banheiro, serviço, escritório.
+- Passe perto de uma parede: o objeto encosta e fica de frente para o ambiente.
+- Longe das paredes, segue o eixo de trabalho.
+- **R** gira 90° e **F** espelha, antes de clicar.
+- Selecionado, o objeto tem rotação, altura sobre o nível, espelhamento e camada no inspetor.
+
 ### Medir (T)
 Clique em dois pontos: a distância aparece no aviso e na caixa Medida.
 
-## 5. INFORMAÇÃO
+## 5. EDITAR
+
+Selecione e use a barra de edição, ou tecle o atalho.
+
+| Ferramenta | Tecla | Como usar |
+|---|---|---|
+| **Mover** | M | Ponto base e destino, ou digite a distância. **Ctrl** troca para copiar |
+| **Copiar** | C | Ponto base e destino. Logo depois, digite `x3` e Enter para 3 cópias na mesma distância, ou `/3` para dividir a distância em 3 |
+| **Girar** | Q | Centro, direção de partida e direção final. Trava a cada 15°. Digite o ângulo. **Ctrl** gira uma cópia |
+| **Espelhar** | K | Dois pontos do eixo de simetria. **Ctrl** mantém o original |
+| **Paralela** | F | Passe sobre uma parede e clique do lado da nova, ou digite a distância |
+| **Estender** | E | Clique perto da ponta: ela vai até a próxima parede à frente |
+| **Aparar** | X | Clique no trecho que sai: o trecho entre dois cruzamentos é apagado (e as aberturas nele) |
+| **Dividir** | B | Clique onde a parede se parte, ou digite a distância desde a ponta. As aberturas ficam na parte em que estão |
+
+Estender, aparar e dividir funcionam em paredes retas.
+
+## 6. INFORMAÇÃO
 
 - **Inspetor:** mostra a classe IFC (IfcWall, IfcSlab, IfcDoor, IfcWindow), o código do elemento e as quantidades (espessura, área líquida descontando os vãos, volume).
 - **Quantitativos** (painel da esquerda): comprimento e área de paredes, volume de alvenaria, área e volume de lajes, área de esquadrias. Atualizam a cada mudança.
 - **Níveis:** clique para trabalhar no nível; **dois cliques** para mudar o nome e a cota; **+** cria um nível novo acima.
+- **Camadas**, como no ArchiCAD:
+  - Paredes, Lajes e pisos, Mobiliário e Referência já vêm prontas; **+** cria outra;
+  - o **olho** mostra ou oculta e o **cadeado** trava (o que está travado não se seleciona);
+  - **um clique** seleciona tudo da camada e **dois cliques** renomeiam;
+  - a camada de cada elemento se troca no inspetor, um a um ou vários de uma vez.
+- **Materiais** (Projeto → Materiais): cor, categoria e **prioridade de interseção** (0 a 999). O material de maior prioridade corta o outro nos encontros, como no ArchiCAD.
 
-## 6. ARQUIVOS
+## 7. PROJETO E LUGAR
+
+**Projeto → Local, norte e levantamento:**
+- nome, autor, endereço e cidade;
+- latitude, longitude, altitude e fuso (vêm prontos para Londrina, PR);
+- **norte verdadeiro:** o ângulo do norte em relação ao "para cima" da planta. A rosa dos ventos da tela e das pranchas gira junto;
+- **ponto de levantamento:** as coordenadas UTM (E, N e cota) da origem do projeto e o sistema (EPSG 31982 = SIRGAS 2000 / UTM 22S).
+
+Tudo isso vai para o IFC: o terreno com latitude e longitude, o norte e, no IFC 4 e no 4.3, a conversão para o mapa.
+
+## 8. ARQUIVOS
 
 | Menu Arquivo | O que faz |
 |---|---|
 | Novo projeto | Começa do zero |
 | Abrir o exemplo | Casa térrea com sala, quartos, banheiro, varanda e um muro curvo |
 | Abrir… / Salvar (.bimvos) | O projeto inteiro num arquivo (Ctrl+S) |
-| Exportar IFC 4 | Pavimentos, paredes com camadas de material, vãos, portas, janelas, lajes, propriedades e quantidades. Abre no Revit, ArchiCAD, BIMcollab, Trimble Connect |
+| Exportar IFC (2x3, 4, 4.3) | Escolha a versão. Vão os pavimentos, as paredes com camadas de material, os vãos, as portas, as janelas, as lajes, os objetos, as camadas, o local, o norte, as propriedades e as quantidades. Abre no Revit, ArchiCAD, BIMcollab, Trimble Connect |
+| Pranchas em PDF (Ctrl+P) | Uma planta por nível, em A4, A3, A2 ou A1. A escala é automática ou a que você escolher. Vai com poché, esquadrias, mobiliário, norte, escala gráfica e o carimbo da BIMVOS |
 | Salvar imagem da vista | PNG do que está na tela |
 
 O projeto também fica guardado no navegador e volta quando você abre a página de novo.
 
-## 7. ATALHOS
+## 9. ATALHOS
 
 | | | | |
 |---|---|---|---|
 | V | Selecionar | Ctrl+Z | Desfazer |
 | M | Mover | Ctrl+Shift+Z / Ctrl+Y | Refazer |
-| W | Parede (A = arco) | Ctrl+S | Salvar |
-| S | Laje (R = retângulo) | Ctrl+A | Selecionar tudo |
-| D | Porta (F = lado) | Delete | Apagar |
-| J | Janela | Esc | Termina / volta a Selecionar |
-| T | Medir | P | 3D ou Planta |
-| Shift+Z | Enquadrar | Espaço | Mover a vista |
+| C | Copiar (`x3` = matriz) | Ctrl+S | Salvar |
+| Q | Girar | Ctrl+P | Pranchas em PDF |
+| K | Espelhar | Ctrl+A | Selecionar tudo |
+| F | Paralela | Delete | Apagar |
+| E | Estender | Esc | Termina / volta a Selecionar |
+| X | Aparar | P | 3D ou Planta |
+| B | Dividir | Shift+Z | Enquadrar |
+| W | Parede (A = arco) | Espaço | Mover a vista |
+| S | Laje (R = retângulo) | | |
+| D | Porta (F = lado) | | |
+| J | Janela | | |
+| O | Objeto (R gira, F espelha) | | |
+| T | Medir | | |
+| Y | Eixo de trabalho | | |

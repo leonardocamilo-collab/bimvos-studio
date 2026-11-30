@@ -2,6 +2,42 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.2.0 · 30/11/2026 · Projeto, edição, biblioteca, camadas, IFC 2x3/4.3 e PDF
+
+Pedido do Leonardo:
+- estudar as APIs do SketchUp (Ruby) e do ArchiCAD e trazer as ferramentas do universo BIM, com a criatividade do SketchUp;
+- a barra de edição do plugin (parar, estender, paralela), a biblioteca de objetos, os materiais e as camadas;
+- o eixo de trabalho e o ponto zero, e a localização do projeto;
+- exportar as pranchas em PDF e o IFC 2x3 e 4.3, e importar do SketchUp;
+- um visual mais Apple: sem texto verde sobre preto, com gradientes suaves.
+
+**Novidades:**
+- `docs/FERRAMENTAS.md`: catálogo de ferramentas tirado das duas APIs e dos manuais, com o status e a versão de cada uma.
+- **Barra de edição**, com os atalhos: mover, copiar com matriz (`x3`, `/3`), girar (trava a 15°), espelhar, paralela, estender, aparar, dividir e apagar.
+- **Biblioteca de objetos:** 18 objetos paramétricos (dormitório, estar, jantar, cozinha, banheiro, serviço, escritório), que encostam na parede sozinhos. Têm rotação, espelho e altura, e vão para o IFC em brep.
+- **Camadas:** mostrar, travar, renomear, selecionar por camada; no IFC, como IfcPresentationLayerAssignment.
+- **Materiais:** cor, categoria e prioridade de interseção (0 a 999).
+- **Projeto e lugar:**
+  - endereço, latitude, longitude, altitude e fuso;
+  - norte verdadeiro, com a rosa dos ventos na tela e nas pranchas;
+  - ponto de levantamento (E, N, cota, EPSG), que vai para o IfcMapConversion.
+- **Eixo de trabalho** (Y): origem e ângulo; a grade, os eixos e os encaixes seguem.
+- **IFC 2x3, 4 e 4.3**, com dono e aplicação, terreno com latitude e longitude, e as classes certas de cada versão.
+- **Pranchas em PDF vetorial:** uma planta por nível, em escala, com poché, vãos, esquadrias, mobiliário, norte, escala gráfica e o carimbo BIMVOS.
+- **Visual:**
+  - fundo com gradientes suaves;
+  - o ativo em grafite com texto branco;
+  - o verde-lima só como acento;
+  - a licença em vidro claro.
+- **Projeto antigo abre igual:** ganha camadas, local e materiais sem perder nada.
+- **Exemplo mobiliado:** 11 objetos.
+
+**Importar do SketchUp:** decidido pelo plugin BIMVOS ("Enviar ao Studio", na 0.3), porque o `.skp` é fechado e o SDK não roda no navegador. Detalhes em `docs/FERRAMENTAS.md`.
+
+**Testes:** edição (13), IFC nos três esquemas com o número de atributos de cada entidade conferido, PDF (xref e texto), geometria.
+
+**Manual e caderno:** seções novas de Edição, Objeto, Camadas, Materiais, Projeto e lugar, Eixo de trabalho e Arquivos; exercícios 8 a 11.
+
 ## 0.1.1 · 30/11/2026 · Referências, roteiro, manual e caderno
 
 Pedido do Leonardo: antes de construir, estudar os manuais e guias do SketchUp, ArchiCAD, Revit, Rhino e Grasshopper, ficando com o melhor de cada um. Criar o manual de uso, o caderno de exercícios e o histórico desde já.

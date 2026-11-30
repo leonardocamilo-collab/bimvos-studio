@@ -30,4 +30,33 @@ ok(str('Térreo') === "'T\\X2\\00E9\\X0\\rreo'" && str("d'água") === "'d''\\X2\
 ok(!/[^\x00-\x7F]/.test(txt), 'arquivo só com ASCII');
 const pol = ents.find((l) => l.includes('IFCPOLYLINE'));
 ok(pol && /IFCPOLYLINE\(\(#\d+(,#\d+){3,}\)\)/.test(pol), 'contorno das paredes em polilinha fechada');
+
+// ---- três esquemas, objetos, camadas e localização ----
+m.operar('obj', (d) => { m.criarObjeto(d, 'OB-CAMA-C', [2, 2], { rot: 90 }); m.criarObjeto(d, 'OB-BACIA', [5, 3]); m.criarObjeto(d, 'OB-GEL', [1, 3]); });
+m.operar('local', (d) => { d.project.northAngle = 20; d.project.survey.e = 482300.5; d.project.survey.n = 7422100.25; });
+const nargs = (l) => { const c = l.slice(l.indexOf('(') + 1, l.lastIndexOf(')')); let n = 1, p = 0, q = false;
+  for (const ch of c) { if (ch === "'") q = !q; else if (!q && ch === '(') p++; else if (!q && ch === ')') p--; else if (!q && p === 0 && ch === ',') n++; } return n; };
+// número de atributos por entidade em cada esquema
+const ARIDADE = {
+  IFC2X3: { IFCWALLSTANDARDCASE: 8, IFCDOOR: 10, IFCWINDOW: 10, IFCOPENINGELEMENT: 8, IFCSLAB: 9, IFCSITE: 14, IFCBUILDING: 12, IFCBUILDINGSTOREY: 10, IFCPROJECT: 9,
+    IFCMATERIAL: 1, IFCMATERIALLAYER: 3, IFCMATERIALLAYERSET: 2, IFCMATERIALLAYERSETUSAGE: 4, IFCQUANTITYLENGTH: 4, IFCQUANTITYAREA: 4, IFCQUANTITYVOLUME: 4,
+    IFCFURNISHINGELEMENT: 8, IFCFLOWTERMINAL: 8, IFCOWNERHISTORY: 8, IFCPRESENTATIONLAYERASSIGNMENT: 4, IFCFACETEDBREP: 1 },
+  IFC4: { IFCWALL: 9, IFCDOOR: 13, IFCWINDOW: 13, IFCOPENINGELEMENT: 9, IFCSLAB: 9, IFCSITE: 14, IFCPROJECT: 9, IFCMATERIAL: 3, IFCMATERIALLAYER: 7, IFCMATERIALLAYERSET: 3,
+    IFCMATERIALLAYERSETUSAGE: 5, IFCQUANTITYLENGTH: 5, IFCFURNITURE: 9, IFCSANITARYTERMINAL: 9, IFCELECTRICAPPLIANCE: 9, IFCMAPCONVERSION: 8, IFCPROJECTEDCRS: 7, IFCPOSTALADDRESS: 10 },
+  IFC4X3: { IFCWALL: 9, IFCDOOR: 13, IFCFURNITURE: 9, IFCMAPCONVERSION: 10, IFCPROJECTEDCRS: 7 },
+};
+for (const esq of ['IFC2X3', 'IFC4', 'IFC4X3']) {
+  const t = exportarIFC(m, construirTudo(m), { esquema: esq, data: new Date('2026-11-30T12:00:00Z') });
+  const es = t.split('\n').filter((l) => /^#\d+=/.test(l));
+  const idsE = new Set(es.map((l) => l.match(/^#(\d+)/)[1]));
+  const okRefs = [...t.matchAll(/#(\d+)(?![=\d])/g)].every((r) => idsE.has(r[1]));
+  const erros = [];
+  for (const l of es) { const nome = l.match(/^#\d+=(\w+)\(/)[1]; const esp = ARIDADE[esq][nome]; if (esp && nargs(l) !== esp) erros.push(`${nome} ${nargs(l)}≠${esp}`); }
+  const arq = { IFC2X3: 'IFC2X3', IFC4: 'IFC4', IFC4X3: 'IFC4X3_ADD2' }[esq];
+  ok(t.includes(`FILE_SCHEMA(('${arq}'));`) && okRefs && !erros.length, `${esq}: esquema, referências e número de atributos ${erros.join(' ')}`);
+  const tem = (n) => es.some((l) => l.includes('=' + n + '('));
+  if (esq === 'IFC2X3') ok(tem('IFCWALLSTANDARDCASE') && tem('IFCFURNISHINGELEMENT') && tem('IFCFLOWTERMINAL') && !tem('IFCMAPCONVERSION'), 'IFC 2x3: parede padrão, mobiliário e louças nas classes do 2x3');
+  else ok(tem('IFCFURNITURE') && tem('IFCSANITARYTERMINAL') && tem('IFCELECTRICAPPLIANCE') && tem('IFCMAPCONVERSION') && tem('IFCFACETEDBREP'), `${esq}: objetos em brep e ponto de levantamento`);
+  ok(es.filter((l) => l.includes('IFCPRESENTATIONLAYERASSIGNMENT')).length === 3 && es.some((l) => /IFCSITE\(.*\(-23,-18,/.test(l)), `${esq}: camadas e latitude do terreno`);
+}
 console.log(falhas ? `${falhas} FALHA(S)` : 'TODOS PASSARAM');
