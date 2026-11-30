@@ -1,0 +1,100 @@
+# BIMVOS Studio
+
+Modelagem BIM no navegador, simples como desenhar. Protótipo 0.1 (30/11/2026).
+
+A ideia é a do plugin BIMVOS para SketchUp, como software próprio: o arquiteto modela,
+a informação vem junto (tipos, camadas, quantidades, classes IFC) e a documentação sai
+do modelo. Visual claro, silencioso e direto.
+
+## Abrir
+
+Não tem instalação nem etapa de build: são arquivos estáticos (HTML, CSS e módulos JavaScript).
+
+```bash
+python3 -m http.server 8000   # ou qualquer servidor de arquivos
+# abra http://localhost:8000
+```
+
+Também roda no GitHub Pages (Settings → Pages → branch `main`, pasta `/`).
+
+## O que já faz (0.1)
+
+- **Níveis:** Térreo, Pavimento 1, Cobertura; novos níveis; cota editável.
+- **Paredes:**
+  - retas e curvas: modo arco com a tecla A, ou a flecha no inspetor;
+  - tipos com camadas (alvenaria, drywall, concreto);
+  - juntas em L em meia-esquadria e em T aparadas na face;
+  - a parede para embaixo da laje do nível de cima.
+- **Portas e janelas:** hospedadas na parede, cortando o vão; marco, folha, maçaneta, vidros de correr. Medidas do tipo ou próprias; lado e mão da porta.
+- **Lajes:** por contorno ou retângulo (R), com topo deslocado.
+- **3D e Planta:** a planta tem plano de corte a 1,20 m, poché nas partes cortadas e o giro das portas.
+- **Encaixes como no SketchUp:** ponta, meio, na parede, eixos vermelho e verde.
+- **Medida digitada:** digite e tecle Enter. `4` dá o comprimento na direção do mouse; `3;2` dá um deslocamento em x e y.
+- **Seleção e edição:**
+  - selecionar com Shift para somar; arrastar as pontas da parede (as ligadas vão junto) e a alça do meio (curvar);
+  - mover com distância digitada; apagar;
+  - desfazer e refazer.
+- **Inspetor:** tipo, nível, comprimento, altura, flecha, quantidades (área líquida, volume), classe IFC.
+- **Quantitativos ao vivo:** paredes, alvenaria, lajes, concreto, esquadrias.
+- **Arquivos:** salvar e abrir `.bimvos` (JSON), salvamento automático no navegador, imagem da vista.
+- **Exportar IFC 4:**
+  - pavimentos; paredes com conjunto de camadas;
+  - vãos (IfcOpeningElement) com portas e janelas (IfcRelFillsElement);
+  - lajes;
+  - Pset_WallCommon e quantidades (Qto_*).
+
+### Atalhos
+
+| Tecla | Ferramenta | | Tecla | Ação |
+|---|---|---|---|---|
+| V | Selecionar | | P | Alterna 3D e Planta |
+| M | Mover | | Shift+Z | Enquadrar tudo |
+| W | Parede (A = arco) | | Ctrl+Z / Ctrl+Shift+Z | Desfazer / refazer |
+| S | Laje (R = retângulo) | | Delete | Apagar |
+| D | Porta (F inverte) | | Esc | Termina / volta a Selecionar |
+| J | Janela | | Ctrl+S | Salvar |
+| T | Medir | | Espaço + arrastar | Mover a vista |
+
+Navegação:
+- **Mouse:** botão direito orbita, botão do meio move a vista, roda dá zoom no cursor.
+- **Trackpad:** dois dedos movem a vista, pinça dá zoom, Alt com dois dedos orbita.
+
+## Como está organizado
+
+| Arquivo | Papel |
+|---|---|
+| `js/model.js` | O documento BIM (níveis, tipos, elementos) e o desfazer: toda mudança é uma operação |
+| `js/geom.js` | Geometria refeita do modelo: parede como grade (ao longo × altura) com os vãos vazios, juntas, arcos, lajes, esquadrias, símbolos da planta, quantitativos |
+| `js/renderer.js` | WebGL2 próprio: luz suave, arestas, vidro, grade, corte com poché, seleção por cor |
+| `js/tools.js` | Ferramentas e encaixes |
+| `js/ifc.js` | Exportação IFC 4 (STEP) |
+| `js/app.js` | Interface: topo, dock, inspetor, navegador, atalhos |
+| `test/*.test.js` | Testes (`node test/geom.test.js`, `node test/ifc.test.js`) |
+
+O modelo é a base. Geometria, planta, quantitativos e IFC são extraídos dele a cada mudança: é paramétrico desde o início.
+
+## Próximas etapas
+
+1. **Painel de licenças educacionais:** instituições, professores, alunos, validade, ativação.
+2. **Documentação:**
+   - cotas e anotações presas ao modelo;
+   - cortes e fachadas;
+   - pranchas com carimbo e PDF;
+   - "Projeto legal" de um clique (quadro de áreas, TO, CA, permeável).
+3. **Escadas, telhados, pilares e vigas, parede cortina, ambientes com área, biblioteca de objetos** (portando as peças modeladas do plugin).
+4. **Paramétrico visual** (nós, como o Grasshopper), alimentando o modelo.
+5. **Importar IFC e DWG; desktop** (Tauri ou Electron) com o mesmo código.
+
+### Bibliotecas abertas avaliadas para as próximas etapas
+
+| Biblioteca | Para quê | Licença |
+|---|---|---|
+| That Open Engine (web-ifc, components, fragments) | Ler e escrever IFC, desenhos 2D, modelos grandes | MIT / MPL-2.0 |
+| Manifold | Booleanas robustas | Apache-2.0 |
+| OpenCascade.js / replicad | Núcleo CAD (sólidos, curvas, filetes) | LGPL-2.1 |
+| Rete.js | Editor de nós | MIT |
+| Pascal Editor | Referência de editor de edifícios na web | MIT |
+| IfcOpenShell / Bonsai | Referência de BIM aberto | LGPL / GPL (só estudo) |
+| Chili3D | Referência de CAD web | AGPL (só estudo, não usar o código) |
+
+© BIMVOS. Todos os direitos reservados.

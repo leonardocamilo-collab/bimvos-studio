@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BIMVOS Studio</title>
+<meta name="description" content="BIMVOS Studio: modelagem BIM no navegador, simples como desenhar.">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topo">
+  <div class="marca">
+    <svg viewBox="0 0 24 24" class="logo" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="#1b1a1a"/><path d="M7 16V8h5.2a2.3 2.3 0 0 1 0 4.6H7m5.6 0a2.3 2.3 0 0 1 0 4.6H7" fill="none" stroke="#bfff03" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="nome-app">BIMVOS Studio</span>
+    <span class="sep">/</span>
+    <input id="nomeProjeto" class="nome-projeto" spellcheck="false" aria-label="Nome do projeto">
+  </div>
+  <div class="centro">
+    <div class="segmentado" role="tablist">
+      <button data-modo="3d" class="ativo" role="tab">3D</button>
+      <button data-modo="planta" role="tab">Planta</button>
+    </div>
+    <label class="nivel-pill"><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5-9-5z M3 14l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      <select id="nivel" aria-label="Nível atual"></select></label>
+  </div>
+  <div class="acoes">
+    <button class="icone" id="bDesfazer" title="Desfazer (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="icone" id="bRefazer" title="Refazer (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="menu-wrap">
+      <button class="botao" id="bArquivo">Arquivo</button>
+      <div class="menu" id="menuArquivo">
+        <button data-acao="novo">Novo projeto</button>
+        <button data-acao="exemplo">Abrir o exemplo (casa)</button>
+        <button data-acao="abrir">Abrir…</button>
+        <hr>
+        <button data-acao="salvar">Salvar (.bimvos)</button>
+        <button data-acao="ifc">Exportar IFC 4</button>
+        <button data-acao="png">Salvar imagem da vista</button>
+      </div>
+    </div>
+    <button class="licenca" id="bLicenca" title="Licença">Educacional</button>
+  </div>
+</header>
+
+<aside class="lateral" id="lateral">
+  <section>
+    <div class="titulo-sec"><span>NÍVEIS</span><button class="mini" id="bNovoNivel" title="Novo nível">+</button></div>
+    <ul id="listaNiveis" class="lista"></ul>
+  </section>
+  <section>
+    <div class="titulo-sec"><span>MODELO</span></div>
+    <ul id="listaElementos" class="lista"></ul>
+  </section>
+  <section>
+    <div class="titulo-sec"><span>QUANTITATIVOS</span></div>
+    <div id="quantitativos" class="quant"></div>
+  </section>
+</aside>
+
+<main class="palco">
+  <canvas id="vista"></canvas>
+  <div id="rotulo" class="rotulo-encaixe"></div>
+  <div id="vazio" class="vazio">
+    <h1>Comece pelo desenho.</h1>
+    <p>Escolha <b>Parede</b> no dock e clique na grade. Digite a medida a qualquer momento.</p>
+    <div class="vazio-acoes"><button class="botao primario" id="bComecar">Desenhar paredes</button><button class="botao" id="bExemplo">Ver o exemplo</button></div>
+  </div>
+</main>
+
+<aside class="inspetor" id="inspetor" hidden></aside>
+
+<nav class="dock" id="dock" aria-label="Ferramentas"></nav>
+
+<div class="rodape">
+  <div id="dica" class="dica"></div>
+  <label class="vcb"><span id="vcbRotulo">Medida</span><input id="vcb" autocomplete="off" spellcheck="false"></label>
+</div>
+
+<div id="avisos" class="avisos" aria-live="polite"></div>
+<input type="file" id="arquivo" accept=".bimvos,.json" hidden>
+<dialog id="dlgLicenca" class="dialogo">
+  <h2>Licença educacional</h2>
+  <p class="sub">Este é o protótipo do BIMVOS Studio. A licença educacional é para ensino e pesquisa, sem uso comercial.</p>
+  <dl class="dados-lic">
+    <dt>Plano</dt><dd>Educacional (protótipo)</dd>
+    <dt>Instituição</dt><dd id="licInst">não vinculada</dd>
+    <dt>Válida até</dt><dd id="licVal">—</dd>
+  </dl>
+  <p class="sub">O painel de licenças (alunos, professores, instituições, validade) vem na próxima etapa.</p>
+  <form method="dialog"><button class="botao primario">Fechar</button></form>
+</dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

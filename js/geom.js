@@ -1,0 +1,413 @@
+// Geometria dos elementos BIM, refeita sempre a partir do modelo.
+// Saída por elemento: { solid: Malha, glass: Malha?, leaf: Malha?, plan: [linhas 2D da planta] }
+// Malha = { pos: Float32Array (triângulos), nor: Float32Array, edges: Float32Array (segmentos) }
+
+import { v2, intersectLines, closestOnSegment } from './math.js';
+
+const EPS = 1e-6;
+
+// ---------- construtor de malha com arestas por vizinhança ----------
+export class MalhaBuilder {
+  constructor() { this.pos = []; this.nor = []; this.faces = []; }
+
+  // polígono convexo (ou quad) com normais por vértice opcionais
+  poly(pts, normais = null) {
+    if (pts.length < 3) return;
+    const n = normalPoly(pts);
+    if (!n) return;
+    for (let i = 1; i < pts.length - 1; i++) {
+      for (const k of [0, i, i + 1]) {
+        const p = pts[k];
+        this.pos.push(p[0], p[1], p[2]);
+        const nn = normais ? normais[k] : n;
+        this.nor.push(nn[0], nn[1], nn[2]);
+      }
+    }
+    this.faces.push({ pts, n });
+  }
+
+  // polígono qualquer (côncavo) horizontal: triangula por orelhas
+  polyPlano(pts, n) {
+    const tris = earcut2d(pts.map((p) => [p[0], p[1]]));
+    for (const [a, b, c] of tris) {
+      const t = [pts[a], pts[b], pts[c]];
+      const nt = normalPoly(t);
+      const inv = nt && n && (nt[0] * n[0] + nt[1] * n[1] + nt[2] * n[2]) < 0;
+      for (const p of (inv ? [t[0], t[2], t[1]] : t)) { this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); }
+    }
+    this.faces.push({ pts, n });
+  }
+
+  // Arestas: contorno das faces; some a aresta entre duas faces quase no mesmo plano
+  finalizar(anguloSuave = 30) {
+    const lim = Math.cos(anguloSuave * Math.PI / 180);
+    const chave = (p) => `${Math.round(p[0] * 1e4)},${Math.round(p[1] * 1e4)},${Math.round(p[2] * 1e4)}`;
+    const mapa = new Map();
+    for (const f of this.faces) {
+      for (let i = 0; i < f.pts.length; i++) {
+        const a = f.pts[i], b = f.pts[(i + 1) % f.pts.length];
+        const ka = chave(a), kb = chave(b);
+        if (ka === kb) continue;
+        const k = ka < kb ? ka + '|' + kb : kb + '|' + ka;
+        let e = mapa.get(k);
+        if (!e) { e = { a, b, ns: [] }; mapa.set(k, e); }
+        e.ns.push(f.n);
+      }
+    }
+    const ed = [];
+    for (const e of mapa.values()) {
+      let dura = e.ns.length !== 2;
+      if (!dura) { const [n1, n2] = e.ns; dura = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2] < lim; }
+      if (dura) ed.push(e.a[0], e.a[1], e.a[2], e.b[0], e.b[1], e.b[2]);
+    }
+    return { pos: new Float32Array(this.pos), nor: new Float32Array(this.nor), edges: new Float32Array(ed) };
+  }
+}
+
+export function normalPoly(pts) {
+  let nx = 0, ny = 0, nz = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    nx += (a[1] - b[1]) * (a[2] + b[2]);
+    ny += (a[2] - b[2]) * (a[0] + b[0]);
+    nz += (a[0] - b[0]) * (a[1] + b[1]);
+  }
+  const l = Math.hypot(nx, ny, nz);
+  return l < 1e-12 ? null : [nx / l, ny / l, nz / l];
+}
+
+// ---------- triangulação por orelhas (polígono simples 2D) ----------
+export function area2d(pts) {
+  let a = 0;
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }
+  return a / 2;
+}
+
+export function earcut2d(pts) {
+  const n = pts.length;
+  if (n < 3) return [];
+  let idx = [...Array(n).keys()];
+  if (area2d(pts) < 0) idx.reverse();
+  const tris = [];
+  const dentro = (p, a, b, c) => {
+    const s1 = v2.cross(v2.sub(b, a), v2.sub(p, a)), s2 = v2.cross(v2.sub(c, b), v2.sub(p, b)), s3 = v2.cross(v2.sub(a, c), v2.sub(p, c));
+    return s1 > -EPS && s2 > -EPS && s3 > -EPS;
+  };
+  let guarda = 0;
+  while (idx.length > 3 && guarda++ < 10000) {
+    let cortou = false;
+    for (let i = 0; i < idx.length; i++) {
+      const ia = idx[(i + idx.length - 1) % idx.length], ib = idx[i], ic = idx[(i + 1) % idx.length];
+      const a = pts[ia], b = pts[ib], c = pts[ic];
+      if (v2.cross(v2.sub(b, a), v2.sub(c, b)) <= EPS) continue; // reflexo
+      let ok = true;
+      for (const j of idx) {
+        if (j === ia || j === ib || j === ic) continue;
+        if (dentro(pts[j], a, b, c)) { ok = false; break; }
+      }
+      if (!ok) continue;
+      tris.push([ia, ib, ic]);
+      idx.splice(i, 1);
+      cortou = true;
+      break;
+    }
+    if (!cortou) break; // polígono degenerado: o que sobrou vira leque
+  }
+  if (idx.length >= 3) for (let i = 1; i < idx.length - 1; i++) tris.push([idx[0], idx[i], idx[i + 1]]);
+  return tris;
+}
+
+// ---------- caminho da parede (reta ou arco pela flecha) ----------
+export function caminho(w) {
+  const a = w.a, b = w.b;
+  const c = v2.dist(a, b);
+  const h = w.bulge || 0;
+  if (Math.abs(h) < 1e-4 || c < 1e-6) {
+    const T = c < 1e-9 ? [1, 0] : v2.norm(v2.sub(b, a));
+    return { arco: false, L: c, P: (s) => v2.add(a, v2.mul(T, s)), T: () => T, a, b };
+  }
+  const R = (c * c / 4 + h * h) / (2 * Math.abs(h));
+  const n = v2.perp(v2.norm(v2.sub(b, a)));
+  const m = v2.lerp(a, b, 0.5);
+  const C = v2.add(m, v2.mul(n, h > 0 ? h - R : h + R));
+  const phi = 4 * Math.atan(2 * Math.abs(h) / c);
+  const dir = h > 0 ? -1 : 1; // flecha à esquerda: horário
+  const th0 = Math.atan2(a[1] - C[1], a[0] - C[0]);
+  return {
+    arco: true, L: R * phi, R, C, phi, dir, a, b,
+    P: (s) => { const t = th0 + dir * s / R; return [C[0] + R * Math.cos(t), C[1] + R * Math.sin(t)]; },
+    T: (s) => { const t = th0 + dir * s / R; return [-Math.sin(t) * dir, Math.cos(t) * dir]; },
+  };
+}
+
+// Projeção de um ponto no caminho: { s, d (distância), lado (+ esquerda) }
+export function projetar(w, p) {
+  const cm = caminho(w);
+  if (!cm.arco) {
+    const r = closestOnSegment(p, w.a, w.b);
+    const lado = Math.sign(v2.cross(v2.sub(w.b, w.a), v2.sub(p, w.a)));
+    return { s: r.t * cm.L, d: r.d, lado, ponto: r.p };
+  }
+  let melhor = null;
+  const n = Math.max(24, Math.ceil(cm.L / 0.05));
+  for (let i = 0; i <= n; i++) {
+    const s = cm.L * i / n, q = cm.P(s), d = v2.dist(p, q);
+    if (!melhor || d < melhor.d) melhor = { s, d, ponto: q };
+  }
+  const T = cm.T(melhor.s);
+  melhor.lado = Math.sign(v2.cross(T, v2.sub(p, melhor.ponto)));
+  return melhor;
+}
+
+// ---------- juntas entre paredes ----------
+// Ponta de uma parede: em que ponto, para onde a parede vai (tangente para dentro dela)
+function pontas(w) {
+  const cm = caminho(w);
+  return [
+    { p: w.a, T: cm.T(0), fim: 0 },
+    { p: w.b, T: v2.mul(cm.T(cm.L), -1), fim: 1 },
+  ];
+}
+
+// Para cada parede e cada ponta: os pontos de esquerda/direita da seção (ou null = reto)
+export function calcularJuntas(modelo, paredes) {
+  const res = new Map();
+  const esp = (w) => modelo.tipoParede(w.type).thickness;
+  const tol = 0.002;
+  for (const w of paredes) {
+    const out = [null, null];
+    for (const pt of pontas(w)) {
+      const outras = [];
+      for (const o of paredes) {
+        if (o.id === w.id) continue;
+        for (const po of pontas(o)) if (v2.dist(po.p, pt.p) < tol) outras.push({ o, po });
+      }
+      const t1 = esp(w) / 2;
+      // a parede "sai" da ponta na direção T; esquerda N = perp(T)
+      const N1 = v2.perp(pt.T);
+      if (outras.length === 1) {
+        const { o, po } = outras[0];
+        const t2 = esp(o) / 2;
+        const N2 = v2.perp(po.T);
+        if (Math.abs(v2.cross(pt.T, po.T)) < 1e-3) continue; // colineares: reto
+        const esq = intersectLines(v2.add(pt.p, v2.mul(N1, t1)), pt.T, v2.add(pt.p, v2.mul(N2, -t2)), po.T);
+        const dir = intersectLines(v2.add(pt.p, v2.mul(N1, -t1)), pt.T, v2.add(pt.p, v2.mul(N2, t2)), po.T);
+        const lim = 4 * Math.max(t1, t2);
+        if (esq && dir && v2.dist(esq, pt.p) < lim && v2.dist(dir, pt.p) < lim) out[pt.fim] = { esq, dir };
+      } else if (outras.length === 0) {
+        // T: a ponta encosta no meio de outra parede reta: para na face dela
+        for (const o of paredes) {
+          if (o.id === w.id || o.level !== w.level || Math.abs(o.bulge || 0) > 1e-4) continue;
+          const r = closestOnSegment(pt.p, o.a, o.b);
+          if (r.d > tol || r.t < 0.001 || r.t > 0.999) continue;
+          const To = v2.norm(v2.sub(o.b, o.a));
+          const No = v2.perp(To);
+          const lado = Math.sign(v2.dot(pt.T, No)) || 1;
+          const face = v2.add(r.p, v2.mul(No, lado * esp(o) / 2));
+          const esq = intersectLines(v2.add(pt.p, v2.mul(N1, t1)), pt.T, face, To);
+          const dir = intersectLines(v2.add(pt.p, v2.mul(N1, -t1)), pt.T, face, To);
+          if (esq && dir) out[pt.fim] = { esq, dir, t: true };
+          break;
+        }
+      }
+    }
+    res.set(w.id, out);
+  }
+  return res;
+}
+
+// ---------- parede ----------
+// A parede é uma grade (ao longo × altura): cada célula é cheia ou vazia (vão).
+export function geometriaParede(modelo, w, junta) {
+  const nv = modelo.nivel(w.level);
+  const t = modelo.tipoParede(w.type).thickness;
+  const H = modelo.alturaParede(w);
+  const z0 = nv.elevation;
+  const cm = caminho(w);
+  const L = cm.L;
+  if (L < 0.01) return null;
+  const aberturas = modelo.aberturasDe(w.id).map((o) => {
+    const m = modelo.medidasAbertura(o);
+    const s0 = Math.max(0.0, o.s - m.width / 2), s1 = Math.min(L, o.s + m.width / 2);
+    return { o, m, s0, s1, z0: Math.max(0, m.sill), z1: Math.min(H, m.sill + m.height) };
+  }).filter((a) => a.s1 - a.s0 > 0.01 && a.z1 - a.z0 > 0.01);
+
+  // pontos de quebra ao longo e na altura
+  const ss = new Set([0, L]);
+  aberturas.forEach((a) => { ss.add(a.s0); ss.add(a.s1); });
+  if (cm.arco) { const n = Math.max(8, Math.ceil(cm.phi / (Math.PI / 36))); for (let i = 1; i < n; i++) ss.add(L * i / n); }
+  const S = [...ss].sort((x, y) => x - y).filter((v, i, arr) => i === 0 || v - arr[i - 1] > 1e-5);
+  const zs = new Set([0, H]);
+  aberturas.forEach((a) => { zs.add(a.z0); zs.add(a.z1); });
+  const Z = [...zs].sort((x, y) => x - y).filter((v, i, arr) => i === 0 || v - arr[i - 1] > 1e-5);
+
+  const cheia = (i, j) => {
+    if (i < 0 || i >= S.length - 1 || j < 0 || j >= Z.length - 1) return false;
+    const sm = (S[i] + S[i + 1]) / 2, zm = (Z[j] + Z[j + 1]) / 2;
+    return !aberturas.some((a) => sm > a.s0 && sm < a.s1 && zm > a.z0 && zm < a.z1);
+  };
+
+  // seção em cada quebra: ponto esquerdo e direito (com as juntas nas pontas)
+  const lados = S.map((s, k) => {
+    const P = cm.P(s), N = v2.perp(cm.T(s));
+    let esq = v2.add(P, v2.mul(N, t / 2)), dir = v2.add(P, v2.mul(N, -t / 2));
+    if (k === 0 && junta && junta[0]) { esq = junta[0].esq; dir = junta[0].dir; }
+    if (k === S.length - 1 && junta && junta[1]) {
+      // na ponta b, a junta foi calculada com a parede "saindo" de b: esquerda e direita trocadas
+      esq = junta[1].dir; dir = junta[1].esq;
+    }
+    return { esq, dir, N };
+  });
+
+  const mb = new MalhaBuilder();
+  const V = (p2, z) => [p2[0], p2[1], z0 + z];
+  const nI = S.length - 1, nJ = Z.length - 1;
+  for (let i = 0; i < nI; i++) {
+    const A = lados[i], B = lados[i + 1];
+    for (let j = 0; j < nJ; j++) {
+      if (!cheia(i, j)) continue;
+      const za = Z[j], zb = Z[j + 1];
+      const nA = [A.N[0], A.N[1], 0], nB = [B.N[0], B.N[1], 0];
+      const suave = cm.arco ? true : null;
+      // face esquerda (normal +N) e direita (−N)
+      mb.poly([V(A.esq, za), V(A.esq, zb), V(B.esq, zb), V(B.esq, za)], suave && [nA, nB, nB, nA]);
+      mb.poly([V(A.dir, za), V(B.dir, za), V(B.dir, zb), V(A.dir, zb)], suave && [[-nA[0], -nA[1], 0], [-nB[0], -nB[1], 0], [-nB[0], -nB[1], 0], [-nA[0], -nA[1], 0]]);
+      // em cima / embaixo da célula
+      if (!cheia(i, j + 1)) mb.poly([V(A.esq, zb), V(A.dir, zb), V(B.dir, zb), V(B.esq, zb)]);
+      if (!cheia(i, j - 1)) mb.poly([V(A.esq, za), V(B.esq, za), V(B.dir, za), V(A.dir, za)]);
+      // laterais (ponta da parede ou ombreira do vão)
+      if (!cheia(i - 1, j)) mb.poly([V(A.esq, za), V(A.dir, za), V(A.dir, zb), V(A.esq, zb)]);
+      if (!cheia(i + 1, j)) mb.poly([V(B.esq, za), V(B.esq, zb), V(B.dir, zb), V(B.dir, za)]);
+    }
+  }
+  const solid = mb.finalizar(30);
+
+  // esquadrias
+  const vidro = new MalhaBuilder(), folha = new MalhaBuilder(), caix = new MalhaBuilder();
+  const plan = [];
+  for (const a of aberturas) esquadria(cm, a, t, z0, caix, vidro, folha, plan);
+  return {
+    solid,
+    frame: caix.faces.length ? caix.finalizar(30) : null,
+    glass: vidro.faces.length ? vidro.finalizar(30) : null,
+    leaf: folha.faces.length ? folha.finalizar(30) : null,
+    plan, L, H, t, aberturas, z0,
+    // contorno em planta (para o IFC e a seleção): lado esquerdo e o direito de volta
+    contorno: [...lados.map((l) => l.esq), ...lados.map((l) => l.dir).reverse()],
+    caminho: cm,
+  };
+}
+
+// Caixa orientada: centro c (2D), eixo u (2D unit), meias medidas hu (ao longo), hv (através), z0..z1
+function caixaOrientada(mb, c, u, hu, hv, z0, z1) {
+  const n = v2.perp(u);
+  const P = (su, sv) => v2.add(c, v2.add(v2.mul(u, su), v2.mul(n, sv)));
+  const q = [P(-hu, -hv), P(hu, -hv), P(hu, hv), P(-hu, hv)];
+  const b = q.map((p) => [p[0], p[1], z0]), tp = q.map((p) => [p[0], p[1], z1]);
+  mb.poly([b[3], b[2], b[1], b[0]]);
+  mb.poly(tp);
+  for (let i = 0; i < 4; i++) { const k = (i + 1) % 4; mb.poly([b[i], b[k], tp[k], tp[i]]); }
+}
+
+function esquadria(cm, a, t, zbase, caix, vidro, folha, plan) {
+  const { o, m } = a;
+  const sm = (a.s0 + a.s1) / 2, w = a.s1 - a.s0;
+  const c = cm.P(sm), u = cm.T(sm), n = v2.perp(u);
+  const za = zbase + a.z0, zb = zbase + a.z1;
+  const fr = 0.05; // largura do marco
+  const pf = Math.min(t, 0.12) / 2; // profundidade do marco
+  // marco: duas ombreiras e a verga (e o peitoril na janela)
+  caixaOrientada(caix, v2.add(c, v2.mul(u, -w / 2 + fr / 2)), u, fr / 2, pf, za, zb);
+  caixaOrientada(caix, v2.add(c, v2.mul(u, w / 2 - fr / 2)), u, fr / 2, pf, za, zb);
+  caixaOrientada(caix, c, u, w / 2 - fr, pf, zb - fr, zb);
+  if (m.kind === 'window') {
+    caixaOrientada(caix, c, u, w / 2 - fr, pf, za, za + fr);
+    // duas folhas de correr: perfis no meio e vidros desencontrados
+    const wi = w - 2 * fr;
+    caixaOrientada(caix, c, u, 0.02, pf * 0.7, za + fr, zb - fr);
+    caixaOrientada(vidro, v2.add(c, v2.add(v2.mul(u, -wi / 4), v2.mul(n, 0.012))), u, wi / 4, 0.004, za + fr, zb - fr);
+    caixaOrientada(vidro, v2.add(c, v2.add(v2.mul(u, wi / 4), v2.mul(n, -0.012))), u, wi / 4, 0.004, za + fr, zb - fr);
+    // planta: as duas linhas do vidro
+    const p0 = v2.add(c, v2.mul(u, -w / 2 + fr)), p1 = v2.add(c, v2.mul(u, w / 2 - fr));
+    plan.push([v2.add(p0, v2.mul(n, 0.012)), v2.add(p1, v2.mul(n, 0.012))], [v2.add(p0, v2.mul(n, -0.012)), v2.add(p1, v2.mul(n, -0.012))]);
+  } else {
+    // folha fechada (3D); na planta, aberta a 90° com o arco do giro
+    const wl = w - 2 * fr;
+    caixaOrientada(folha, c, u, wl / 2, 0.018, za + 0.005, zb - fr);
+    // maçaneta
+    const lado = o.hand === 'direita' ? 1 : -1;
+    const pm = v2.add(c, v2.mul(u, -lado * (wl / 2 - 0.07)));
+    caixaOrientada(caix, v2.add(pm, v2.mul(n, 0.04)), u, 0.06, 0.008, za + 1.04, za + 1.06);
+    caixaOrientada(caix, v2.add(pm, v2.mul(n, -0.04)), u, 0.06, 0.008, za + 1.04, za + 1.06);
+    const sentido = o.flip ? -1 : 1;
+    const dobr = v2.add(c, v2.add(v2.mul(u, lado * wl / 2), v2.mul(n, sentido * pf)));
+    const aberta = v2.add(dobr, v2.mul(n, sentido * wl));
+    plan.push([dobr, aberta]);
+    const fechada = v2.add(c, v2.add(v2.mul(u, -lado * wl / 2), v2.mul(n, sentido * pf)));
+    const arco = [];
+    const ang0 = Math.atan2(fechada[1] - dobr[1], fechada[0] - dobr[0]);
+    const ang1 = Math.atan2(aberta[1] - dobr[1], aberta[0] - dobr[0]);
+    let d = ang1 - ang0;
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    for (let k = 0; k <= 16; k++) { const an = ang0 + d * k / 16; arco.push([dobr[0] + wl * Math.cos(an), dobr[1] + wl * Math.sin(an)]); }
+    for (let k = 0; k < 16; k++) plan.push([arco[k], arco[k + 1]]);
+  }
+}
+
+// ---------- laje ----------
+export function geometriaLaje(modelo, s) {
+  if (!s.pts || s.pts.length < 3) return null;
+  const nv = modelo.nivel(s.level);
+  const t = modelo.tipoLaje(s.type).thickness;
+  const ztop = nv.elevation + (s.offset || 0), zbot = ztop - t;
+  let pts = s.pts;
+  if (area2d(pts) < 0) pts = [...pts].reverse();
+  const mb = new MalhaBuilder();
+  mb.polyPlano(pts.map((p) => [p[0], p[1], ztop]), [0, 0, 1]);
+  mb.polyPlano([...pts].reverse().map((p) => [p[0], p[1], zbot]), [0, 0, -1]);
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[(i + 1) % pts.length];
+    mb.poly([[p[0], p[1], zbot], [q[0], q[1], zbot], [q[0], q[1], ztop], [p[0], p[1], ztop]]);
+  }
+  return { solid: mb.finalizar(30), area: Math.abs(area2d(pts)), t };
+}
+
+// ---------- tudo ----------
+export function construirTudo(modelo) {
+  const res = new Map();
+  const porNivel = {};
+  modelo.paredes().forEach((w) => (porNivel[w.level] ||= []).push(w));
+  for (const lv of Object.keys(porNivel)) {
+    const ps = porNivel[lv];
+    const juntas = calcularJuntas(modelo, ps);
+    for (const w of ps) {
+      try { const g = geometriaParede(modelo, w, juntas.get(w.id)); if (g) res.set(w.id, g); } catch (e) { console.warn('parede', w.id, e); }
+    }
+  }
+  modelo.elementos.filter((e) => e.cls === 'slab').forEach((s) => {
+    try { const g = geometriaLaje(modelo, s); if (g) res.set(s.id, g); } catch (e) { console.warn('laje', s.id, e); }
+  });
+  return res;
+}
+
+// ---------- quantitativos ----------
+export function quantitativos(modelo, geos) {
+  const linhas = [];
+  for (const e of modelo.elementos) {
+    const g = geos.get(e.id);
+    if (e.cls === 'wall' && g) {
+      const vaos = g.aberturas.reduce((s, a) => s + (a.s1 - a.s0) * (a.z1 - a.z0), 0);
+      const area = g.L * g.H - vaos;
+      linhas.push({ id: e.id, cls: 'wall', tipo: modelo.tipoParede(e.type).name, nivel: modelo.nivel(e.level).name,
+        comprimento: g.L, area, volume: area * g.t });
+    } else if (e.cls === 'slab' && g) {
+      linhas.push({ id: e.id, cls: 'slab', tipo: modelo.tipoLaje(e.type).name, nivel: modelo.nivel(e.level).name, area: g.area, volume: g.area * g.t });
+    } else if (e.cls === 'opening') {
+      const m = modelo.medidasAbertura(e);
+      const w = modelo.el(e.wall);
+      linhas.push({ id: e.id, cls: 'opening', tipo: m.nome, nivel: w ? modelo.nivel(w.level).name : '', area: m.width * m.height, kind: m.kind });
+    }
+  }
+  return linhas;
+}
