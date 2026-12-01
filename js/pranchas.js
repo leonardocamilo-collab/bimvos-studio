@@ -1,6 +1,7 @@
 // Caderno de Pranchas: folhas com várias vistas (plantas, cortes, fachadas, quadros) posicionadas em mm,
 // cada uma na sua escala; quadros de áreas, esquadrias e Projeto legal; montagem automática do Projeto legal.
 
+import { desenharDetalhePDF, tamanhoDetalhe } from './detalhes.js';
 import { FORMATOS, ESCALAS, limitesPlanta, desenharPlanta, desenharImagem, desenharQuadro, tamanhoQuadro, tituloVista, norte, carimbo, montarPDF } from './pdf.js';
 import { areaConstruida } from './ambientes.js';
 import { representacao } from './atributos.js';
@@ -80,6 +81,7 @@ export function tamanhoVista(modelo, geos, v, img) {
   }
   if (v.tipo === 'corte') return img ? { w: (img.larguraM * 1000) / v.escala + 26, h: (img.alturaM * 1000) / v.escala } : { w: 150, h: 60 };
   if (v.tipo === 'quadro') { const q = quadroDe(modelo, geos, v.ref); return q ? tamanhoQuadro(q) : { w: 60, h: 20 }; }
+  if (v.tipo === 'detalhe') { const det = (modelo.doc.detalhes || []).find((x) => x.id === v.ref); return det ? tamanhoDetalhe(modelo, geos, det, v.escala || det.escala) : { w: 50, h: 30 }; }
   return { w: 50, h: 30 };
 }
 
@@ -94,6 +96,7 @@ export function caixaVista(modelo, geos, v, img) {
 export function nomeVista(modelo, v, secoes = []) {
   if (v.tipo === 'planta') return v.repr?.mvo === 'MV-SIT' ? 'Situação e implantação' : `Planta ${modelo.nivel(v.ref).name}`;
   if (v.tipo === 'corte') return secoes.find((s) => s.id === v.ref)?.name || 'Corte';
+  if (v.tipo === 'detalhe') { const det = (modelo.doc.detalhes || []).find((x) => x.id === v.ref); return det ? `${det.numero} · ${det.nome}` : 'Detalhe'; }
   return { areas: 'Quadro de áreas', esquadrias: 'Quadro de esquadrias', legal: 'Estatísticas do projeto' }[v.ref] || 'Quadro';
 }
 
@@ -128,6 +131,13 @@ export function conteudoFolha(modelo, geos, folha, imgs, num, total, secoes = []
     } else if (v.tipo === 'quadro') {
       const q = quadroDe(modelo, geos, v.ref);
       if (q) desenharQuadro(c, q, v.x, v.y);
+    } else if (v.tipo === 'detalhe') {
+      const det = (modelo.doc.detalhes || []).find((x) => x.id === v.ref);
+      if (!det) continue;
+      const cx = caixaVista(modelo, geos, v);
+      desenharDetalhePDF(c, modelo, geos, det, cx.x0, cx.y0, v.escala || det.escala, secoes);
+      tituloVista(c, cx.x0, cx.y0 - 6, nome.toUpperCase(), `Escala 1:${v.escala || det.escala}`);
+      escalas.add(v.escala || det.escala);
     }
   }
   if (temPlanta) norte(c, modelo, W - MARGEM - 14, H - MARGEM - 16);

@@ -557,9 +557,13 @@ void main(){}`);
     // eixos
     gl.bindVertexArray(this.vaoLinhas);
     gl.enableVertexAttribArray(0);
-    const ex = [], ey = [];
+    const ex = [], ey = [], ez = [];
     seg(ex, [lc[0] - raio, 0], [lc[0] + raio, 0]); seg(ey, [0, lc[1] - raio], [0, lc[1] + raio]);
-    for (const [arr, cor] of (this.mostrarOrigem === false ? [] : [[ex, [0.85, 0.25, 0.2, 0.35]], [ey, [0.25, 0.55, 0.25, 0.35]]])) {
+    // eixo azul (Z) na origem, só no 3D: sobe do chão (como no SketchUp, tracejado para baixo fica de fora)
+    ez.push(0, 0, this.sol?.zChao ?? 0, 0, 0, (this.sol?.zChao ?? 0) + Math.max(6, raio * 0.35));
+    const eixos = [[ex, [0.85, 0.25, 0.2, 0.35]], [ey, [0.25, 0.55, 0.25, 0.35]]];
+    if (this.modo === '3d') eixos.push([ez, [0.12, 0.35, 0.9, 0.45]]);
+    for (const [arr, cor] of (this.mostrarOrigem === false ? [] : eixos)) {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.bufTemp);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW);
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);

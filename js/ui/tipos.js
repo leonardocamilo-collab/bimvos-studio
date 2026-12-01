@@ -15,7 +15,7 @@ const ABAS = [
     campos: [['name', 'Nome', 'txt'], ['thickness', 'Espessura (m)', 'num'], ['color', 'Cor', 'cor']],
     novo: (n) => ({ name: `Laje ${n}`, thickness: 0.12, color: '#dcdad4' }) },
   { id: 'openingTypes', nome: 'Esquadrias', pref: 'E', usa: ['opening', 'type'],
-    campos: [['id', 'Código', 'leitura'], ['kind', 'Tipo', 'sel', [['door', 'Porta'], ['window', 'Janela'], ['vao', 'Vão']]], ['name', 'Nome', 'txt'], ['width', 'L (m)', 'num'], ['height', 'H (m)', 'num'], ['sill', 'Peitoril', 'num']],
+    campos: [['id', 'Código', 'leitura'], ['kind', 'Tipo', 'sel', [['door', 'Porta'], ['window', 'Janela'], ['vao', 'Vão']]], ['name', 'Nome', 'txt'], ['width', 'L (m)', 'num'], ['height', 'H (m)', 'num'], ['sill', 'Peitoril', 'num'], ['operacao', 'Operação', 'sel', [['', 'padrão (giro / correr)'], ['giro', 'Porta de giro'], ['dupla', 'Porta de duas folhas'], ['correr', 'De correr'], ['pivotante', 'Pivotante'], ['maximar', 'Janela maxim-ar'], ['basculante', 'Janela basculante'], ['abrir', 'Janela de abrir'], ['fixa', 'Fixa']]]],
     novo: (n) => ({ kind: 'window', name: `Janela ${n}`, width: 1.0, height: 1.0, sill: 1.1 }) },
   { id: 'columnTypes', nome: 'Pilares', pref: 'PIL', usa: ['column', 'type'],
     campos: [['name', 'Nome', 'txt'], ['shape', 'Seção', 'sel', [['ret', 'Retangular'], ['cir', 'Circular']]], ['w', 'Largura', 'num'], ['d', 'Profund.', 'num'], ['material', 'Material', 'mat']],

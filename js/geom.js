@@ -240,7 +240,9 @@ export function geometriaParede(modelo, w, junta) {
   const aberturas = modelo.aberturasDe(w.id).map((o) => {
     const m = modelo.medidasAbertura(o);
     const s0 = Math.max(0.0, o.s - m.width / 2), s1 = Math.min(L, o.s + m.width / 2);
-    return { o, m, s0, s1, z0: Math.max(0, m.sill), z1: Math.min(H, m.sill + m.height) };
+    // abertura da folha (0 fechada … 1 aberta): a da esquadria ou a geral do projeto (Vista → Abrir e fechar esquadrias)
+    const ab = Math.max(0, Math.min(1, o.aberta ?? modelo.doc.project?.aberturaGeral ?? 0));
+    return { o, m, s0, s1, z0: Math.max(0, m.sill), z1: Math.min(H, m.sill + m.height), ab, op: operacaoDe(modelo, o) };
   }).filter((a) => a.s1 - a.s0 > 0.01 && a.z1 - a.z0 > 0.01);
 
   // pontos de quebra ao longo e na altura
@@ -249,6 +251,9 @@ export function geometriaParede(modelo, w, junta) {
   // relevos (edição da parede por dentro): regiões de uma face com profundidade própria; d > 0 sai (saliência), d < 0 entra (nicho)
   const rel = cm.arco ? [] : (w.relevos || []).map((r) => ({ ...r, s0: Math.max(0, Math.min(L, r.s0)), s1: Math.max(0, Math.min(L, r.s1)), z0: Math.max(0, Math.min(H, r.z0)), z1: Math.max(0, Math.min(H, r.z1)) })).filter((r) => r.s1 - r.s0 > 1e-3 && r.z1 - r.z0 > 1e-3);
   rel.forEach((r) => { ss.add(r.s0); ss.add(r.s1); });
+  // chanfros nas quinas das pontas: { ponta: 'a'|'b', lado: 'esq'|'dir', c } — o canto corta a 45° em toda a altura
+  const chanfros = cm.arco ? [] : (w.chanfros || []).map((c) => ({ ...c, c: Math.max(0.005, Math.min(c.c, t * 0.95, L / 3)) }));
+  for (const c of chanfros) ss.add(c.ponta === 'a' ? c.c : L - c.c);
   if (cm.arco) { const n = Math.max(8, Math.ceil(cm.phi / (Math.PI / 36))); for (let i = 1; i < n; i++) ss.add(L * i / n); }
   const S = [...ss].sort((x, y) => x - y).filter((v, i, arr) => i === 0 || v - arr[i - 1] > 1e-5);
   const zs = new Set([0, H]);
@@ -273,6 +278,10 @@ export function geometriaParede(modelo, w, junta) {
     }
     return { esq, dir, N };
   });
+  for (const c of chanfros) { // a quina recua c na ponta; o ponto a c da ponta continua no plano da face: a face entre os dois é o chanfro
+    const k = c.ponta === 'a' ? 0 : S.length - 1, P = cm.P(S[k]), N = lados[k].N, sg = c.lado === 'dir' ? -1 : 1;
+    lados[k][c.lado] = v2.add(P, v2.mul(N, sg * (t / 2 - c.c)));
+  }
 
   const mb = new MalhaBuilder();
   const V = (p2, z) => [p2[0], p2[1], z0 + z];
@@ -342,7 +351,8 @@ export function geometriaParede(modelo, w, junta) {
   }
   if (rasc.length) { const ed = new Float32Array(solid.edges.length + rasc.length); ed.set(solid.edges); ed.set(rasc, solid.edges.length); solid.edges = ed; }
   // contorno em planta na altura do plano de corte, com as saliências e os nichos que ele pega
-  let contorno = [...lados.map((l) => l.esq), ...lados.map((l) => l.dir).reverse()];
+  const contornoBase = [...lados.map((l) => l.esq), ...lados.map((l) => l.dir).reverse()];
+  let contorno = contornoBase;
   if (rel.length) {
     const zc = modelo.doc.project?.planoCorte ?? 1.2, j = Math.max(0, Z.findIndex((z, k) => k < Z.length - 1 && zc >= z && zc < Z[k + 1]));
     const esq = [], dir = [], add = (arr, p) => { const u = arr[arr.length - 1]; if (!u || Math.hypot(u[0] - p[0], u[1] - p[1]) > 1e-6) arr.push(p); };
@@ -361,7 +371,10 @@ export function geometriaParede(modelo, w, junta) {
     leaf: folha.faces.length ? folha.finalizar(30) : null,
     plan, L, H, t, aberturas, z0,
     // contorno em planta (para o IFC e a seleção): lado esquerdo e o direito de volta
-    contorno, relevos: rel,
+    contorno, contornoBase, relevos: rel, chanfros,
+    // volume dos relevos (saliência soma, nicho tira), para os quantitativos e o IFC
+    volumeRelevos: rel.reduce((s, r) => s + (r.s1 - r.s0) * (r.z1 - r.z0) * r.d - aberturas.reduce((q, a) => q + Math.max(0, Math.min(r.s1, a.s1) - Math.max(r.s0, a.s0)) * Math.max(0, Math.min(r.z1, a.z1) - Math.max(r.z0, a.z0)) * r.d, 0), 0)
+      - chanfros.reduce((s, c) => s + (c.c * c.c / 2) * H, 0),
     caminho: cm,
   };
 }
@@ -377,6 +390,37 @@ function caixaOrientada(mb, c, u, hu, hv, z0, z1) {
   for (let i = 0; i < 4; i++) { const k = (i + 1) % 4; mb.poly([b[i], b[k], tp[k], tp[i]]); }
 }
 
+// operação da esquadria: a da peça ou a do tipo (porta: giro; janela: correr)
+export const OPERACOES = {
+  door: [['giro', 'De giro (abrir)'], ['correr', 'De correr'], ['pivotante', 'Pivotante'], ['dupla', 'Duas folhas de giro']],
+  window: [['correr', 'De correr (2 folhas)'], ['maximar', 'Maxim-ar'], ['basculante', 'Basculante'], ['abrir', 'De abrir (2 folhas)'], ['pivotante', 'Pivotante vertical'], ['fixa', 'Fixa']],
+};
+export function operacaoDe(modelo, o) { const t = modelo.tipoAbertura(o.type); return o.operacao || t.operacao || (t.kind === 'door' ? 'giro' : 'correr'); }
+
+// caixa 3D por centro e três semieixos (folhas giradas em qualquer direção)
+const v3s = { add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k] };
+function caixa3D(mb, c, ex, ey, ez) {
+  const P = (i, j, k) => v3s.add(c, v3s.add(v3s.mul(ex, i), v3s.add(v3s.mul(ey, j), v3s.mul(ez, k))));
+  const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]], b = q.map(([i, j]) => P(i, j, -1)), tp = q.map(([i, j]) => P(i, j, 1));
+  const f = (pts, n) => { const nn = normalPoly(pts); if (!nn) return; mb.poly(nn[0] * n[0] + nn[1] * n[1] + nn[2] * n[2] < 0 ? [...pts].reverse() : pts); };
+  const nz = ez, nx = ex, ny = ey, neg = (v) => v.map((x) => -x);
+  f(tp, nz); f(b, neg(nz)); f([b[0], b[1], tp[1], tp[0]], neg(ny)); f([b[1], b[2], tp[2], tp[1]], nx); f([b[2], b[3], tp[3], tp[2]], ny); f([b[3], b[0], tp[0], tp[3]], neg(nx));
+}
+// painel de vidro com caixilho: canto O, eixo da largura A (unitário), da altura B (unitário), normal Nn
+function painel(caix, vidro, O, A, B, Nn, W, H) {
+  const c = v3s.add(O, v3s.add(v3s.mul(A, W / 2), v3s.mul(B, H / 2))), bar = 0.035, ep = 0.016;
+  caixa3D(vidro, c, v3s.mul(A, W / 2 - bar), v3s.mul(Nn, 0.004), v3s.mul(B, H / 2 - bar));
+  for (const [cc, hx, hz] of [[v3s.add(O, v3s.add(v3s.mul(A, bar / 2), v3s.mul(B, H / 2))), bar / 2, H / 2], [v3s.add(O, v3s.add(v3s.mul(A, W - bar / 2), v3s.mul(B, H / 2))), bar / 2, H / 2],
+    [v3s.add(O, v3s.add(v3s.mul(A, W / 2), v3s.mul(B, bar / 2))), W / 2 - bar, bar / 2], [v3s.add(O, v3s.add(v3s.mul(A, W / 2), v3s.mul(B, H - bar / 2))), W / 2 - bar, bar / 2]])
+    caixa3D(caix, cc, v3s.mul(A, hx), v3s.mul(Nn, ep), v3s.mul(B, hz));
+}
+// gira o vetor v em torno do eixo k (unitário), pelo ângulo a (Rodrigues)
+function girar3(v, k, a) {
+  const c = Math.cos(a), s = Math.sin(a), d = k[0] * v[0] + k[1] * v[1] + k[2] * v[2];
+  const x = [k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0]];
+  return [v[0] * c + x[0] * s + k[0] * d * (1 - c), v[1] * c + x[1] * s + k[1] * d * (1 - c), v[2] * c + x[2] * s + k[2] * d * (1 - c)];
+}
+
 function esquadria(cm, a, t, zbase, caix, vidro, folha, plan) {
   const { o, m } = a;
   if (m.kind === 'vao') return; // vão sem esquadria: a parede só fica aberta
@@ -385,31 +429,65 @@ function esquadria(cm, a, t, zbase, caix, vidro, folha, plan) {
   const za = zbase + a.z0, zb = zbase + a.z1;
   const fr = 0.05; // largura do marco
   const pf = Math.min(t, 0.12) / 2; // profundidade do marco
+  const U3 = [u[0], u[1], 0], N3 = [n[0], n[1], 0], Z3 = [0, 0, 1], ab = a.ab || 0, op = a.op;
+  const sentido = o.flip ? -1 : 1, P3 = (p2, z) => [p2[0], p2[1], z];
   // marco: duas ombreiras e a verga (e o peitoril na janela)
   caixaOrientada(caix, v2.add(c, v2.mul(u, -w / 2 + fr / 2)), u, fr / 2, pf, za, zb);
   caixaOrientada(caix, v2.add(c, v2.mul(u, w / 2 - fr / 2)), u, fr / 2, pf, za, zb);
   caixaOrientada(caix, c, u, w / 2 - fr, pf, zb - fr, zb);
   if (m.kind === 'window') {
     caixaOrientada(caix, c, u, w / 2 - fr, pf, za, za + fr);
-    // duas folhas de correr: perfis no meio e vidros desencontrados
-    const wi = w - 2 * fr;
-    caixaOrientada(caix, c, u, 0.02, pf * 0.7, za + fr, zb - fr);
-    caixaOrientada(vidro, v2.add(c, v2.add(v2.mul(u, -wi / 4), v2.mul(n, 0.012))), u, wi / 4, 0.004, za + fr, zb - fr);
-    caixaOrientada(vidro, v2.add(c, v2.add(v2.mul(u, wi / 4), v2.mul(n, -0.012))), u, wi / 4, 0.004, za + fr, zb - fr);
-    // planta: as duas linhas do vidro
+    const wi = w - 2 * fr, hi = (zb - fr) - (za + fr), z0 = za + fr;
     const p0 = v2.add(c, v2.mul(u, -w / 2 + fr)), p1 = v2.add(c, v2.mul(u, w / 2 - fr));
+    if (op === 'correr') {
+      // duas folhas desencontradas; a da direita corre por cima da outra (ab = 1: abre metade do vão)
+      const desl = ab * wi / 2;
+      painel(caix, vidro, P3(v2.add(v2.add(p0, v2.mul(n, 0.012)), [0, 0]), z0), U3, Z3, N3, wi / 2 + 0.02, hi);
+      painel(caix, vidro, P3(v2.add(v2.add(c, v2.mul(u, -0.02 - desl)), v2.mul(n, -0.012)), z0), U3, Z3, N3, wi / 2 + 0.02, hi);
+    } else if (op === 'fixa') painel(caix, vidro, P3(p0, z0), U3, Z3, N3, wi, hi);
+    else if (op === 'maximar' || op === 'basculante') {
+      // maxim-ar: gira pela travessa de cima e projeta para fora (até 45°); basculante: pelo eixo do meio (até 60°)
+      const ang = ab * (op === 'maximar' ? Math.PI / 4 : Math.PI / 3) * sentido, k = U3;
+      const B = girar3([0, 0, -1], k, -ang), Nn = girar3(N3, k, -ang);
+      if (op === 'maximar') painel(caix, vidro, v3s.add(P3(p0, z0 + hi), [0, 0, 0]), U3, B, Nn, wi, hi), void 0;
+      else { const meio = P3(p0, z0 + hi / 2); painel(caix, vidro, v3s.add(meio, v3s.mul(B, -hi / 2)), U3, B, Nn, wi, hi); }
+    } else if (op === 'abrir') {
+      // duas folhas de abrir, cada uma pela sua ombreira, para o lado escolhido
+      const ang = ab * (Math.PI / 2) * 0.95;
+      for (const [lado, base] of [[1, p0], [-1, p1]]) { const A = girar3(v3s.mul(U3, lado), Z3, lado * sentido * ang), Nn = girar3(N3, Z3, lado * sentido * ang);
+        const O = lado > 0 ? P3(base, z0) : v3s.add(P3(base, z0), v3s.mul(A, 0)); painel(caix, vidro, O, A, Z3, Nn, wi / 2, hi); }
+    } else if (op === 'pivotante') {
+      const ang = ab * (Math.PI / 2), A = girar3(U3, Z3, ang * sentido), Nn = girar3(N3, Z3, ang * sentido), cen = P3(c, z0);
+      painel(caix, vidro, v3s.add(cen, v3s.mul(A, -wi / 2)), A, Z3, Nn, wi, hi);
+    }
+    // planta: as duas linhas do vidro
     plan.push([v2.add(p0, v2.mul(n, 0.012)), v2.add(p1, v2.mul(n, 0.012))], [v2.add(p0, v2.mul(n, -0.012)), v2.add(p1, v2.mul(n, -0.012))]);
   } else {
-    // folha fechada (3D); na planta, aberta a 90° com o arco do giro
-    const wl = w - 2 * fr;
-    caixaOrientada(folha, c, u, wl / 2, 0.018, za + 0.005, zb - fr);
-    // maçaneta
-    const lado = o.hand === 'direita' ? 1 : -1;
-    const pm = v2.add(c, v2.mul(u, -lado * (wl / 2 - 0.07)));
-    caixaOrientada(caix, v2.add(pm, v2.mul(n, 0.04)), u, 0.06, 0.008, za + 1.04, za + 1.06);
-    caixaOrientada(caix, v2.add(pm, v2.mul(n, -0.04)), u, 0.06, 0.008, za + 1.04, za + 1.06);
-    const sentido = o.flip ? -1 : 1;
+    const wl = w - 2 * fr, lado = o.hand === 'direita' ? 1 : -1, hl = (zb - fr) - (za + 0.005);
     const dobr = v2.add(c, v2.add(v2.mul(u, lado * wl / 2), v2.mul(n, sentido * pf)));
+    // folhas: cada uma é um painel (centro, direção da largura); a maçaneta vai a 7 cm da ponta livre
+    const folhas = [];
+    if (op === 'correr') { const d = ab * wl * 0.95; folhas.push({ c: v2.add(v2.add(c, v2.mul(u, lado * d)), v2.mul(n, sentido * (pf + 0.03))), dir: [-lado * u[0], -lado * u[1]], L: wl }); }
+    else if (op === 'pivotante') { const piv = v2.add(c, v2.mul(u, lado * (wl / 2 - wl * 0.18))), ang = ab * Math.PI / 2 * sentido * lado; const d = [Math.cos(ang) * -lado * u[0] - Math.sin(ang) * -lado * u[1], Math.sin(ang) * -lado * u[0] + Math.cos(ang) * -lado * u[1]]; folhas.push({ c: v2.add(piv, v2.mul(d, wl / 2 - wl * 0.18)), dir: d, L: wl }); }
+    else if (op === 'dupla') {
+      for (const [ld, base] of [[1, v2.add(c, v2.add(v2.mul(u, wl / 2), v2.mul(n, sentido * pf)))], [-1, v2.add(c, v2.add(v2.mul(u, -wl / 2), v2.mul(n, sentido * pf)))]]) {
+        const th = ab * Math.PI / 2, d = v2.add(v2.mul([-ld * u[0], -ld * u[1]], Math.cos(th)), v2.mul(n, sentido * Math.sin(th)));
+        folhas.push({ c: v2.add(base, v2.mul(d, wl / 4)), dir: d, L: wl / 2 });
+      }
+    } else { // de giro: a folha gira na dobradiça até 90°
+      const th = ab * Math.PI / 2, d = v2.add(v2.mul([-lado * u[0], -lado * u[1]], Math.cos(th)), v2.mul(n, sentido * Math.sin(th)));
+      folhas.push({ c: ab > 0 ? v2.add(dobr, v2.mul(d, wl / 2)) : c, dir: ab > 0 ? d : [-lado * u[0], -lado * u[1]], L: wl });
+    }
+    for (const f of folhas) {
+      const du = v2.norm(f.dir), dn = v2.perp(du);
+      caixaOrientada(folha, f.c, du, f.L / 2, 0.018, za + 0.005, zb - fr);
+      const pm = v2.add(f.c, v2.mul(du, f.L / 2 - 0.07));
+      caixaOrientada(caix, v2.add(pm, v2.mul(dn, 0.04)), du, 0.06, 0.008, za + 1.04, za + 1.06);
+      caixaOrientada(caix, v2.add(pm, v2.mul(dn, -0.04)), du, 0.06, 0.008, za + 1.04, za + 1.06);
+    }
+    void hl;
+    // planta (símbolo convencional): a folha aberta a 90° com o arco do giro; na de correr, a folha e a seta
+    if (op === 'correr') { const pp = v2.add(c, v2.mul(n, sentido * (pf + 0.03))); plan.push([v2.add(pp, v2.mul(u, -wl / 2)), v2.add(pp, v2.mul(u, wl / 2))]); return; }
     const aberta = v2.add(dobr, v2.mul(n, sentido * wl));
     plan.push([dobr, aberta]);
     const fechada = v2.add(c, v2.add(v2.mul(u, -lado * wl / 2), v2.mul(n, sentido * pf)));
@@ -615,7 +693,7 @@ export function quantitativos(modelo, geos) {
       const vaos = g.aberturas.reduce((s, a) => s + (a.s1 - a.s0) * (a.z1 - a.z0), 0);
       const area = g.L * g.H - vaos;
       linhas.push({ id: e.id, cls: 'wall', tipo: modelo.tipoParede(e.type).name, nivel: modelo.nivel(e.level).name,
-        comprimento: g.L, area, volume: area * g.t });
+        comprimento: g.L, area, volume: area * g.t + (g.volumeRelevos || 0) });
     } else if (e.cls === 'slab' && g) {
       linhas.push({ id: e.id, cls: 'slab', tipo: modelo.tipoLaje(e.type).name, nivel: modelo.nivel(e.level).name, area: g.area, volume: g.area * g.t });
     } else if (e.cls === 'opening') {

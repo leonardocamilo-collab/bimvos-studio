@@ -386,6 +386,27 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 4. R: uma faixa de 15 cm de altura, de ponta a ponta, logo abaixo do topo. U: 5 cm (friso).
 5. Esc. Desenhe um corte passando pelo nicho e confira no PDF.
 
+## EXERCÍCIO 36 · EIXOS E PORTAS QUE ABREM (10 min)
+
+1. Selecione uma cama, M, clique nela, aperte ↑ e suba 0,45 m (digite 0,45). ↓ solta o eixo.
+2. Vista → Abrir e fechar portas e janelas: ▶. Confira se nenhuma porta bate num móvel.
+3. Selecione a janela do quarto, Informações → Operação: Maxim-ar; Aberta 100 %. Exporte o IFC e confira a operação.
+
+## EXERCÍCIO 37 · PROGRAMAÇÃO VISUAL E ASSAR (20 min)
+
+1. Modelagem → Nós paramétricos → Exemplo: Torres com atrator. Arraste o x e o y do ponto atrator e veja as alturas.
+2. Troque o Remapear para 9 a 90 m. Clique Assar no modelo: 30 massas de verdade. Mude o raio e asse de novo.
+3. Novo grafo: Senoide → Polilinha → Paredes pela curva (altura 2,2). Asse: um muro em onda com o tipo de parede escolhido.
+4. Uma Expressão "2 + sin(x)" entre um Intervalo e um Pontos por x, y, z: faça uma fileira de Caixas em onda.
+
+## EXERCÍCIO 38 · DETALHE DO ENCONTRO PAREDE-LAJE (30 min)
+
+1. Corte AA pela casa. Documentação → Novo detalhe, origem Corte AA, escala 1:5.
+2. F: recorte o encontro da parede com a laje.
+3. C → Impermeabilização, Isolamento e Argamassa sobre a laje; Pingadeira na borda.
+4. E: um rótulo com três linhas (use |). D: cote a espessura da parede e da laje.
+5. Pôr na prancha; publique o PDF. Em planta, ponha um rótulo de composição numa parede externa.
+
 ---
 
 ### Próximos exercícios (com as próximas versões)

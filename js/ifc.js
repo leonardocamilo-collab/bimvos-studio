@@ -5,7 +5,7 @@
 import { secaoPerfil, FAMILIAS } from './perfis.js';
 import { v2 } from './math.js';
 import { area2d } from './geom.js';
-export const VERSAO = '0.12.0';
+export const VERSAO = '0.13.0';
 
 const CLASSES_IFC = {
   roof: { nome: 'Cobertura', tipo: (x) => `Cobertura ${x.kind} ${x.slope ?? 30}%` },
@@ -192,9 +192,18 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     if (!g) continue;
     const P = pav[w.level];
     const lp = lugar(P.lp);
-    const perfil = e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${poli(g.contorno)})`);
+    const perfil = e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${poli(g.contornoBase || g.contorno)})`);
     const tipo = modelo.tipoParede(w.type);
-    const fp = forma(extrusao(perfil, g.H));
+    // corpo: a parede (com os chanfros) e, no mesmo corpo, cada saliência como mais uma extrusão (pilastra, friso, peitoril)
+    const itensCorpo = [extrusao(perfil, g.H)];
+    const caixaFace = (r, dentro) => { // retângulo do relevo na face, em planta, extrudado na altura dele
+      const sg = r.lado === 'dir' ? -1 : 1, v0 = sg * tipo.thickness / 2, v1 = sg * (tipo.thickness / 2 + r.d);
+      const P2 = (s, v) => { const p = g.caminho.P(s), N = v2.perp(g.caminho.T(s)); return [p[0] + N[0] * v, p[1] + N[1] * v]; };
+      const q = [P2(r.s0, v0), P2(r.s1, v0), P2(r.s1, v1), P2(r.s0, v1)], pr = e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${poli(area2d(q) < 0 ? [...q].reverse() : q)})`);
+      return extrusao(pr, r.z1 - r.z0 + (dentro ? 0.002 : 0), r.z0 - (dentro ? 0.001 : 0));
+    };
+    for (const r of (g.relevos || []).filter((x) => x.d > 1e-4)) itensCorpo.push(caixaFace(r, false));
+    const fp = forma(itensCorpo.join(','));
     naCamada(w, ultimaRep);
     const parede = e(x3 ? `IFCWALLSTANDARDCASE(${G(w.id)},${OH},${str(w.name || tipo.name)},$,${str(tipo.name)},${lp},${fp},${str(w.id)})`
       : `IFCWALL(${G(w.id)},${OH},${str(w.name || tipo.name)},$,${str(tipo.name)},${lp},${fp},${str(w.id)},.STANDARD.)`);
@@ -206,7 +215,15 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     psets(parede, 'Pset_WallCommon', [['Reference', 'IFCIDENTIFIER', str(tipo.name)], ['IsExternal', 'IFCBOOLEAN', externas.has(w.id) ? '.T.' : '.F.'],
       ['LoadBearing', 'IFCBOOLEAN', '.F.']]);
     qtos(parede, 'Qto_WallBaseQuantities', [['Length', 'LENGTH', g.L], ['Height', 'LENGTH', g.H], ['Width', 'LENGTH', tipo.thickness],
-      ['NetSideArea', 'AREA', area], ['NetVolume', 'VOLUME', area * tipo.thickness]]);
+      ['NetSideArea', 'AREA', area], ['NetVolume', 'VOLUME', area * tipo.thickness + (g.volumeRelevos || 0)]]);
+    // nichos: IfcOpeningElement de rebaixo (RECESS, que não atravessa), ligado à parede por IfcRelVoidsElement
+    for (const r of (g.relevos || []).filter((x) => x.d < -1e-4)) {
+      const fr = forma(caixaFace(r, true));
+      const rb = e(x3 ? `IFCOPENINGELEMENT(${G('nicho-' + w.id + r.id)},${OH},${str('Nicho ' + r.id)},$,'Recess',${lp},${fr},$)`
+        : `IFCOPENINGELEMENT(${G('nicho-' + w.id + r.id)},${OH},${str('Nicho ' + r.id)},$,$,${lp},${fr},$,.RECESS.)`);
+      e(`IFCRELVOIDSELEMENT(${G('rvn-' + w.id + r.id)},${OH},$,$,${parede},${rb})`);
+    }
+    if (g.relevos?.length || g.chanfros?.length) psets(parede, 'BIMVOS_Parede', [['Nichos', 'IFCINTEGER', String(g.relevos.filter((x) => x.d < -1e-4).length)], ['Saliencias', 'IFCINTEGER', String(g.relevos.filter((x) => x.d > 1e-4).length)], ['Chanfros', 'IFCINTEGER', String(g.chanfros.length)]]);
     // vãos e esquadrias
     for (const a of g.aberturas) {
       const o = a.o, m = a.m;
@@ -228,8 +245,8 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
       const esq = x3
         ? e(`${classe}(${G(o.id)},${OH},${nome},$,${str(m.nome)},${lpe},${geo},${str(o.id)},${R(m.height)},${R(m.width)})`)
         : m.kind === 'door'
-          ? e(`IFCDOOR(${G(o.id)},${OH},${nome},$,${str(m.nome)},${lpe},${geo},${str(o.id)},${R(m.height)},${R(m.width)},.DOOR.,${o.hand === 'direita' ? '.SINGLE_SWING_RIGHT.' : '.SINGLE_SWING_LEFT.'},$)`)
-          : e(`IFCWINDOW(${G(o.id)},${OH},${nome},$,${str(m.nome)},${lpe},${geo},${str(o.id)},${R(m.height)},${R(m.width)},.WINDOW.,.DOUBLE_PANEL_VERTICAL.,$)`);
+          ? e(`IFCDOOR(${G(o.id)},${OH},${nome},$,${str(m.nome)},${lpe},${geo},${str(o.id)},${R(m.height)},${R(m.width)},.DOOR.,${{ correr: o.hand === 'direita' ? '.SLIDING_TO_RIGHT.' : '.SLIDING_TO_LEFT.', dupla: '.DOUBLE_DOOR_SINGLE_SWING.', pivotante: '.USERDEFINED.' }[a.op] || (o.hand === 'direita' ? '.SINGLE_SWING_RIGHT.' : '.SINGLE_SWING_LEFT.')},$)`)
+          : e(`IFCWINDOW(${G(o.id)},${OH},${nome},$,${str(m.nome)},${lpe},${geo},${str(o.id)},${R(m.height)},${R(m.width)},.WINDOW.,${a.op === 'correr' || a.op === 'abrir' ? '.DOUBLE_PANEL_VERTICAL.' : '.SINGLE_PANEL.'},$)`);
       e(`IFCRELFILLSELEMENT(${G('rf-' + o.id)},${OH},$,$,${vao},${esq})`);
       P.itens.push(esq);
       qtos(esq, m.kind === 'door' ? 'Qto_DoorBaseQuantities' : 'Qto_WindowBaseQuantities', [['Width', 'LENGTH', m.width], ['Height', 'LENGTH', m.height], ['Area', 'AREA', m.width * m.height]]);

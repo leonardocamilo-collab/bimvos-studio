@@ -45,3 +45,9 @@ Pendências anotadas na 0.10 (01/12/2026), com o que a pesquisa trouxe para cada
 ## 9. MODELAGEM (o que ficou do roteiro da 0.9)
 - Desenhar sobre faces verticais (paredes e massa), Interseccionar faces e a biblioteca de componentes do sítio (vegetação, veículos, pessoas).
 - Cota do edifício até a divisa na implantação.
+
+## 10. O QUE FICOU PARA DEPOIS DA 0.13
+- Marca do detalhe na planta e no corte (círculo com o número e a prancha) e detalhe no DXF.
+- Rótulo nas vistas de corte (por cima da imagem/vetor) e rótulos associados às camadas no corte.
+- Nós: curvas NURBS como entrada, loft entre curvas, árvores de dados (listas de listas), clusters (nós agrupados), nós em Python/JS do usuário.
+- Mover na vertical de pilares e paredes (base deslocada do nível) e eixo travado nas ferramentas de desenho no 3D (linha guia em Z).

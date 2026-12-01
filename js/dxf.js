@@ -229,7 +229,7 @@ function desenharPlanta(dx, modelo, geos, nivelId) {
     if (e.cls !== 'anot' || e.level !== nivel.id || !modelo.visivel(e)) continue;
     const da = desenhoAnotacao(modelo, geos, e);
     for (const [p, q] of da.segs) dx.linha(Lt, p, q);
-    for (const t of da.textos) dx.texto(Lt, t.p, t.tam || 0.22, t.txt, ((t.ang || 0) * 180) / Math.PI, t.alinha === 'esquerda' ? 0 : 1);
+    for (const t of da.textos) dx.texto(Lt, t.p, t.tam || 0.22, t.txt, ((t.ang || 0) * 180) / Math.PI, t.alinha === 'esquerda' ? 0 : t.alinha === 'direita' ? 2 : 1);
   }
   for (const gr of modelo.elementos.filter((x) => x.cls === 'grid' && modelo.visivel(x))) {
     const dg = desenhoGrelha(gr), L = dx.camada('grid', gr, modelo);

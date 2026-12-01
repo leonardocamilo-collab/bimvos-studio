@@ -535,9 +535,47 @@ Se o modelo mudar, o mapa some: clique **Recalcular**.
 Como entrar num grupo do SketchUp: **duplo clique na parede** com a Seta (ou a ferramenta **Na face**, em Desenho livre). O resto do modelo fica translúcido (Ctrl Shift H esconde) e a barra do alto mostra as ferramentas:
 1. **R · Retângulo na face:** clique num canto sobre a face lateral e no canto oposto, ou digite largura;altura (ex.: 1,20;0,80). Encaixa nas bordas da parede, dos vãos e dos outros retângulos.
 2. **U · Empurrar/Puxar:** clique dentro do retângulo e mova o mouse, ou digite a distância. Para fora vira **saliência** (pilastra, friso, peitoril, moldura); para dentro vira **nicho** (prateleira embutida, rebaixo para quadro de luz). O nicho para a 1 cm da outra face.
-3. Com o U em outras faces: a **face inteira** engrossa ou afina aquele lado (revestimento, painel); o **topo** muda a altura; as **pontas** mudam o comprimento, sem mexer nos vãos e nos relevos; a **lateral de um relevo** muda o tamanho dele (alargar a pilastra).
-4. **Esc** sai da parede.
-A parede continua sendo parede: tipo, camadas, vãos, quantitativos e IFC. A planta mostra o que o plano de corte pega; o corte e as fachadas mostram tudo.
+3. **Chanfrar quina** (na barra da edição, ou a ferramenta Chanfro): clique perto da quina da ponta e afaste o mouse, ou digite o tamanho (0 tira). O chanfro vai para a planta, o corte, o IFC e o volume.
+4. Com o U em outras faces: a **face inteira** engrossa ou afina aquele lado (revestimento, painel); o **topo** muda a altura; as **pontas** mudam o comprimento, sem mexer nos vãos e nos relevos; a **lateral de um relevo** muda o tamanho dele (alargar a pilastra).
+5. **Esc** sai da parede.
+A parede continua sendo parede: tipo, camadas, vãos, quantitativos e IFC. No IFC, os nichos vão como aberturas de rebaixo (IfcOpeningElement RECESS) e as saliências entram no corpo da parede; o volume líquido já conta os dois. A planta mostra o que o plano de corte pega; o corte e as fachadas mostram tudo.
+
+## 15. EIXOS E TRAVAS (0.13)
+
+Como no SketchUp: ao desenhar ou mover, a linha fica **vermelha** no eixo X, **verde** no Y e **azul** no Z.
+- **→** trava no vermelho, **←** no verde, **↑** no azul, **↓** solta (a mesma seta de novo também solta). Um aviso colorido embaixo mostra a trava.
+- **Shift** segura o eixo que o Studio está inferindo enquanto você segura a tecla.
+- O azul vale no **Mover/Copiar** e no **Medir**, no 3D: chegue perto da vertical do ponto base (ou trave com ↑) e digite a altura. Sobem e descem objetos, massas, lajes, vigas, coberturas, plataformas, perfis e superfícies; paredes, pilares e ambientes ficam no nível (troque o nível deles).
+- Os eixos seguem o eixo de trabalho (Y) quando ele está girado.
+
+## 16. PORTAS E JANELAS QUE ABREM (0.13)
+
+- **Operação:** no tipo (Projeto → Tipos → Esquadrias) ou em cada peça (Informações → Operação). Portas: giro, duas folhas, correr, pivotante. Janelas: correr, maxim-ar, basculante, de abrir, pivotante vertical, fixa.
+- **Aberta:** em Informações, de 0 a 100 %, com ▶ para animar.
+- **Vista → Abrir e fechar portas e janelas:** um controle para todas as que não têm abertura própria, com ▶ para animar. Bom para apresentar e para conferir o giro das portas no leiaute.
+- O IFC leva a operação. A planta continua com o símbolo convencional (porta aberta a 90° com o arco).
+
+## 17. PROGRAMAÇÃO VISUAL (0.13)
+
+O lado Dynamo / Param-O / Grasshopper do Studio: **Modelagem → Nós paramétricos** cria o elemento e abre o editor embaixo do desenho.
+- **Paleta:** Entrada, Matemática, Listas, Lógica, Geometria, Componente e **BIM**. Arraste de uma saída (●) para uma entrada para ligar; clique numa entrada ligada para soltar.
+- **Expressão:** escreva a fórmula com x, y, z (as entradas), i (o índice) e t (de 0 a 1 ao longo da lista), e as funções sin, cos, sqrt, PI, pow, abs… Listas e números se combinam item a item.
+- **Nós BIM:** Pilares em pontos, Paredes pela curva, Lajes e Massas pelo contorno, Objetos em pontos. Mostram a prévia viva; **Assar no modelo** cria os elementos de verdade (com tipo, camada, quantitativos e IFC). Mudou o grafo? Asse de novo: os anteriores são substituídos. **Prévia BIM** liga ou desliga a prévia depois de assar.
+- **Exemplos:** colunata em arco, torres com atrator, muro em onda, pergolado com ripas em onda, brises e painéis.
+
+## 18. RÓTULOS E LINHAS DE CHAMADA (0.13)
+
+A ferramenta **Etiqueta** agora é um rótulo, como no ArchiCAD: clique no elemento e onde vai o texto. **Shift** no clique faz uma quebra na linha de chamada; clicar num ponto vazio cria um rótulo de texto livre.
+Em Informações: **Conteúdo** (automático, tipo, **composição da parede** — uma camada por linha, com material e espessura —, material, área, medidas, ambiente, código, texto livre), **texto livre** com campos ({tipo}, {material}, {area}, {espessura}; | quebra a linha), **ponta** (seta, ponto, traço, xis, nenhuma) e **moldura**. O texto acompanha o modelo: troque o tipo da parede e o rótulo muda.
+
+## 19. DETALHES CONSTRUTIVOS (0.13)
+
+**Documentação → Novo detalhe** (ou a ferramenta **Detalhe**, em Ponto de vista): escolha a origem (um corte ou fachada, a planta de um nível, ou em branco), o nome e a escala (1:1 a 1:50).
+- O **fundo** vem do modelo e se atualiza sozinho. **F** desenha o recorte (o que vai para a prancha).
+- Ferramentas: **L** linha, **P** polilinha, **R** retângulo, **H** região com trama, **T** texto, **E** rótulo, **D** cota (em centímetros), **C** componente, **V** seleção (arrastar move; Del apaga). Enter termina a polilinha; Shift trava na horizontal ou vertical; encaixa nas pontas do fundo e do desenho. Ctrl Z desfaz.
+- **Componentes de detalhe:** isolamento (manta), impermeabilização, bloco, madeira, concreto, argamassa, brita/terra, pingadeira/rufo, perfil de alumínio, vidro, chumbador, seta de caimento, interrupção e eixo. Tamanho e giro mudam depois (selecione).
+- À direita, as propriedades: caneta (fina 0,13 a extra 0,70), tipo de linha (tracejada para impermeabilização e oculto, traço-ponto para eixo), trama e fundo das regiões.
+- **Pôr na prancha** (ou Pranchas → Pôr uma vista → Detalhe) e **PDF** do detalhe sozinho. Documentação → Detalhes construtivos lista, abre e apaga.
 
 ## LICENÇAS EDUCACIONAIS
 

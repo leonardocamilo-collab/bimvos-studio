@@ -103,3 +103,24 @@ export function cantosRelevo(modelo, w, r, d = r.d) {
   const Q = quadroParede(modelo, w), v = (r.lado === 'dir' ? -1 : 1) * (Q.t / 2 + d + 0.003);
   return [Q.mundo(r.s0, v, r.z0), Q.mundo(r.s1, v, r.z0), Q.mundo(r.s1, v, r.z1), Q.mundo(r.s0, v, r.z1)];
 }
+
+// ---------- chanfro das quinas das pontas ----------
+// a quina mais perto do ponto (no sistema da parede): ponta a/b × lado esq/dir
+export function quinaMaisPerto(modelo, w, p) {
+  const Q = quadroParede(modelo, w), l = Q.local(p);
+  let melhor = null;
+  for (const [ponta, s] of [['a', 0], ['b', Q.L]]) for (const [lado, v] of [['esq', Q.t / 2], ['dir', -Q.t / 2]]) {
+    const d = Math.hypot(l.s - s, l.v - v);
+    if (!melhor || d < melhor.d) melhor = { ponta, lado, d, s, v };
+  }
+  return melhor;
+}
+// cria, muda ou (c ≤ 0) tira o chanfro de uma quina
+export function chanfrar(modelo, d, wid, ponta, lado, c) {
+  const w = d.elements[wid], Q = quadroParede(modelo, w);
+  w.chanfros = (w.chanfros || []).filter((x) => !(x.ponta === ponta && x.lado === lado));
+  const cc = r4(Math.min(c, Q.t * 0.95, Q.L / 3));
+  if (cc > 0.004) w.chanfros.push({ ponta, lado, c: cc });
+  if (!w.chanfros.length) delete w.chanfros;
+  return cc > 0.004 ? cc : 0;
+}

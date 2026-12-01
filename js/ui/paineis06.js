@@ -1,6 +1,7 @@
 // Painéis de Informações dos elementos de Construção da 0.6, descritos por campos.
 // O mesmo descritor serve à ferramenta (opções de desenho) e ao elemento selecionado.
 
+import { CONTEUDOS_ROTULO } from '../anotacoes.js';
 import { criarProposto, dialogoImportarTerreno, dialogoMemorial } from './sitio.js';
 import { envelopeZoneamento, indicesDoLote } from '../massa.js';
 import { fmt, parseNum } from '../math.js';
@@ -84,7 +85,7 @@ export function campos(m, cls, kind) {
   if (cls === 'anot') {
     const k = kind;
     if (k === 'texto') return [['txt', 'Texto', 'txt', ''], ['tam', 'Altura (m)', 'num', '0,25 = 5 mm em 1:50'], ['rot', 'Rotação (°)', 'num']];
-    if (k === 'etiqueta') return [['txt', 'Texto', 'txt', 'automático (lê o elemento)'], ['tam', 'Altura (m)', 'num']];
+    if (k === 'etiqueta') return [['conteudo', 'Conteúdo', 'sel', CONTEUDOS_ROTULO], ['txt', 'Texto livre (| quebra a linha; {tipo} {material} {area} {espessura})', 'txt', 'Texto'], ['ponta', 'Ponta', 'sel', [['', 'Automática'], ['seta', 'Seta'], ['ponto', 'Ponto'], ['traco', 'Traço'], ['x', 'Xis'], ['nada', 'Nenhuma']]], ['moldura', 'Moldura', 'sel', [['', 'Sem'], ['1', 'Com moldura']]], ['tam', 'Altura do texto (m)', 'num']];
     if (k === 'nivel') return [['z', 'Cota (m)', 'numVazio', 'automática (topo da laje)'], ['tam', 'Altura do texto (m)', 'num']];
     return [['tam', 'Altura do texto (m)', 'num']];
   }

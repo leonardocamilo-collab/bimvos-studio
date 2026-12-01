@@ -1,4 +1,4 @@
-import { classificarFace, direcaoAlvo, empurrarFace, retanguloNaFace, cantosRelevo, quadroParede } from './edicaoParede.js';
+import { classificarFace, direcaoAlvo, empurrarFace, retanguloNaFace, cantosRelevo, quadroParede, quinaMaisPerto, chanfrar } from './edicaoParede.js';
 // Ferramentas: selecionar (com alças), mover/copiar (com matriz), parede (reta e arco), laje, porta, janela,
 // objeto da biblioteca, girar, espelhar, paralela, estender, aparar, dividir, eixo de trabalho, medir.
 // Encaixes como no SketchUp: ponta, meio, na parede, cantos, eixos do eixo de trabalho; medida digitada (Enter).
@@ -14,10 +14,10 @@ import { CotaNivel, Texto, Etiqueta, CotaRaio, CotaAngulo, Camera } from './ferr
 import { VistaInterna, Claraboia, LinhaGuia, Escala, SuperficieNurbs, Nos, segmentosGuia, Grelha, SigaMe } from './ferramentasAuxiliares.js';
 import { cruzamentosGrelha } from './grelha.js';
 import { ladoMaisPerto } from './massa.js';
-import { copiar, moverElementos, girar, espelhar, paralela, estender, aparar, dividir, cortesNaParede, rotacao, reflexao } from './edicao.js';
+import { copiar, moverElementos, moverVertical, girar, espelhar, paralela, estender, aparar, dividir, cortesNaParede, rotacao, reflexao } from './edicao.js';
 
 const TOL_PX = 12;
-export const COR = { prev: [0.1, 0.1, 0.12, 1], eixoX: [0.85, 0.2, 0.15, 1], eixoY: [0.15, 0.6, 0.2, 1], sel: [0.45, 0.68, 0.0, 1], guia: [0.4, 0.4, 0.45, 0.6] };
+export const COR = { prev: [0.1, 0.1, 0.12, 1], eixoX: [0.85, 0.2, 0.15, 1], eixoY: [0.15, 0.6, 0.2, 1], eixoZ: [0.12, 0.35, 0.9, 1], sel: [0.45, 0.68, 0.0, 1], guia: [0.4, 0.4, 0.45, 0.6] };
 
 export class Ferramentas {
   constructor(app) {
@@ -33,7 +33,7 @@ export class Ferramentas {
       corte: new Corte(app), cota: new Cota(app),
       elevacao: new Corte(app, 'fachada'), cotanivel: new CotaNivel(app), texto: new Texto(app), etiqueta: new Etiqueta(app), cotaraio: new CotaRaio(app), cotaangulo: new CotaAngulo(app), camera: new Camera(app),
       vistainterna: new VistaInterna(app), claraboia: new Claraboia(app), guia: new LinhaGuia(app), grelha: new Grelha(app), plataforma: new Plataforma(app), subdivisao: new Subdivisao(app), lote: new Lote(app), siga: new SigaMe(app), escala: new Escala(app), nurbs: new SuperficieNurbs(app), nos: new Nos(app),
-      retFace: new RetanguloFace(app),
+      retFace: new RetanguloFace(app), chanfro: new ChanfroParede(app), detalhe: new NovoDetalhe(app),
       cobertura: new Cobertura(app), escada: new Escada(app), guarda: new GuardaCorpo(app), cortina: new Cortina(app), terreno: new Terreno(app),
     };
     this.lista.copiar = this.lista.mover; // copiar = mover com Ctrl
@@ -134,13 +134,85 @@ class RetanguloFace {
   tecla(e) { if (e.key === 'Escape' && this.ini) { this.ini = null; this.app.temp([]); return true; } return false; }
 }
 
+// ---------- detalhe: abre o diálogo de novo detalhe (a origem é a vista atual) ----------
+class NovoDetalhe {
+  constructor(app) { this.app = app; }
+  ativar() { const app = this.app; setTimeout(() => { app.ferramentas.usar('selecionar'); import('./ui/editorDetalhe.js').then((x) => x.novoDetalheDialogo(app.ui)); }, 0); }
+}
+
+// ---------- chanfro da quina da parede (dentro da edição da parede) ----------
+class ChanfroParede {
+  constructor(app) { this.app = app; }
+  ativar() { this.alvo = null; if (this.app.renderer.modo !== '3d') this.app.modo('3d'); this.app.dica('Chanfrar: clique perto de uma quina da ponta da parede e afaste o mouse ao longo dela · ou digite o tamanho (ex.: 0,05) · 0 tira o chanfro'); }
+  desativar() { this.alvo = null; this.app.temp([]); this.app.vcb('', ''); }
+  quina(ev) {
+    const app = this.app, id = app.paredeEdicao || app.renderer.escolher(ev.x, ev.y), w = id && app.modelo.el(id);
+    if (!w || w.cls !== 'wall' || Math.abs(w.bulge || 0) > 1e-6) return null;
+    const h = acertarMalha(app, ev.x, ev.y, app.geos.get(id)?.solid); if (!h) return null;
+    const q = quinaMaisPerto(app.modelo, w, h.p);
+    return q && q.d < 0.6 ? { id, w, ...q, z: h.p[2] } : null;
+  }
+  linhaQuina(q, c = 0) {
+    const Q = quadroParede(this.app.modelo, q.w), sg = q.lado === 'dir' ? -1 : 1, dir = q.ponta === 'a' ? 1 : -1;
+    if (!c) return [[Q.mundo(q.s, q.v, 0), Q.mundo(q.s, q.v, Q.H)]];
+    const p1 = (z) => Q.mundo(q.s, sg * (Q.t / 2 - c), z), p2 = (z) => Q.mundo(q.s + dir * c, q.v, z);
+    return [[p1(0), p2(0)], [p1(Q.H), p2(Q.H)], [p1(0), p1(Q.H)], [p2(0), p2(Q.H)]];
+  }
+  mover(ev) {
+    const app = this.app;
+    if (!this.alvo) { const q = this.quina(ev); this.q = q; app.temp(q ? [{ segs: this.linhaQuina(q), cor: COR.sel }] : []); return; }
+    const a = this.alvo, Q = quadroParede(app.modelo, a.w), p = app.renderer.noPlano(ev.x, ev.y, a.z);
+    if (!p) return;
+    const l = Q.local(p), c = Math.max(0, Math.round(Math.abs(l.s - a.s) * 100) / 100);
+    this.c = c; app.temp([{ segs: this.linhaQuina(a, c), cor: COR.prev }]); app.vcb('Chanfro', fmt(c));
+  }
+  baixar(ev) {
+    if (!this.alvo) { const q = this.quina(ev); if (!q) { this.app.aviso('Clique perto de uma quina da ponta da parede'); return; } this.alvo = q; this.c = 0; if (!this.app.paredeEdicao) this.app.editarParede(q.id); return; }
+    this.aplicar(this.c || 0);
+  }
+  aplicar(c) {
+    const app = this.app, a = this.alvo; this.alvo = null; app.temp([]); app.vcb('', '');
+    let r = 0; app.modelo.operar('Chanfrar quina', (d) => { r = chanfrar(app.modelo, d, a.id, a.ponta, a.lado, c); });
+    app.aviso(r ? `Chanfro de ${fmt(r * 100, 1)} cm na quina` : 'Quina sem chanfro');
+  }
+  valor(txt) { const v = parseNum(txt); if (isNaN(v)) return; if (!this.alvo && this.q) this.alvo = this.q; if (this.alvo) this.aplicar(Math.abs(v)); }
+  tecla(e) { if (e.key === 'Escape' && this.alvo) { this.alvo = null; this.app.temp([]); return true; } return false; }
+}
+
 // ---------- encaixes ----------
+// cor da linha elástica pelo eixo (vermelho X, verde Y, azul Z), como no SketchUp
+export const corEixo = (e) => (e?.eixo === 'x' ? COR.eixoX : e?.eixo === 'y' ? COR.eixoY : e?.eixo === 'z' ? COR.eixoZ : COR.prev);
+const NOME_EIXO = { x: 'No eixo vermelho (X)', y: 'No eixo verde (Y)', z: 'No eixo azul (Z)' };
+
 export function encaixar(app, x, y, base = null, opcoes = {}) {
   const r = app.renderer;
-  const z = opcoes.z ?? app.nivelAtual().elevation; // desenhar sobre uma face: o plano é o da face
+  const z = opcoes.z ?? (base && base.length > 2 ? base[2] : null) ?? app.nivelAtual().elevation; // desenhar sobre uma face: o plano é o da face
+  const trava = app.travaEixo, ucsT = app.modelo.doc.workAxes || { angle: 0, origin: [0, 0] };
+  // eixo azul (Z): o ponto da vertical que passa pela base mais perto do raio do mouse (só nas ferramentas que sobem e descem)
+  if (base && opcoes.vertical && r.modo === '3d') {
+    const R = r.raio(x, y), zb = base.length > 2 ? base[2] : z, o = R.o, d = R.d;
+    // reta vertical (bx, by, zb + t) × raio (o + s d): mínimos quadrados
+    const w0 = [o[0] - base[0], o[1] - base[1], o[2] - zb], b = d[2], dd = d[0] * w0[0] + d[1] * w0[1] + d[2] * w0[2], den = 1 - b * b;
+    if (den > 1e-6) {
+      const tz = (w0[2] - b * dd) / den, s = (b * w0[2] - dd) / den, q = [o[0] + d[0] * s, o[1] + d[1] * s];
+      const tq = r.naTela([base[0], base[1], zb + tz]), dpx = tq ? Math.hypot(tq[0] - x, tq[1] - y) : 1e9, tb = r.naTela([base[0], base[1], zb]);
+      const longe = tb ? Math.hypot(tb[0] - x, tb[1] - y) > 18 : true;
+      void q;
+      if (trava === 'z' || (!trava && dpx < 9 && longe && app.ajudas.eixos !== false)) {
+        const zz = Math.round((zb + tz) * 100) / 100;
+        return { p: [base[0], base[1]], z: zz, tipo: 'eixo', rotulo: NOME_EIXO.z, eixo: 'z', base, dz: zz - zb };
+      }
+    }
+  }
   const p3 = r.noPlano(x, y, z);
   if (!p3) return null;
   let p = [p3[0], p3[1]];
+  // eixo travado (setas): projeta o ponto na reta do eixo que passa pela base
+  if (base && (trava === 'x' || trava === 'y')) {
+    const a0 = ((ucsT.angle || 0) * Math.PI) / 180 + (trava === 'y' ? Math.PI / 2 : 0), u = [Math.cos(a0), Math.sin(a0)];
+    const k = v2.dot(v2.sub(p, base), u), q = v2.add(base, v2.mul(u, Math.round(k * 100) / 100));
+    return { p: q, z, tipo: 'eixo', rotulo: NOME_EIXO[trava] + ' · travado', eixo: trava, base, travado: true };
+  }
   const tela = (q) => r.naTela([q[0], q[1], z]);
   const dpx = (q) => { const t = tela(q); return Math.hypot(t[0] - x, t[1] - y); };
   let melhor = null;
@@ -234,7 +306,7 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
     const rx = Math.round(lx * 100) / 100, ry = Math.round(ly * 100) / 100;
     p = [o[0] + rx * c - ry * sn, o[1] + rx * sn + ry * c];
   }
-  return { p, z, tipo: melhor?.tipo || (eixo ? 'eixo' : 'livre'), rotulo: melhor?.rotulo || (eixo ? (eixo === 'x' ? 'No eixo vermelho' : 'No eixo verde') : ''), eixo, parede: melhor?.parede, guia: melhor?.guia };
+  return { p, z, tipo: melhor?.tipo || (eixo ? 'eixo' : 'livre'), rotulo: melhor?.rotulo || (eixo ? NOME_EIXO[eixo] : ''), eixo, base, parede: melhor?.parede, guia: melhor?.guia };
 }
 
 export const L3 = (p, z) => [p[0], p[1], z + 0.01];
@@ -243,9 +315,16 @@ function tamanhoCruz(app) { return app.renderer.modo === 'planta' ? app.renderer
 export function marcarEncaixe(app, e) {
   const segs = [];
   if (!e) return segs;
+  app.ultimoEncaixe = e;
   const k = tamanhoCruz(app);
   segs.push({ segs: cruz(e.p, e.z, k), cor: e.tipo === 'ponta' ? [0.1, 0.55, 0.15, 1] : e.tipo === 'meio' ? [0.1, 0.45, 0.85, 1] : e.tipo === 'naParede' ? [0.85, 0.35, 0.1, 1] : [0.2, 0.2, 0.22, 0.8] });
   if (e.guia) segs.push({ segs: [[L3(e.guia, e.z), L3(e.p, e.z)]], cor: COR.guia });
+  // eixo inferido ou travado: a reta inteira, fininha, na cor do eixo
+  if (e.eixo && e.base) {
+    const c = corEixo(e), cl = [c[0], c[1], c[2], e.travado || app.travaEixo ? 0.75 : 0.35], b = e.base, zb = b.length > 2 ? b[2] : e.z;
+    if (e.eixo === 'z') segs.push({ segs: [[[b[0], b[1], zb - 30], [b[0], b[1], zb + 30]]], cor: cl });
+    else { const a0 = (((app.modelo.doc.workAxes?.angle) || 0) * Math.PI) / 180 + (e.eixo === 'y' ? Math.PI / 2 : 0), u = [Math.cos(a0) * 60, Math.sin(a0) * 60]; segs.push({ segs: [[L3([b[0] - u[0], b[1] - u[1]], e.z), L3([b[0] + u[0], b[1] + u[1]], e.z)]], cor: cl }); }
+  }
   return segs;
 }
 
@@ -388,27 +467,44 @@ class Mover {
   }
   desativar() { this.app.temp([]); this.app.vcb('', ''); }
   mover(ev) {
-    const e = encaixar(this.app, ev.x, ev.y, this.base);
+    const e = encaixar(this.app, ev.x, ev.y, this.base, { vertical: true });
     if (!e) return;
     this.ultimo = e;
     const segs = marcarEncaixe(this.app, e);
     if (this.base) {
-      segs.push({ segs: [[L3(this.base, e.z), L3(e.p, e.z)]], cor: e.eixo === 'x' ? COR.eixoX : e.eixo === 'y' ? COR.eixoY : COR.prev });
-      const dv = v2.sub(e.p, this.base);
-      segs.push({ segs: contornosSelecao(this.app, (p) => v2.add(p, dv)), cor: COR.sel });
-      this.app.vcb('Distância', fmt(v2.dist(this.base, e.p)));
+      const zb = this.base[2];
+      if (e.eixo === 'z') { // subir ou descer: a linha azul e a seleção na nova altura
+        segs.push({ segs: [[[this.base[0], this.base[1], zb], [this.base[0], this.base[1], e.z]]], cor: COR.eixoZ });
+        segs.push({ segs: contornosSelecao(this.app, (p) => p).map(([a, b]) => [[a[0], a[1], a[2] + e.dz], [b[0], b[1], b[2] + e.dz]]), cor: COR.sel });
+        this.app.vcb('Altura', fmt(e.dz));
+      } else {
+        segs.push({ segs: [[L3(this.base, e.z), L3(e.p, e.z)]], cor: corEixo(e) });
+        const dv = v2.sub(e.p, this.base);
+        segs.push({ segs: contornosSelecao(this.app, (p) => v2.add(p, dv)), cor: COR.sel });
+        this.app.vcb('Distância', fmt(v2.dist(this.base, e.p)));
+      }
     }
     this.app.temp(segs, e);
   }
   baixar(ev) {
-    const e = encaixar(this.app, ev.x, ev.y, this.base);
+    const e = encaixar(this.app, ev.x, ev.y, this.base, { vertical: true });
     if (!e || !this.app.selecao.size) return;
-    if (!this.base) { this.base = e.p; this.ultimaCopia = null; return; }
+    if (!this.base) { this.base = [e.p[0], e.p[1], e.z]; this.ultimaCopia = null; return; }
+    if (e.eixo === 'z') { this.aplicar([0, 0], e.dz); return; }
     this.aplicar(v2.sub(e.p, this.base));
   }
-  aplicar(dv) {
+  aplicar(dv, dz = 0) {
     const app = this.app, m = app.modelo;
     const ids = [...app.selecao];
+    if (dz) { // no eixo azul: sobe ou desce o que tem altura própria
+      let n = 0;
+      if (this.copia) {
+        const novos = m.operar('Copiar para cima', (d) => { const out = copiar(m, d, ids, (p) => p); n = moverVertical(d, out, dz); return out; });
+        app.selecao = new Set(novos); app.selecionar(null, true);
+      } else m.operar('Mover na vertical', (d) => { n = moverVertical(d, ids, dz); });
+      app.aviso(n ? `${n} elemento${n > 1 ? 's' : ''} ${dz > 0 ? 'subiu' : 'desceu'} ${fmt(Math.abs(dz))} m` : 'Paredes, pilares e ambientes ficam no nível: troque o nível deles para subir');
+      this.base = null; this.app.vcb('', ''); return;
+    }
     if (this.copia) {
       const novos = m.operar('Copiar', (d) => copiar(m, d, ids, (p) => v2.add(p, dv)));
       this.ultimaCopia = { ids, dv };
@@ -433,6 +529,7 @@ class Mover {
     }
     const v = parseNum(txt);
     if (!this.base || !this.ultimo || !(v > 0)) return;
+    if (this.ultimo.eixo === 'z') { this.aplicar([0, 0], (this.ultimo.dz < 0 ? -1 : 1) * v); return; }
     const dir = v2.norm(v2.sub(this.ultimo.p, this.base));
     this.aplicar(v2.mul(dir, v));
   }
@@ -771,7 +868,7 @@ class Forma {
     const poli = this.poligono(e.p), s2 = [];
     for (let i = 0; i < poli.length - 1; i++) s2.push([L3(poli[i], z), L3(poli[i + 1], z)]);
     if (poli.length > 2 && this.modo !== 'contorno') s2.push([L3(poli[poli.length - 1], z), L3(poli[0], z)]);
-    segs.push({ segs: s2, cor: e.eixo === 'x' ? COR.eixoX : e.eixo === 'y' ? COR.eixoY : COR.prev });
+    segs.push({ segs: s2, cor: corEixo(e) });
     if (base) {
       if (this.modo === 'retangulo') this.app.vcb('Lados', `${fmt(Math.abs(e.p[0] - base[0]))};${fmt(Math.abs(e.p[1] - base[1]))}`);
       else if (this.modo === 'circulo') this.app.vcb('Raio', fmt(v2.dist(base, e.p)));
@@ -1026,7 +1123,7 @@ class Viga {
     if (base) {
       const t = this.app.modelo.tipoViga(this.app.opcoesViga.type);
       const zt = this.app.modelo.topoNivel(this.app.nivelAtualId);
-      segs.push({ segs: faixaParede(base, e.p, t.w, e.z).concat(faixaParede(base, e.p, t.w, zt - t.h)), cor: e.eixo === 'x' ? COR.eixoX : e.eixo === 'y' ? COR.eixoY : COR.prev });
+      segs.push({ segs: faixaParede(base, e.p, t.w, e.z).concat(faixaParede(base, e.p, t.w, zt - t.h)), cor: corEixo(e) });
       this.app.vcb('Vão', fmt(v2.dist(base, e.p)));
     }
     this.app.temp(segs, e);
@@ -1233,7 +1330,7 @@ class Parede {
     this.ultimo = e;
     const segs = marcarEncaixe(this.app, e);
     if (base) {
-      const cor = e.eixo === 'x' ? COR.eixoX : e.eixo === 'y' ? COR.eixoY : COR.prev;
+      const cor = corEixo(e);
       segs.push({ segs: faixaParede(base, e.p, this.app.modelo.tipoParede(this.opcoes().type).thickness, z), cor });
       this.app.vcb('Comprimento', fmt(v2.dist(base, e.p)));
     }
@@ -1471,23 +1568,24 @@ class AberturaVao {
 // ---------- medir ----------
 class Medir {
   constructor(app) { this.app = app; this.a = null; }
-  ativar() { this.a = null; this.app.dica('Clique em dois pontos para medir'); }
+  ativar() { this.a = null; this.app.dica('Clique em dois pontos para medir · setas travam o eixo (↑ = altura, no 3D)'); }
   desativar() { this.app.temp([]); this.app.vcb('', ''); }
+  dist(e) { const zb = this.a[2] ?? e.z; return Math.hypot(e.p[0] - this.a[0], e.p[1] - this.a[1], e.z - zb); }
   mover(ev) {
-    const e = encaixar(this.app, ev.x, ev.y, this.a);
+    const e = encaixar(this.app, ev.x, ev.y, this.a, { vertical: true });
     if (!e) return;
     const segs = marcarEncaixe(this.app, e);
     if (this.a) {
-      segs.push({ segs: [[L3(this.a, e.z), L3(e.p, e.z)]], cor: [0.1, 0.45, 0.85, 1] });
-      this.app.vcb('Distância', fmt(v2.dist(this.a, e.p)));
+      segs.push({ segs: [[[this.a[0], this.a[1], (this.a[2] ?? e.z) + 0.01], [e.p[0], e.p[1], e.z + 0.01]]], cor: e.eixo ? corEixo(e) : [0.1, 0.45, 0.85, 1] });
+      this.app.vcb(e.eixo === 'z' ? 'Altura' : 'Distância', fmt(this.dist(e)));
     }
     this.app.temp(segs, e);
   }
   baixar(ev) {
-    const e = encaixar(this.app, ev.x, ev.y, this.a);
+    const e = encaixar(this.app, ev.x, ev.y, this.a, { vertical: true });
     if (!e) return;
-    if (!this.a) { this.a = e.p; return; }
-    this.app.aviso(`Distância: ${fmt(v2.dist(this.a, e.p))} m`);
+    if (!this.a) { this.a = [e.p[0], e.p[1], e.z]; return; }
+    this.app.aviso(`${e.eixo === 'z' ? 'Altura' : 'Distância'}: ${fmt(this.dist(e))} m`);
     this.a = null;
   }
   tecla(e) { if (e.key === 'Escape') { this.a = null; this.app.temp([]); return true; } return false; }

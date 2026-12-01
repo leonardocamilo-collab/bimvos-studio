@@ -6,6 +6,7 @@
 import { MalhaBuilder, caminho } from './geom.js';
 import { v2 } from './math.js';
 import { superficie } from './nurbs.js';
+import { NOS_MAIS } from './nosMais.js';
 
 const V = (x, k) => (Array.isArray(x) ? (x.length ? x[k % x.length] : 0) : x);
 const N3 = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
@@ -108,7 +109,8 @@ export const TIPOS = {
       return { g: { malha: mb, n: qs.length, tipo: 'painel', material: p.cor } };
     } },
 };
-export const CATEGORIAS = ['Entrada', 'Lógica', 'Geometria', 'Componente'];
+Object.assign(TIPOS, NOS_MAIS);
+export const CATEGORIAS = ['Entrada', 'Matemática', 'Listas', 'Lógica', 'Geometria', 'Componente', 'BIM'];
 
 export function novoNo(tipo, x = 0, y = 0, id) {
   const T = TIPOS[tipo];
@@ -116,9 +118,9 @@ export function novoNo(tipo, x = 0, y = 0, id) {
 }
 
 // avalia o grafo: memoriza cada nó; os fios levam a saída de um nó à entrada de outro
-export function avaliar(modelo, grafo) {
+export function avaliar(modelo, grafo, extra = {}) {
   const memo = new Map(), erros = {};
-  const ctx = { modelo };
+  const ctx = { modelo, ...extra };
   const calc = (id, pilha = new Set()) => {
     if (memo.has(id)) return memo.get(id);
     const no = grafo.nos.find((n) => n.id === id);
@@ -139,7 +141,13 @@ export function avaliar(modelo, grafo) {
 // resumo de uma saída para mostrar no nó (como o painel do Grasshopper)
 export function resumo(v) {
   if (v == null) return '—';
+  if (typeof v === 'boolean') return v ? 'verdadeiro' : 'falso';
   if (typeof v === 'number') return Number.isInteger(v) ? String(v) : v.toFixed(2);
+  if (v.malha && v.bim) return `${v.bim.length} ${v.tipo}`;
+  if (v.pts) return `curva · ${v.pts.length} pontos`;
+  if (Array.isArray(v) && v[0]?.pts) return `${v.length} curvas`;
+  if (Array.isArray(v) && Array.isArray(v[0]) && typeof v[0][0] === 'number') return `${v.length} pontos`;
+  if (Array.isArray(v) && typeof v[0] === 'number' && v.length <= 4) return v.map((x) => (Number.isInteger(x) ? x : x.toFixed(2))).join(' · ');
   if (Array.isArray(v)) return v.length && v[0]?.c ? `${v.length} quadros` : `${v.length} valores`;
   if (v.malha) return `${v.n} peças`;
   if (v.cls === 'wall') return v.id;
@@ -152,11 +160,13 @@ export function resumo(v) {
 export function geometriaParam(modelo, e) {
   const g = (modelo.doc.grafos || {})[e.grafo];
   if (!g) return null;
-  const { saidas } = avaliar(modelo, g);
+  const z0n = modelo.nivel(e.level).elevation;
+  const { saidas } = avaliar(modelo, g, { alturaNivel: modelo.topoNivel(e.level) - z0n, nivel: e.level });
   const mb = new MalhaBuilder();
   let pecas = 0, tipo = null, material = null;
   for (const n of g.nos) {
     if (!TIPOS[n.tipo]?.gera) continue;
+    if (TIPOS[n.tipo].bim && e.previaBIM === false) continue; // já assado: os elementos de verdade estão no modelo
     const r = saidas.get(n.id)?.g;
     if (!r) continue;
     mb.pos.push(...r.malha.pos); mb.nor.push(...r.malha.nor); mb.faces.push(...r.malha.faces);
@@ -207,6 +217,68 @@ export function exemplo(nome, ref) {
       n('brises', 900, 40, 'br', { sentido: 'v', esp: 0.05, cor: 'M-ALU' }),
     ], fios: [f('s', 's', 'div', 's'), f('div', 'q', 'sen', 'q'), f('sen', 't', 'rmp', 't'), f('div', 'q', 'br', 'q'), f('rmp', 'r', 'br', 'p')] };
   }
+  if (nome === 'colunata') {
+    return { nome: 'Colunata em arco', nos: [
+      n('ponto', 20, 40, 'c', { x: ref.ponto?.[0] ?? 0, y: ref.ponto?.[1] ?? 0, z: 0 }),
+      n('numero', 20, 170, 'r', { valor: 8, min: 2, max: 30, passo: 0.5 }),
+      n('circulo', 260, 60, 'cir', { n: 9, a0: 0, arco: 180 }),
+      n('bimPilares', 520, 40, 'pil', {}),
+    ], fios: [f('c', 'p', 'cir', 'c'), f('r', 'n', 'cir', 'r'), f('cir', 'p', 'pil', 'p')] };
+  }
+  if (nome === 'torresAtrator') {
+    return { nome: 'Torres com atrator', nos: [
+      n('grade', 20, 40, 'gr', { nx: 6, ny: 5, dx: 9, dy: 9 }),
+      n('ponto', 20, 230, 'at', { x: 20, y: 15, z: 0 }),
+      n('atratorPontos', 260, 120, 'atr', { raio: 35 }),
+      n('remapear', 480, 120, 'rmp', { min: 6, max: 60, inverter: '1' }),
+      n('retangulos', 260, 300, 'ret', { w: 6, d: 6 }),
+      n('bimMassas', 700, 120, 'mas', {}),
+    ], fios: [f('gr', 'p', 'atr', 'p'), f('at', 'p', 'atr', 'a'), f('atr', 't', 'rmp', 't'), f('gr', 'p', 'ret', 'p'), f('ret', 'c', 'mas', 'c'), f('rmp', 'r', 'mas', 'h')] };
+  }
+  if (nome === 'muroOnda') {
+    return { nome: 'Muro em onda', nos: [
+      n('senoide', 20, 40, 'sen', { L: 24, A: 1.2, ondas: 2, n: 25 }),
+      n('polilinha', 280, 40, 'pl', {}),
+      n('bimParedes', 520, 40, 'par', { h: 2.2 }),
+    ], fios: [f('sen', 'p', 'pl', 'p'), f('pl', 'c', 'par', 'c')] };
+  }
+  if (nome === 'pergolado') {
+    return { nome: 'Pergolado (pilares, vigas em expressão)', nos: [
+      n('grade', 20, 40, 'gr', { nx: 4, ny: 3, dx: 3.5, dy: 3 }),
+      n('bimPilares', 300, 40, 'pil', { h: 2.6 }),
+      n('intervalo', 20, 230, 'int', { a: 0, b: 10.5, n: 24 }),
+      n('numero', 260, 380, 'y3', { valor: 3, min: 0, max: 10, passo: 0.5 }),
+      n('expressao', 260, 230, 'ex', { f: '2.8 + 0.25*sin(x/2)' }),
+      n('pontosXYZ', 500, 260, 'xyz', {}),
+      n('caixas', 720, 230, 'cx', { w: 0.08, d: 7, h: 0.2, cor: 'M-MAD' }),
+    ], fios: [f('gr', 'p', 'pil', 'p'), f('int', 'l', 'xyz', 'x'), f('ex', 'r', 'xyz', 'z'), f('int', 'l', 'ex', 'x'), f('y3', 'n', 'xyz', 'y'), f('xyz', 'p', 'cx', 'p')] };
+  }
   return { nome: 'Definição vazia', nos: [], fios: [] };
 }
-export const EXEMPLOS = [['brisesAtrator', 'Brises com atrator (parede)'], ['paineisOnda', 'Painéis perfurados em onda (parede)'], ['brisesSuperficie', 'Brises na superfície NURBS']];
+export const EXEMPLOS = [['colunata', 'Colunata em arco (pilares)'], ['torresAtrator', 'Torres com atrator (massas)'], ['muroOnda', 'Muro em onda (paredes)'], ['pergolado', 'Pergolado com ripas em onda'], ['brisesAtrator', 'Brises com atrator (parede)'], ['paineisOnda', 'Painéis perfurados em onda (parede)'], ['brisesSuperficie', 'Brises na superfície NURBS']];
+
+
+// ASSAR (bake): os nós BIM viram elementos do modelo, no nível do elemento paramétrico.
+// Cada elemento guarda de onde veio (assado: { param, no }); assar de novo apaga os anteriores e cria os novos.
+export function assar(modelo, d, elId) {
+  const e = d.elements[elId], g = (d.grafos || {})[e?.grafo];
+  if (!g) return { criados: 0, apagados: 0 };
+  let apagados = 0;
+  for (const [id, x] of Object.entries(d.elements)) if (x.assado?.param === elId) { delete d.elements[id]; apagados++; }
+  const z0 = modelo.nivel(e.level).elevation, { saidas } = avaliar(modelo, g, { alturaNivel: modelo.topoNivel(e.level) - z0, nivel: e.level });
+  const ids = [], props = (no) => ({ level: e.level });
+  for (const n of g.nos) {
+    if (!TIPOS[n.tipo]?.bim) continue;
+    for (const b of saidas.get(n.id)?.g?.bim || []) {
+      let id = null;
+      if (b.cls === 'column') id = modelo.criarPilar(d, b.p, { ...props(n), type: b.type, rot: b.rot, height: b.height });
+      else if (b.cls === 'wall') id = modelo.criarParede(d, b.a, b.b, { ...props(n), type: b.type, height: b.height });
+      else if (b.cls === 'slab') id = modelo.criarLaje(d, b.pts, { ...props(n), type: b.type, offset: b.offset });
+      else if (b.cls === 'mass') id = modelo.criarForma(d, b.pts, { ...props(n), z: b.z - z0, h: b.h });
+      else if (b.cls === 'object') id = modelo.criarObjeto(d, b.type, b.p, { ...props(n), rot: b.rot, z: b.z - z0 });
+      if (id) { d.elements[id].assado = { param: elId, no: n.id }; ids.push(id); }
+    }
+  }
+  e.previaBIM = false;
+  return { criados: ids.length, apagados, ids };
+}

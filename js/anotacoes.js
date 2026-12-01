@@ -48,6 +48,32 @@ export function textoEtiqueta(modelo, geos, el) {
   }
 }
 
+// conteúdo do rótulo (modelos, como os rótulos do ArchiCAD); o texto livre usa {tipo}, {material}, {area}, {espessura}, {nome}, {numero}, {id}
+export const CONTEUDOS_ROTULO = [['auto', 'Automático (pelo elemento)'], ['tipo', 'Tipo'], ['camadas', 'Composição (camadas, uma por linha)'], ['material', 'Material'], ['area', 'Área'], ['medidas', 'Medidas'], ['ambiente', 'Nome e número do ambiente'], ['id', 'Código do elemento'], ['livre', 'Texto livre']];
+export function linhasRotulo(modelo, geos, el, e) {
+  const g = el && geos.get(el.id), modo = e.conteudo || (e.txt ? 'livre' : 'auto');
+  const campos = () => {
+    const t = !el ? null : el.cls === 'wall' ? modelo.tipoParede(el.type) : el.cls === 'slab' ? modelo.tipoLaje(el.type) : el.cls === 'column' ? modelo.tipoPilar(el.type) : el.cls === 'beam' ? modelo.tipoViga(el.type) : null;
+    const mat = el?.material ? modelo.material(el.material)?.name : t?.material ? modelo.material(t.material)?.name : t?.layers ? t.layers.map((l) => l[0]).join(' + ') : '';
+    return { tipo: t?.name || (el ? textoEtiqueta(modelo, geos, el) : ''), material: mat || '', area: g?.area ? `${fmt(g.area)} m²` : '', espessura: t?.thickness ? `${fmt(t.thickness * 100, 1)} cm` : '', nome: el?.name || '', numero: el?.number || '', id: el?.id || '' };
+  };
+  if (modo === 'livre') { const c = campos(); return String(e.txt || 'Texto').split(/\n|\|/).map((s) => s.replace(/\{(\w+)\}/g, (_, k) => c[k] ?? '')); }
+  if (!el) return [e.txt || 'Texto'];
+  const c = campos();
+  if (modo === 'tipo') return [c.tipo];
+  if (modo === 'material') return [c.material || c.tipo];
+  if (modo === 'area') return [c.area || '—'];
+  if (modo === 'id') return [c.id];
+  if (modo === 'ambiente') return [`${el.number || ''} ${el.name || ''}`.trim(), c.area].filter(Boolean);
+  if (modo === 'medidas') { if (el.cls === 'opening') { const md = modelo.medidasAbertura(el); return [`${fmt(md.width)} × ${fmt(md.height)}${md.kind === 'window' ? ` · peitoril ${fmt(md.sill)}` : ''}`]; } return [textoEtiqueta(modelo, geos, el)]; }
+  if (modo === 'camadas') { // chamada de camadas: de fora para dentro, material e espessura
+    const t = el.cls === 'wall' ? modelo.tipoParede(el.type) : null;
+    if (t?.layers?.length) return t.layers.map(([nm, esp]) => `${nm} · ${fmt(esp * 100, 1)} cm`);
+    return [c.tipo];
+  }
+  return [textoEtiqueta(modelo, geos, el)];
+}
+
 // ponto de apoio da etiqueta no elemento
 export function pontoDoElemento(modelo, geos, el) {
   if (!el) return null;
@@ -75,13 +101,25 @@ export function desenhoAnotacao(modelo, geos, e) {
   }
   if (e.kind === 'texto' && e.p) { T(e.p, e.txt || 'Texto', (e.rot || 0) * Math.PI / 180, e.tam || 0.25, 'esquerda'); return { segs, textos }; }
   if (e.kind === 'etiqueta') {
-    const el = modelo.el(e.ref), a = pontoDoElemento(modelo, geos, el) || e.p, q = e.q || v2.add(a, [1.2, 0.8]);
-    const txt = e.txt || textoEtiqueta(modelo, geos, el);
-    const L = Math.max(1, txt.length * (e.tam || 0.2) * 0.55), dir = q[0] >= a[0] ? 1 : -1;
-    segs.push([a, q], [q, [q[0] + dir * L, q[1]]]);
-    const s = 0.06; segs.push([[a[0] - s, a[1] - s], [a[0] + s, a[1] + s]], [[a[0] - s, a[1] + s], [a[0] + s, a[1] - s]]);
-    T([q[0] + dir * L / 2, q[1] + 0.14], txt, 0, e.tam || 0.2);
-    return { segs, textos, ancora: a };
+    // rótulo (ArchiCAD): linha de chamada com quebras, ponta (seta, ponto, traço ou nada), texto de uma ou mais linhas,
+    // que lê o elemento pelo modelo de conteúdo (tipo, composição da parede, material, área…) e se atualiza sozinho
+    const el = e.ref ? modelo.el(e.ref) : null, a = (el && pontoDoElemento(modelo, geos, el)) || e.p, q = e.q || v2.add(a, [1.2, 0.8]);
+    const linhas = linhasRotulo(modelo, geos, el, e), tm = e.tam || 0.2, lh = tm * 1.45;
+    const L = Math.max(0.6, ...linhas.map((t) => t.length * tm * 0.55)), dir = q[0] >= a[0] ? 1 : -1;
+    const cam = [a, ...(e.pts || []), q];
+    for (let i = 0; i + 1 < cam.length; i++) segs.push([cam[i], cam[i + 1]]);
+    segs.push([q, [q[0] + dir * L, q[1]]]); // ombro: o texto fica em cima dele
+    // ponta da linha de chamada
+    const ponta = e.ponta || (el ? 'ponto' : 'seta'), d0 = v2.norm(v2.sub(cam[1], a)), n0 = v2.perp(d0), s = tm * 0.35;
+    if (ponta === 'seta') segs.push([a, v2.add(a, v2.add(v2.mul(d0, s * 1.6), v2.mul(n0, s * 0.55)))], [a, v2.add(a, v2.add(v2.mul(d0, s * 1.6), v2.mul(n0, -s * 0.55)))]);
+    else if (ponta === 'ponto') for (let k = 0; k < 10; k++) { const t0 = (k / 10) * 2 * Math.PI, t1 = ((k + 1) / 10) * 2 * Math.PI, r = s * 0.35; segs.push([[a[0] + r * Math.cos(t0), a[1] + r * Math.sin(t0)], [a[0] + r * Math.cos(t1), a[1] + r * Math.sin(t1)]]); }
+    else if (ponta === 'traco') segs.push([v2.add(a, v2.mul(v2.norm(v2.add(d0, n0)), s)), v2.add(a, v2.mul(v2.norm(v2.add(d0, n0)), -s))]);
+    else if (ponta === 'x') { const k = s * 0.6; segs.push([[a[0] - k, a[1] - k], [a[0] + k, a[1] + k]], [[a[0] - k, a[1] + k], [a[0] + k, a[1] - k]]); }
+    // texto: a primeira linha logo acima do ombro, as outras para cima (como a chamada de camadas)
+    const x0 = dir > 0 ? q[0] + 0.05 : q[0] - L - 0.05 + L;
+    linhas.forEach((t, i) => T([dir > 0 ? x0 : q[0] - 0.05, q[1] + tm * 0.55 + (linhas.length - 1 - i) * lh], t, 0, tm, dir > 0 ? 'esquerda' : 'direita'));
+    if (e.moldura) { const yb = q[1] + tm * 0.2, yt = q[1] + tm * 0.55 + (linhas.length - 1) * lh + tm * 0.95, xa = dir > 0 ? q[0] : q[0] - L - 0.1, xb = dir > 0 ? q[0] + L + 0.1 : q[0]; segs.push([[xa, yb], [xb, yb]], [[xb, yb], [xb, yt]], [[xb, yt], [xa, yt]], [[xa, yt], [xa, yb]]); }
+    return { segs, textos, ancora: a, linhas };
   }
   if (e.kind === 'raio') {
     const w = modelo.el(e.ref);

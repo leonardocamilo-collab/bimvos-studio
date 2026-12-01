@@ -10,6 +10,7 @@ import { dialogoImportarTerreno, dialogoLotePorRumos, dialogoLocalizacao } from 
 import { lerAtalhos, teclaDe, rotulo as rotuloAtalho } from './atalhos.js';
 import { abrirDefinicoes } from './definicoes.js';
 import { abrirAnaliseSolar } from './painelSolar.js';
+import { novoDetalheDialogo, listaDetalhes } from './editorDetalhe.js';
 import { abrirBibliotecaPerfis } from './bibliotecaPerfis.js';
 
 // marcas (✓): ajudas de desenho e painéis visíveis
@@ -46,7 +47,7 @@ export function comandos(app, ui) {
     apagar: () => app.apagarSelecao(),
     vista3d: () => { app.vistaSalva = null; app.modo('3d'); }, vistaPlanta: () => { app.vistaSalva = null; app.modo('planta'); },
     enquadrar: () => (app.renderer.modo === 'corte' ? app.renderer.enquadrarCorte(app.caixa()) : app.enquadrar()),
-    sol: () => app.ligarSol(!app.renderer.sol.ativo), analiseSolar: () => abrirAnaliseSolar(app), salvarVista: () => app.salvarVista(),
+    sol: () => app.ligarSol(!app.renderer.sol.ativo), analiseSolar: () => abrirAnaliseSolar(app), aberturas: () => app.painelAberturas(), novoDetalhe: () => novoDetalheDialogo(ui), detalhes: () => listaDetalhes(ui), salvarVista: () => app.salvarVista(),
 
     novaFolha: () => app.novaFolha(), projetoLegal: () => app.projetoLegal(), cotarPlanta: () => app.cotarPlantaAuto(), ambientesAuto: () => app.ambientesAuto(), publicar: () => app.publicarCaderno(),
     quadroAreas: () => ui.dialogoQuadro('areas'), quadroEsquadrias: () => ui.dialogoQuadro('esquadrias'), estatisticas: () => ui.dialogoQuadro('legal'),

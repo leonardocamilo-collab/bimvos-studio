@@ -307,7 +307,7 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc, repr = null) {
   }
   for (const e of secs) for (const p of [e.a, e.b]) tx(ox + (p[0] - cx) * k - 1.2, oy + (p[1] - cy) * k + 1.2, 3, e.letra || '', true);
   for (const da of anots) for (const t of da.textos) {
-    const tam = Math.max(1.6, Math.min(6, t.tam * k)), co = Math.cos(t.ang), si = Math.sin(t.ang), w = t.alinha === 'centro' ? String(t.txt).length * tam * 0.27 : 0;
+    const tam = Math.max(1.6, Math.min(6, t.tam * k)), co = Math.cos(t.ang), si = Math.sin(t.ang), w = t.alinha === 'centro' ? String(t.txt).length * tam * 0.27 : t.alinha === 'direita' ? String(t.txt).length * tam * 0.54 : 0;
     const px = ox + (t.p[0] - cx) * k - co * w + si * tam * 0.35, py = oy + (t.p[1] - cy) * k - si * w - co * tam * 0.35;
     c.push(`0 g BT /F1 ${n2(tam * PT)} Tf ${n2(co)} ${n2(si)} ${n2(-si)} ${n2(co)} ${mm(px)} ${mm(py)} Tm ${pdfTexto(t.txt)} Tj ET`);
   }

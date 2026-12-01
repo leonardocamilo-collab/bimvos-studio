@@ -31,6 +31,7 @@ export const ICONES = {
   ambiente: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M8 10.5h8M8 13.8h5"/>',
 
   // ---------- desenho livre ----------
+  chanfro: '<path d="M4 20V9l5-5h11v16z"/><path d="M2.8 7.8 7.8 2.8"/>',
   retFace: '<path d="M4 4.5h16v15H4z"/><path d="M8 9h7v6H8z" stroke-dasharray="2 1.4"/><path d="M17.5 12h3.5M19.5 10.5 21 12l-1.5 1.5"/>',
   forma: '<path d="M3.5 9.3 12 5.3l8.5 4v5.4L12 18.7l-8.5-4z"/><path d="M3.5 9.3 12 13.3l8.5-4M12 13.3v5.4"/>',
   empurrar: '<path d="M3.5 15.5 12 19.5l8.5-4L12 11.5z"/><path d="M12 13V3.5M8.8 6.7 12 3.5l3.2 3.2"/>',

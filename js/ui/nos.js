@@ -2,12 +2,12 @@
 // Paleta à esquerda (Entrada, Lógica, Geometria, Componente); nós com portas; fios de saída → entrada.
 // Arraste o título para mover, arraste de uma saída (●) a uma entrada para ligar, clique numa entrada ligada para soltar.
 
-import { TIPOS, CATEGORIAS, novoNo, avaliar, resumo, EXEMPLOS, exemplo } from '../parametrico.js';
+import { TIPOS, CATEGORIAS, novoNo, avaliar, resumo, EXEMPLOS, exemplo, assar } from '../parametrico.js';
 import { fmt } from '../math.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const COR = { Entrada: '#0a84ff', 'Lógica': '#bf5af2', Geometria: '#30b0c7', Componente: '#8fd400' };
+const COR = { Entrada: '#0a84ff', 'Matemática': '#ff9f0a', Listas: '#ff375f', 'Lógica': '#bf5af2', Geometria: '#30b0c7', Componente: '#8fd400', BIM: '#1b1a1a' };
 
 export function abrirNos(app, elId) {
   const m = app.modelo, el = m.el(elId);
@@ -25,6 +25,7 @@ export function abrirNos(app, elId) {
       <b>NÓS PARAMÉTRICOS</b><input class="nos-nome" value="${esc(G().nome || el.name)}" aria-label="Nome da definição">
       <label class="nos-ex">Exemplo <select id="nosEx"><option value="">escolha…</option>${EXEMPLOS.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select></label>
       <span class="nos-info" id="nosInfo"></span>
+      <button class="botao pequeno" id="nosPrevia" title="Mostrar a prévia dos nós BIM (depois de assar, a prévia some)">Prévia BIM</button><button class="botao pequeno nos-assar" id="nosAssar" title="Os nós BIM viram pilares, paredes, lajes, objetos e massas de verdade (assar de novo substitui)">Assar no modelo</button>
       <button class="botao pequeno" id="nosCentro">Centralizar</button><button class="botao pequeno primario" id="nosFechar">Fechar</button></div>
     <div class="nos-corpo"><aside class="nos-paleta">${CATEGORIAS.map((c) => `<div class="nos-cat"><i style="background:${COR[c]}"></i>${c.toUpperCase()}</div>` +
       Object.entries(TIPOS).filter(([, t]) => t.cat === c).map(([k, t]) => `<button data-add="${k}">${esc(t.nome)}</button>`).join('')).join('')}</aside>
@@ -42,6 +43,9 @@ export function abrirNos(app, elId) {
     const v = no.p[k];
     if (tipo === 'deslizar') return `<label class="nos-p nos-desl"><span>${rot}</span><input type="range" data-p="${k}" min="${no.p.min}" max="${no.p.max}" step="${no.p.passo || 1}" value="${v}"><b>${fmt(+v, (no.p.passo || 1) < 1 ? 2 : 0)}</b></label>`;
     if (tipo === 'sel') return `<label class="nos-p"><span>${rot}</span><select data-p="${k}">${extra.map(([o, n]) => `<option value="${o}"${String(o) === String(v) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+    if (tipo === 'doc') return `<label class="nos-p"><span>${rot}</span><select data-p="${k}"><option value="">(o primeiro)</option>${(m.doc[extra] || []).map((t) => `<option value="${t.id}"${t.id === v ? ' selected' : ''}>${esc(t.name || t.nome || t.id)}</option>`).join('')}</select></label>`;
+    if (tipo === 'nivel') return `<label class="nos-p"><span>${rot}</span><select data-p="${k}"><option value="">(o mais baixo)</option>${m.niveisOrdenados().map((l) => `<option value="${l.id}"${l.id === v ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>`;
+    if (tipo === 'contorno') return `<label class="nos-p nos-ref"><select data-p="${k}"><option value="">(escolha)</option>${m.elementos.filter((e) => e.pts && ['mass', 'slab', 'zone', 'lote', 'pad', 'roof'].includes(e.cls)).map((e) => `<option value="${e.id}"${e.id === v ? ' selected' : ''}>${esc(`${e.id} · ${e.name || e.cls}`)}</option>`).join('')}</select></label>`;
     if (tipo === 'parede' || tipo === 'nurbs') return `<label class="nos-p nos-ref"><select data-p="${k}">${opcoesRef(tipo, v)}</select></label>`;
     return `<label class="nos-p"><span>${rot}</span><input data-p="${k}" value="${esc(v)}"></label>`;
   };
@@ -171,6 +175,13 @@ export function abrirNos(app, elId) {
   };
   box.querySelector('.nos-nome').onchange = (ev) => { const v = ev.target.value.trim() || 'Paramétrico'; commit('Nome', (g, d) => { g.nome = v; d.elements[elId].name = v; }); };
   $('#nosCentro').onclick = () => { st.pan = [0, 0]; desenhar(); };
+  $('#nosAssar').onclick = () => {
+    let r = null;
+    m.operar('Assar no modelo', (d) => { r = assar(m, d, elId); });
+    app.aviso(r.criados ? `Assado: ${r.criados} elementos BIM${r.apagados ? ` (substituíram ${r.apagados})` : ''}. O paramétrico continua vivo: mude e asse de novo` : 'Nenhum nó BIM (Pilares, Paredes, Lajes, Objetos, Massas) com resultado');
+    desenhar();
+  };
+  $('#nosPrevia').onclick = () => { m.operar('Prévia BIM', (d) => { d.elements[elId].previaBIM = d.elements[elId].previaBIM === false; }); app.aviso(m.el(elId).previaBIM === false ? 'Prévia dos nós BIM escondida' : 'Prévia dos nós BIM ligada'); };
   $('#nosFechar').onclick = () => fechar();
   const fechar = () => {
     box.hidden = true; document.body.classList.remove('com-nos');

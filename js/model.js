@@ -450,6 +450,9 @@ export class Modelo {
     const P = (p) => p && [r4(p[0]), r4(p[1])];
     d.elements[id] = { id, cls: 'anot', kind, level: props.level || d.levels[0].id, p: P(props.p), q: P(props.q), a: P(props.a), b: P(props.b),
       ref: props.ref || null, z: props.z ?? null, txt: props.txt ?? '', tam: props.tam ?? 0.25, rot: props.rot || 0, name: '', layer: props.layer || CAMADA_PADRAO.anot };
+    // rótulo: quebras da linha de chamada, conteúdo, ponta e moldura; detalhe: a vista a que pertence
+    for (const k of ['conteudo', 'ponta', 'moldura', 'detalhe', 'vista']) if (props[k] != null) d.elements[id][k] = props[k];
+    if (props.pts?.length) d.elements[id].pts = props.pts.map(P);
     return id;
   }
 

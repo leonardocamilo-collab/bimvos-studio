@@ -16,6 +16,9 @@ import { exportarIFC, ESQUEMAS } from './ifc.js';
 import { exportarDXF as montarDXF } from './dxf.js';
 import { corteVetorial } from './corteVetorial.js';
 import { abrirAnaliseSolar } from './ui/painelSolar.js';
+import { abrirEditorDetalhe, novoDetalheDialogo, listaDetalhes } from './ui/editorDetalhe.js';
+import { ESCALAS_DETALHE, desenharDetalhePDF, tamanhoDetalhe } from './detalhes.js';
+import { OPERACOES, operacaoDe } from './geom.js';
 import { abrirBibliotecaPerfis } from './ui/bibliotecaPerfis.js';
 import { exportarPDF, FORMATOS, ESCALAS } from './pdf.js';
 import { fmt, parseNum, v2 } from './math.js';
@@ -396,6 +399,60 @@ class App {
     $('#editandoGrupo').innerHTML = `Editando ${g.tipo === 'componente' ? 'o componente' : 'o grupo'} <b>${esc(g.nome)}</b>${g.def ? ` · ${contarInstancias(this.modelo.doc, g.def)} instâncias` : ''} · Esc sai`;
     this.ui.atualizar();
   }
+  // detalhe: PDF de uma prancha só, e pôr na prancha aberta (ou numa nova)
+  exportarDetalhePDF(id) {
+    const det = (this.modelo.doc.detalhes || []).find((x) => x.id === id); if (!det) return;
+    const t = tamanhoDetalhe(this.modelo, this.geos, det, det.escala, this.secoes()), formato = t.w > 380 || t.h > 250 ? 'A2' : t.w > 260 || t.h > 170 ? 'A3' : 'A4';
+    const folha = { id: 'tmp', numero: det.numero, nome: det.nome, formato, vistas: [{ id: 'v', tipo: 'detalhe', ref: id, escala: det.escala, x: 0, y: 0 }] };
+    const u = areaUtil(formato); folha.vistas[0].x = (u.x0 + u.x1) / 2; folha.vistas[0].y = (u.y0 + u.y1) / 2;
+    const r = exportarCaderno(this.modelo, this.geos, [folha], new Map(), this.secoes());
+    this.baixar(this.nomeArquivo(`_${det.numero}.pdf`), r.bytes, 'application/pdf');
+  }
+  detalheNaPrancha(id) {
+    const m = this.modelo, det = (m.doc.detalhes || []).find((x) => x.id === id); if (!det) return;
+    let f = this.folha(this.ultimaFolha) || (m.doc.sheets || [])[0];
+    if (!f) { m.operar('Nova prancha', (d) => { d.sheets ||= []; d.sheets.push({ id: 'PR' + Date.now().toString(36), numero: 'D01', nome: 'Detalhes', formato: 'A3', vistas: [] }); }); f = m.doc.sheets[m.doc.sheets.length - 1]; }
+    const u = areaUtil(f.formato), nv = novaVista('detalhe', id, det.escala, (u.x0 + u.x1) / 2, (u.y0 + u.y1) / 2);
+    m.operar('Pôr detalhe na prancha', (d) => { d.sheets.find((x) => x.id === f.id).vistas.push(nv); });
+    this.abrirFolha(f.id); this.aviso(`${det.numero} na prancha ${f.numero}`);
+  }
+
+  // abrir e fechar esquadrias ao vivo (ids: as escolhidas; nenhuma: todas, pela abertura geral do projeto)
+  animarAbertura(ids = null, alvo = null) {
+    cancelAnimationFrame(this.animAb);
+    const d = this.modelo.doc, ler = () => (ids ? d.elements[ids[0]]?.aberta ?? 0 : d.project.aberturaGeral ?? 0);
+    const de = ler(), para = alvo ?? (de > 0.5 ? 0 : 1), t0 = performance.now(), dur = 1400;
+    const passo = (t) => {
+      const f = Math.min(1, (t - t0) / dur), v = de + (para - de) * (0.5 - Math.cos(Math.PI * f) / 2);
+      if (ids) for (const id of ids) { if (d.elements[id]) d.elements[id].aberta = v; } else d.project.aberturaGeral = v;
+      this.modeloMudou(); const s = $('#abGeral'); if (s && !ids) { s.value = Math.round(v * 100); $('#abGeralTxt').textContent = Math.round(v * 100) + '%'; }
+      if (f < 1) this.animAb = requestAnimationFrame(passo); else { this.ui.atualizar?.(); }
+    };
+    this.animAb = requestAnimationFrame(passo);
+  }
+  painelAberturas() {
+    let el = $('#painelAberturas');
+    if (!el) { el = document.createElement('div'); el.id = 'painelAberturas'; el.className = 'painel-aberturas'; el.hidden = true; document.body.appendChild(el); }
+    el.hidden = !el.hidden;
+    if (el.hidden) return;
+    if (this.renderer.modo !== '3d') this.modo('3d');
+    const v = Math.round((this.modelo.doc.project.aberturaGeral ?? 0) * 100);
+    el.innerHTML = `<b>PORTAS E JANELAS</b><input type="range" id="abGeral" min="0" max="100" value="${v}"><b id="abGeralTxt">${v}%</b><button class="botao mini-bt" id="abGeralAnim">▶ Abrir e fechar</button><button class="mini" id="abGeralX" title="Fechar">×</button><small>Vale para as esquadrias sem abertura própria (Informações → Aberta)</small>`;
+    const r = el.querySelector('#abGeral');
+    r.oninput = () => { this.modelo.doc.project.aberturaGeral = r.value / 100; el.querySelector('#abGeralTxt').textContent = r.value + '%'; this.modeloMudou(); };
+    el.querySelector('#abGeralAnim').onclick = () => this.animarAbertura();
+    el.querySelector('#abGeralX').onclick = () => { el.hidden = true; };
+  }
+
+  // trava (ou solta) o eixo do desenho: 'x' vermelho, 'y' verde, 'z' azul
+  travarEixo(ax, silencioso = false) {
+    this.travaEixo = ax;
+    const b = $('#travaEixo'); if (b) { b.hidden = !ax; b.className = `trava-eixo eixo-${ax || ''}`; b.textContent = ax ? `Travado no eixo ${{ x: 'vermelho (X)', y: 'verde (Y)', z: 'azul (Z)' }[ax]} · ${this.travaShift ? 'solte o Shift' : 'seta de novo solta'}` : ''; }
+    if (!silencioso) this.aviso(ax ? `Eixo ${{ x: 'vermelho (X)', y: 'verde (Y)', z: 'azul (Z)' }[ax]} travado` : 'Eixo solto');
+    if (this.ultimoMouse) this.ferramentas.atual?.mover?.({ x: this.ultimoMouse[0], y: this.ultimoMouse[1] });
+    this.pedirDesenho();
+  }
+
   // entrar na parede (duplo clique com a Seta): Empurrar/Puxar nas faces, retângulo na face para nichos e saliências
   editarParede(id) {
     const w = this.modelo.el(id); if (!w || w.cls !== 'wall') return;
@@ -403,7 +460,7 @@ class App {
     this.paredeEdicao = id; this.selecao.clear(); this.marcarSelecao(); this.aplicarVisibilidade(); this.renderer.precisa = true;
     if (this.renderer.modo !== '3d') this.modo('3d');
     const b = $('#editandoGrupo'); b.hidden = false;
-    b.innerHTML = `Editando a parede <b>${esc(w.name || w.id)}</b> · <button data-ep="retFace">Retângulo na face <kbd>R</kbd></button><button data-ep="empurrar">Empurrar/Puxar <kbd>U</kbd></button><button data-ep="sair">Sair <kbd>Esc</kbd></button>`;
+    b.innerHTML = `Editando a parede <b>${esc(w.name || w.id)}</b> · <button data-ep="retFace">Retângulo na face <kbd>R</kbd></button><button data-ep="empurrar">Empurrar/Puxar <kbd>U</kbd></button><button data-ep="chanfro">Chanfrar quina</button><button data-ep="sair">Sair <kbd>Esc</kbd></button>`;
     b.querySelectorAll('[data-ep]').forEach((x) => (x.onclick = () => { if (x.dataset.ep === 'sair') this.sairParede(); else this.ferramentas.usar(x.dataset.ep); }));
     this.ferramentas.usar('empurrar');
     this.aviso('Dentro da parede: R desenha um retângulo na face; U puxa (saliência) ou empurra (nicho). Topo = altura, pontas = comprimento');
@@ -540,7 +597,7 @@ class App {
             const t = this.renderer.naTela([tx.p[0], tx.p[1], z]);
             if (!t) continue;
             const px = Math.max(7, Math.min(48, tx.tam / esc2));
-            h.push(`<div class="rot-anot${sel ? ' sel' : ''}${tx.alinha === 'esquerda' ? ' esq' : ''}" style="left:${t[0]}px;top:${t[1]}px;font-size:${px.toFixed(1)}px;transform:${tx.alinha === 'esquerda' ? 'translate(0,-100%)' : 'translate(-50%,-100%)'} rotate(${(-tx.ang * 180 / Math.PI).toFixed(2)}deg)">${esc(tx.txt)}</div>`);
+            h.push(`<div class="rot-anot${sel ? ' sel' : ''}${tx.alinha === 'esquerda' ? ' esq' : ''}" style="left:${t[0]}px;top:${t[1]}px;font-size:${px.toFixed(1)}px;transform:${tx.alinha === 'esquerda' ? 'translate(0,-100%)' : tx.alinha === 'direita' ? 'translate(-100%,-100%)' : 'translate(-50%,-100%)'} rotate(${(-tx.ang * 180 / Math.PI).toFixed(2)}deg)">${esc(tx.txt)}</div>`);
           }
         }
       }
@@ -736,6 +793,10 @@ class App {
       if (this.ferramentas.atual.tecla?.(e)) { e.preventDefault(); this.pedirDesenho(); return; }
       if (mod) return;
       if (e.key === 'Escape') { if (this.paredeEdicao && !this.ferramentas.atual?.alvo && !this.ferramentas.atual?.ini) { this.sairParede(); return; } if (this.editando && this.ferramentas.nomeAtual === 'selecionar') { this.sairGrupo(); return; } this.ferramentas.usar('selecionar'); this.selecionar(null); return; }
+      // setas travam o eixo, como no SketchUp: → vermelho (X), ← verde (Y), ↑ azul (Z), ↓ solta. Shift segura o eixo inferido.
+      const SETAS = { ArrowRight: 'x', ArrowLeft: 'y', ArrowUp: 'z', ArrowDown: null };
+      if (e.key in SETAS) { e.preventDefault(); const ax = SETAS[e.key]; this.travarEixo(this.travaEixo === ax ? null : ax); return; }
+      if (e.key === 'Shift' && !this.travaEixo && this.ultimoEncaixe?.eixo && this.ultimoEncaixe.base) { this.travaShift = true; this.travarEixo(this.ultimoEncaixe.eixo, true); return; }
       const k = e.key.toLowerCase(), cmd = this.atalhos[combo];
       if (cmd) {
         if (cmd === 'ferramenta:forma') this.ferramentas.lista.forma.modo = k === 'l' ? 'contorno' : 'retangulo';
@@ -743,7 +804,7 @@ class App {
       }
       if (e.key === 'Home' && this.renderer.modo === 'corte') { this.renderer.enquadrarCorte(this.caixa()); return; }
     });
-    window.addEventListener('keyup', (e) => { if (e.key === ' ') espaco = false; });
+    window.addEventListener('keyup', (e) => { if (e.key === ' ') espaco = false; if (e.key === 'Shift' && this.travaShift) { this.travaShift = false; this.travarEixo(null, true); } });
   }
 
   // ---------- arquivos ----------
@@ -1277,7 +1338,7 @@ class UI {
       };
     });
   }
-  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.12<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
+  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.13<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
 
   // editor de atalhos: qualquer comando, gravar a tecla pressionando-a; exportar e importar
   dialogoAtalhos(filtro = '') {
@@ -1560,12 +1621,13 @@ class UI {
     let h;
     if (v) {
       h = `<h2>${esc(nomeVista(m, v, secs))}</h2><p class="sub">Vista na prancha ${esc(f.numero)} · arraste para mover</p>` +
-        (v.tipo !== 'quadro' ? campoSel('Escala', 'vEsc', escOps, String(v.escala)) : '') +
+        (v.tipo === 'detalhe' ? campoSel('Escala', 'vEsc', ESCALAS_DETALHE.map((e) => [String(e), `1:${e}`]), String(v.escala)) : v.tipo !== 'quadro' ? campoSel('Escala', 'vEsc', escOps, String(v.escala)) : '') +
         (v.tipo === 'planta' ? (() => { const at = m.doc.atributos, r = { ...m.doc.project.repr, ...(v.repr || {}) }; return campoSel('Vista do modelo', 'vMvo', at.mvo.map((x) => [x.id, x.nome]), r.mvo) + campoSel('Sobreposição', 'vSobre', at.sobreposicoes.map((x) => [x.id, x.nome]), r.sobre) + campoSel('Canetas', 'vCan', at.canetas.map((x) => [x.id, x.nome]), r.canetas); })() : '') +
         leitura('Posição', `${fmt(v.x, 0)} ; ${fmt(v.y, 0)} mm`) +
-        `<div class="linha-acoes">${v.tipo === 'planta' ? '<button class="botao" data-fa="abrirVista">Abrir a planta</button>' : v.tipo === 'corte' ? '<button class="botao" data-fa="abrirVista">Abrir o corte</button>' : ''}<button class="botao perigo" data-fa="tirarVista">Tirar da prancha</button></div>`;
+        `<div class="linha-acoes">${v.tipo === 'planta' ? '<button class="botao" data-fa="abrirVista">Abrir a planta</button>' : v.tipo === 'corte' ? '<button class="botao" data-fa="abrirVista">Abrir o corte</button>' : v.tipo === 'detalhe' ? '<button class="botao" data-fa="abrirVista">Abrir o detalhe</button>' : ''}<button class="botao perigo" data-fa="tirarVista">Tirar da prancha</button></div>`;
     } else {
       const ops = [...m.niveisOrdenados().map((l) => [`planta|${l.id}`, `Planta ${l.name}`]), ...secs.map((s) => [`corte|${s.id}`, s.name]),
+        ...(m.doc.detalhes || []).map((x) => [`detalhe|${x.id}`, `Detalhe ${x.numero} · ${x.nome}`]),
         ['quadro|areas', 'Quadro de áreas'], ['quadro|esquadrias', 'Quadro de esquadrias'], ['quadro|legal', 'Estatísticas do projeto']];
       h = `<h2>${esc(f.numero)} · ${esc(f.nome)}</h2><p class="sub">${f.vistas.length} vista${f.vistas.length === 1 ? '' : 's'} · o carimbo mostra "Indicada" quando as escalas são diferentes</p>` +
         campo('Número', 'fNum', f.numero) + campo('Nome', 'fNome', f.nome) + campoSel('Prancha-modelo', 'fMestre', (m.doc.masters || []).map((x) => [x.id, x.nome]), mestreDe(m, f)?.id || '') +
@@ -1585,10 +1647,10 @@ class UI {
     box.querySelectorAll('[data-fa]').forEach((b) => (b.onclick = () => {
       const a = b.dataset.fa;
       if (a === 'tirarVista') { mudarF('Tirar vista', (ff) => { ff.vistas = ff.vistas.filter((y) => y.id !== v.id); }); app.vistaFolhaSel = null; this.inspetor(); }
-      if (a === 'abrirVista') { if (v.tipo === 'planta') { app.nivelAtualId = v.ref; app.modo('planta'); } else app.abrirCorte(v.ref); }
+      if (a === 'abrirVista') { if (v.tipo === 'planta') { app.nivelAtualId = v.ref; app.modo('planta'); } else if (v.tipo === 'detalhe') abrirEditorDetalhe(app, v.ref); else app.abrirCorte(v.ref); }
       if (a === 'addVista') {
         const [tipo, ref] = box.querySelector('#fAddV').value.split('|');
-        let escala = tipo === 'quadro' ? 0 : parseInt(box.querySelector('#fAddE').value, 10);
+        let escala = tipo === 'quadro' ? 0 : tipo === 'detalhe' ? ((m.doc.detalhes || []).find((x) => x.id === ref)?.escala || 10) : parseInt(box.querySelector('#fAddE').value, 10);
         const u = areaUtil(f.formato);
         const nv = novaVista(tipo, ref, escala, tipo === 'quadro' ? u.x0 : (u.x0 + u.x1) / 2, tipo === 'quadro' ? u.y1 : (u.y0 + u.y1) / 2);
         mudarF('Pôr vista', (ff) => { ff.vistas.push(nv); });
@@ -1638,7 +1700,9 @@ class UI {
         campo('Altura', 'altA', e.height == null ? '' : fmt(e.height), fmt(t.height) + ' (do tipo)') +
         campo('Peitoril', 'peit', e.sill == null ? '' : fmt(e.sill), fmt(t.sill) + ' (do tipo)') +
         campo('Posição', 'pos', fmt(e.s), 'centro, desde a ponta') +
-        (md.kind === 'door' ? campoSel('Abre para', 'flip', [['0', 'Um lado'], ['1', 'Outro lado']], e.flip ? '1' : '0') + campoSel('Mão', 'mao', [['esquerda', 'Esquerda'], ['direita', 'Direita']], e.hand) : '') +
+        (md.kind === 'door' ? campoSel('Abre para', 'flip', [['0', 'Um lado'], ['1', 'Outro lado']], e.flip ? '1' : '0') + campoSel('Mão', 'mao', [['esquerda', 'Esquerda'], ['direita', 'Direita']], e.hand) : md.kind === 'window' ? campoSel('Abre para', 'flip', [['0', 'Um lado'], ['1', 'Outro lado']], e.flip ? '1' : '0') : '') +
+        (md.kind !== 'vao' ? campoSel('Operação', 'oper', [['', `Do tipo (${(OPERACOES[md.kind].find((x) => x[0] === operacaoDe(m, { type: e.type })) || OPERACOES[md.kind][0])[1].toLowerCase()})`], ...OPERACOES[md.kind]], e.operacao || '') +
+          `<label class="campo"><span>Aberta</span><span class="abre-linha"><input type="range" id="abrir" min="0" max="100" value="${Math.round((e.aberta ?? 0) * 100)}"><b id="abrirTxt">${Math.round((e.aberta ?? 0) * 100)}%</b><button class="botao mini-bt" id="abrirAnim" title="Abrir e fechar">▶</button></span></label>` : '') +
         '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
     }
     if (e.cls === 'section') {
@@ -1836,6 +1900,15 @@ class UI {
       ao('pos', () => mudar('Posição', (el) => { el.s = num('pos') ?? el.s; }));
       ao('flip', (x) => mudar('Lado da porta', (el) => { el.flip = x === '1'; }));
       ao('mao', (x) => mudar('Mão da porta', (el) => { el.hand = x; }));
+      ao('oper', (x) => mudar('Operação da esquadria', (el) => { if (x) el.operacao = x; else delete el.operacao; }));
+      { // abrir e fechar: arrastar mostra ao vivo (sem encher o Desfazer); soltar grava
+        const r = $('#abrir'), tx = $('#abrirTxt'), el0 = sel[0];
+        if (r && el0) {
+          r.oninput = () => { tx.textContent = r.value + '%'; this.app.modelo.doc.elements[el0.id].aberta = r.value / 100; this.app.modeloMudou(); };
+          r.onchange = () => { const v = r.value / 100; this.app.modelo.doc.elements[el0.id].aberta = el0.aberta; mudar('Abrir esquadria', (el) => { el.aberta = v; }); };
+          $('#abrirAnim').onclick = () => this.app.animarAbertura([el0.id]);
+        }
+      }
     } else if (sel.length > 1) {
       ao('m_tipo', (x) => { if (x) m.operar('Tipo', (d) => sel.forEach((e) => { d.elements[e.id].type = x; })); });
       ao('m_camada', (x) => { if (x) m.operar('Camada', (d) => sel.forEach((e) => { if (e.cls !== 'opening') d.elements[e.id].layer = x; })); });

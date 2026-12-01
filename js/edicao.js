@@ -366,3 +366,16 @@ export function escalar(d, ids, base, k) {
   // portas e janelas acompanham a parede escalada pela posição
   for (const o of Object.values(d.elements)) if (o.cls === 'opening' && ids.includes(o.wall)) o.s = r4(o.s * k);
 }
+
+// mover na vertical (eixo azul, como no SketchUp): só o que tem altura própria sobe ou desce.
+// Paredes, pilares, ambientes e escadas ficam presos ao nível (para subir, troque o nível deles).
+const CAMPO_Z = { object: 'z', mass: 'z', pad: 'z', slab: 'offset', beam: 'offset', roof: 'offset', sweep: 'z', nurbs: 'z', param: 'z', skylight: 'z' };
+export function moverVertical(d, ids, dz) {
+  let n = 0;
+  for (const id of ids) {
+    const el = d.elements[id], k = el && CAMPO_Z[el.cls];
+    if (!k) continue;
+    el[k] = r4((el[k] || 0) + dz); n++;
+  }
+  return n;
+}

@@ -53,30 +53,34 @@ export class Texto {
 
 // ---------- Etiqueta: clique no elemento e onde vai o texto (lê a informação do elemento) ----------
 export class Etiqueta {
-  constructor(app) { this.app = app; this.ref = null; this.a = null; }
-  ativar() { paraPlanta(this.app); this.ref = null; this.app.dica('Etiqueta: clique num elemento e depois onde vai o texto · ela lê o tipo, a medida ou a área e se atualiza sozinha'); }
-  desativar() { this.ref = null; this.app.temp([]); this.app.hover(null); }
+  constructor(app) { this.app = app; this.ref = null; this.a = null; this.pts = []; }
+  ativar() { paraPlanta(this.app); this.ref = null; this.a = null; this.pts = []; this.app.dica('Rótulo: clique num elemento (ou num ponto vazio, para texto livre) e depois onde vai o texto · Shift no clique faz uma quebra na linha · o texto lê o elemento e se atualiza sozinho'); }
+  desativar() { this.ref = null; this.a = null; this.pts = []; this.app.temp([]); this.app.hover(null); }
   mover(ev) {
     const e = encaixar(this.app, ev.x, ev.y);
     if (!e) return;
-    if (!this.ref) { this.app.hover(this.app.renderer.escolher(ev.x, ev.y)); this.app.temp(marcarEncaixe(this.app, e), e); return; }
-    previa(this.app, { kind: 'etiqueta', ref: this.ref, q: e.p, tam: 0.2 }, e);
+    if (!this.a) { this.app.hover(this.app.renderer.escolher(ev.x, ev.y)); this.app.temp(marcarEncaixe(this.app, e), e); return; }
+    previa(this.app, { kind: 'etiqueta', ref: this.ref, p: this.a, pts: this.pts, q: e.p, tam: 0.2, conteudo: this.ref ? (this.app.opcoesRotulo?.conteudo || 'auto') : 'livre', txt: this.ref ? '' : 'Texto' }, e);
   }
   baixar(ev) {
     const e = encaixar(this.app, ev.x, ev.y);
-    if (!this.ref) {
+    if (!this.a) {
       const id = this.app.renderer.escolher(ev.x, ev.y);
-      if (!id) { this.app.aviso('Clique num elemento (parede, porta, janela, laje, ambiente…)'); return; }
-      const ab = this.app.aberturaEm(ev.x, ev.y);
-      this.ref = ab && ab.parede === id ? ab.id : id;
+      const ab = id && this.app.aberturaEm(ev.x, ev.y);
+      this.ref = id ? (ab && ab.parede === id ? ab.id : id) : null;
+      this.a = e?.p || null; this.pts = [];
       this.app.hover(null);
       return;
     }
-    if (e) criar(this.app, 'Etiqueta', 'etiqueta', { ref: this.ref, q: e.p, tam: 0.2 });
-    this.ref = null; this.app.temp([]);
+    if (!e) return;
+    if (ev.shiftKey) { this.pts.push(e.p); return; } // quebra na linha de chamada
+    const livre = !this.ref;
+    criar(this.app, 'Rótulo', 'etiqueta', { ref: this.ref, p: this.a, pts: this.pts.length ? this.pts : undefined, q: e.p, tam: 0.2, conteudo: livre ? 'livre' : (this.app.opcoesRotulo?.conteudo || 'auto'), txt: livre ? 'Texto' : '' });
+    if (livre) this.app.aviso('Rótulo de texto livre: edite o texto em Informações (| quebra a linha)');
+    this.ref = null; this.a = null; this.pts = []; this.app.temp([]);
   }
   valor() {}
-  tecla(e) { if (e.key === 'Escape' && this.ref) { this.ref = null; this.app.temp([]); return true; } return false; }
+  tecla(e) { if (e.key === 'Escape' && this.a) { this.ref = null; this.a = null; this.pts = []; this.app.temp([]); return true; } return false; }
 }
 
 // ---------- Cota radial: clique numa parede curva ----------

@@ -55,22 +55,23 @@ export function resolverCota(modelo, c) {
 }
 
 // desenho da cota: linha, chamadas (extensões) e traços a 45°; o texto vai no meio
-export function desenhoCota(pa, pb, off) {
+// k: tamanho dos traços e da folga do texto em relação à planta 1:50 (no detalhe 1:5, k = 0,1)
+export function desenhoCota(pa, pb, off, k = 1) {
   const d = v2.dist(pa, pb);
   if (d < 1e-6) return null;
   const u = v2.norm(v2.sub(pb, pa)), n = v2.perp(u);
   const A = v2.add(pa, v2.mul(n, off)), B = v2.add(pb, v2.mul(n, off));
-  const ex = 0.12 * Math.sign(off || 1), t = 0.08;
+  const ex = 0.12 * k * Math.sign(off || 1), t = 0.08 * k;
   const segs = [[A, B]];
   for (const [p, q] of [[pa, A], [pb, B]]) {
-    const g = v2.dist(p, q) > 0.1 ? v2.add(p, v2.mul(n, 0.06 * Math.sign(off || 1))) : p; // pequena folga do elemento
+    const g = v2.dist(p, q) > 0.1 * k ? v2.add(p, v2.mul(n, 0.06 * k * Math.sign(off || 1))) : p; // pequena folga do elemento
     segs.push([g, v2.add(q, v2.mul(n, ex))]);
   }
-  const k = v2.mul(v2.norm(v2.add(u, n)), t);
-  for (const q of [A, B]) segs.push([v2.sub(q, k), v2.add(q, k)]);
+  const kt = v2.mul(v2.norm(v2.add(u, n)), t);
+  for (const q of [A, B]) segs.push([v2.sub(q, kt), v2.add(q, kt)]);
   let ang = Math.atan2(u[1], u[0]);
   if (ang > Math.PI / 2 + 1e-6) ang -= Math.PI; else if (ang <= -Math.PI / 2 + 1e-6) ang += Math.PI; // texto sempre legível
-  return { segs, texto: v2.add(v2.lerp(A, B, 0.5), v2.mul(n, 0.1 * Math.sign(off || 1))), ang, valor: d };
+  return { segs, texto: v2.add(v2.lerp(A, B, 0.5), v2.mul(n, 0.1 * k * Math.sign(off || 1))), ang, valor: d };
 }
 
 // cadeia de cotas de uma parede: pontas e bordas das aberturas, do lado de fora (off)
