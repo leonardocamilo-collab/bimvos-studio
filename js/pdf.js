@@ -168,7 +168,7 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc) {
     anots.push(da);
   }
   c.push('0 G'); lw(0.25); c.push('[3 1 0.5 1] 0 d');
-  const secs = modelo.elementos.filter((e) => e.cls === 'section' && modelo.visivel(e));
+  const secs = modelo.elementos.filter((e) => e.cls === 'section' && e.kind !== 'interna' && modelo.visivel(e));
   for (const e of secs) linha(e.a, e.b);
   c.push('[] 0 d'); lw(0.35);
   for (const e of secs) { const { n } = camCorte(e); for (const p of [e.a, e.b]) { const q = [p[0] + n[0] * 0.6, p[1] + n[1] * 0.6]; linha(p, q); } }

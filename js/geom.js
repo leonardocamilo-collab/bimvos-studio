@@ -5,7 +5,7 @@
 import { v2, intersectLines, closestOnSegment } from './math.js';
 import { geometriaObjeto, geometriaMalha } from './objetos.js';
 import { dadosMalha } from './importar.js';
-import { geometriaCobertura, geometriaEscada, geometriaGuardaCorpo, geometriaCortina, geometriaTerreno } from './construcao.js';
+import { geometriaCobertura, geometriaEscada, geometriaGuardaCorpo, geometriaCortina, geometriaTerreno, geometriaClaraboia, cantosClaraboia } from './construcao.js';
 
 const EPS = 1e-6;
 
@@ -369,7 +369,8 @@ export function geometriaLaje(modelo, s) {
   if (area2d(pts) < 0) pts = [...pts].reverse();
   const mb = new MalhaBuilder();
   // furos (shafts, vão de escada): cada furo convexo é subtraído dos triângulos da laje
-  const furos = (s.furos || []).filter((f) => f.length >= 3).map((f) => (area2d(f) < 0 ? [...f].reverse() : f));
+  const daClaraboia = modelo.elementos.filter((e) => e.cls === 'skylight' && e.host === s.id).map((e) => cantosClaraboia(e));
+  const furos = [...(s.furos || []), ...daClaraboia].filter((f) => f.length >= 3).map((f) => (area2d(f) < 0 ? [...f].reverse() : f));
   let pecas = earcut2d(pts).map((tr) => tr.map((k) => pts[k]));
   for (const f of furos) {
     const novas = [];
@@ -514,7 +515,7 @@ export function construirTudo(modelo) {
   modelo.elementos.filter((e) => e.cls === 'object').forEach((o) => {
     try { const g = geometriaObjeto(modelo, o); if (g) res.set(o.id, g); } catch (e) { console.warn('objeto', o.id, e); }
   });
-  for (const [cls, fn] of [['column', geometriaPilar], ['beam', geometriaViga], ['zone', geometriaAmbiente], ['roof', geometriaCobertura], ['stair', geometriaEscada], ['railing', geometriaGuardaCorpo], ['curtain', geometriaCortina], ['terrain', geometriaTerreno]]) {
+  for (const [cls, fn] of [['column', geometriaPilar], ['beam', geometriaViga], ['zone', geometriaAmbiente], ['roof', geometriaCobertura], ['stair', geometriaEscada], ['railing', geometriaGuardaCorpo], ['curtain', geometriaCortina], ['terrain', geometriaTerreno], ['skylight', geometriaClaraboia]]) {
     modelo.elementos.filter((e) => e.cls === cls).forEach((x) => {
       try { const g = fn(modelo, x); if (g) res.set(x.id, g); } catch (e) { console.warn(cls, x.id, e); }
     });
@@ -556,6 +557,7 @@ export function quantitativos(modelo, geos) {
     else if (e.cls === 'railing' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'railing', tipo: `Guarda-corpo (${e.kind})`, nivel: modelo.nivel(e.level).name, comprimento: g.L }); }
     else if (e.cls === 'curtain' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'curtain', tipo: modelo.tipoCortina(e.type).name, nivel: modelo.nivel(e.level).name, area: g.area, comprimento: g.L, paineis: g.paineis }); }
     else if (e.cls === 'terrain' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'terrain', tipo: 'Terreno', nivel: modelo.nivel(e.level).name, area: g.area, volume: g.volume }); }
+    else if (e.cls === 'skylight' && geos.get(e.id)) linhas.push({ id: e.id, cls: 'skylight', tipo: `Claraboia ${e.w ?? 0.9} × ${e.d ?? 0.9}`, nivel: modelo.nivel(e.level).name, area: geos.get(e.id).area, un: 1 });
     else if (e.cls === 'mesh') linhas.push({ id: e.id, cls: 'mesh', tipo: e.name, nivel: modelo.nivel(e.level).name, un: 1 });
   }
   return linhas;

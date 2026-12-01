@@ -2,6 +2,21 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.6.4 · 30/11/2026 · Vista interna, claraboia, linha guia e escala
+
+Pedido do Leonardo: seguir. Entraram as quatro ferramentas que ainda estavam "em breve" na caixa.
+
+- **Vista interna:** um clique no ambiente gera as quatro elevações interiores, nomeadas pelo norte, enquadradas no ambiente, em "Elevações interiores" e com o símbolo na planta.
+- **Claraboia:**
+  - sobre cobertura, seguindo a água;
+  - sobre laje, abrindo o furo;
+  - caixilho de 15 cm e vidro;
+  - IfcWindow SKYLIGHT (2x3: IfcWindow).
+- **Linha guia:** infinita e tracejada, por dois pontos ou ponto e ângulo. Encaixe no cruzamento de guias, no cruzamento da guia com uma parede e na própria guia. Vista → Apagar as linhas guia do nível.
+- **Escala:** base e fator (2 · 0,5 · 150%) ou referência e novo comprimento. As esquadrias acompanham a parede, e as formas crescem também na altura.
+- **Correção:** o corte criado depois de uma elevação ou vista interna continua recebendo a letra seguinte da sequência dos cortes.
+- **Testes:** `test/auxiliares.test.js` (14 verificações) — nomes e direção das vistas internas, quadro, norte girado, claraboia na água e na laje, IFC 2x3 e 4, guia, escala da parede com a janela e da forma.
+
 ## 0.6.3 · 30/11/2026 · Abertura, Tipos e pranchas-modelo
 
 Pedido do Leonardo: seguir. A 0.6.3 fecha o que a caixa e os menus ainda mostravam como "em breve" na Modelagem e na Documentação.

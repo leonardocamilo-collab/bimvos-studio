@@ -30,6 +30,7 @@ import { OPCOES06, FERR06, painelFerramenta06, painelElemento06, ligar06 } from 
 import { desenharInfobox } from './ui/infobox.js';
 import { desenhoAnotacao } from './anotacoes.js';
 import { simboloCamera } from './ferramentasDocumentacao.js';
+import { simboloInterna, segmentosGuia } from './ferramentasAuxiliares.js';
 import { desenharAbas, fecharOutras } from './ui/abas.js';
 import { abrirInicio, CHAVE_MINI } from './ui/inicio.js';
 const CHAVE_LOCAL = 'bimvos-studio:projeto';
@@ -118,7 +119,7 @@ class App {
         : e.cls === 'column' ? (this.modelo.material(this.modelo.tipoPilar(e.type).material)?.color || '#c9c9c4')
         : e.cls === 'beam' ? (this.modelo.material(this.modelo.tipoViga(e.type).material)?.color || '#c9c9c4')
         : e.cls === 'roof' || e.cls === 'stair' ? (this.modelo.material(e.material)?.color || '#c9c9c4')
-        : e.cls === 'railing' ? '#8e949a'
+        : e.cls === 'railing' || e.cls === 'skylight' ? '#8e949a'
         : e.cls === 'curtain' ? (this.modelo.material(this.modelo.tipoCortina(e.type).material)?.color || '#8e949a')
         : e.cls === 'terrain' ? (this.modelo.material('M-TER')?.color || '#a8b98a')
         : e.cls === 'zone' ? ((CATEGORIAS_AMBIENTE.find((c) => c[0] === e.cat) || CATEGORIAS_AMBIENTE[0])[2])
@@ -174,9 +175,12 @@ class App {
     }
     if (planta) {
       // símbolos de corte (em todos os níveis) e cotas do nível
+      const vistos = new Set();
       for (const e of this.modelo.elementos) {
         if (!this.modelo.visivel(e)) continue;
-        if (e.cls === 'section') segs.push(...simboloCorte(e.a, e.b, 0).map(([p, q]) => [p, q]));
+        if (e.cls === 'section' && e.kind !== 'interna') segs.push(...simboloCorte(e.a, e.b, 0).map(([p, q]) => [p, q]));
+        if (e.cls === 'section' && e.kind === 'interna' && e.caixa && e.level === this.nivelAtualId && !vistos.has(e.grupo)) { vistos.add(e.grupo); segs.push(...simboloInterna(e.caixa)); }
+        if (e.cls === 'guia' && e.level === this.nivelAtualId) segs.push(...segmentosGuia(e));
         if (e.cls === 'dim' && e.level === this.nivelAtualId) { const [pa, pb] = resolverCota(this.modelo, e), dc = desenhoCota(pa, pb, e.off); if (dc) segs.push(...dc.segs); }
         if (e.cls === 'anot' && e.level === this.nivelAtualId) segs.push(...desenhoAnotacao(this.modelo, this.geos, e).segs);
       }
@@ -245,7 +249,7 @@ class App {
     this.vistaAtual = { id, nome: s.name };
     this.renderer.modo = 'corte';
     document.querySelectorAll('.segmentado button').forEach((b) => b.classList.remove('ativo'));
-    this.renderer.enquadrarCorte(this.caixa() || [[-5, -5, 0], [5, 5, 3]]);
+    this.renderer.enquadrarCorte(s.caixa || this.caixa() || [[-5, -5, 0], [5, 5, 3]]);
     if (this.ferramentas.nomeAtual !== 'selecionar') this.ferramentas.usar('selecionar');
     this.aplicarVisibilidade();
     this.ui.atualizar();

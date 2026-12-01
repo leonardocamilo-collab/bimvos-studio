@@ -27,6 +27,8 @@ export const CLASSES = {
   curtain: { nome: 'Parede cortina', plural: 'Paredes cortina', ifc: 'IfcCurtainWall' },
   terrain: { nome: 'Terreno', plural: 'Terrenos', ifc: 'IfcGeographicElement' },
   anot: { nome: 'Anotação', plural: 'Anotações', ifc: '' },
+  skylight: { nome: 'Claraboia', plural: 'Claraboias', ifc: 'IfcWindow' },
+  guia: { nome: 'Linha guia', plural: 'Linhas guia', ifc: '' },
 };
 
 // pastas das camadas (como as pastas de camadas do ArchiCAD: Design › Arquitetônico, Estrutural…)
@@ -41,7 +43,7 @@ export const COMBINACOES_PADRAO = [
   { id: 'CB-IMP', name: 'Implantação', on: ['L-PAR', 'L-LAJ', 'L-COB', 'L-TER', 'L-COT'] },
 ];
 
-export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB', section: 'L-COT', dim: 'L-COT', roof: 'L-COB', stair: 'L-CIR', railing: 'L-CIR', curtain: 'L-FAC', terrain: 'L-TER', anot: 'L-COT' };
+export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB', section: 'L-COT', dim: 'L-COT', roof: 'L-COB', stair: 'L-CIR', railing: 'L-CIR', curtain: 'L-FAC', terrain: 'L-TER', anot: 'L-COT', skylight: 'L-COB', guia: 'L-REF' };
 
 // categorias de ambiente (cor de fundo na planta)
 export const CATEGORIAS_AMBIENTE = [
@@ -414,6 +416,18 @@ export class Modelo {
     return id;
   }
 
+  criarClaraboia(d, p, props = {}) {
+    const id = this.novoId('CLA');
+    d.elements[id] = { id, cls: 'skylight', level: props.level || d.levels[0].id, p: [r4(p[0]), r4(p[1])], w: props.w ?? 0.9, d: props.d ?? 0.9, rot: props.rot || 0,
+      host: props.host || null, name: '', layer: props.layer || CAMADA_PADRAO.skylight };
+    return id;
+  }
+  criarGuia(d, a, b, props = {}) {
+    const id = this.novoId('GUI');
+    d.elements[id] = { id, cls: 'guia', level: props.level || d.levels[0].id, a: [r4(a[0]), r4(a[1])], b: [r4(b[0]), r4(b[1])], name: '', layer: props.layer || CAMADA_PADRAO.guia };
+    return id;
+  }
+
   // furo na laje (shaft, vão de escada): polígono convexo dentro do contorno
   furarLaje(d, lajeId, pts) {
     const s = d.elements[lajeId];
@@ -424,10 +438,10 @@ export class Modelo {
 
   criarCorte(d, a, b, props = {}) {
     const id = this.novoId('COR');
-    const n = Object.values(d.elements).filter((e) => e.cls === 'section' && e.kind !== 'fachada').length;
+    const n = Object.values(d.elements).filter((e) => e.cls === 'section' && e.kind === 'corte').length;
     const letra = String.fromCharCode(65 + (n % 26));
     const elev = props.kind === 'fachada', ne = Object.values(d.elements).filter((e) => e.cls === 'section' && e.kind === 'fachada').length + 1;
-    d.elements[id] = { id, cls: 'section', kind: elev ? 'fachada' : 'corte', a: [r4(a[0]), r4(a[1])], b: [r4(b[0]), r4(b[1])], name: props.name || (elev ? `Elevação ${ne}` : `Corte ${letra}${letra}`),
+    d.elements[id] = { id, cls: 'section', kind: elev ? 'fachada' : props.kind === 'interna' ? 'interna' : 'corte', a: [r4(a[0]), r4(a[1])], b: [r4(b[0]), r4(b[1])], name: props.name || (elev ? `Elevação ${ne}` : `Corte ${letra}${letra}`),
       letra, level: props.level || d.levels[0].id, layer: CAMADA_PADRAO.section };
     return id;
   }

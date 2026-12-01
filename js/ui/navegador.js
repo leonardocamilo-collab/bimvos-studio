@@ -31,9 +31,9 @@ export function desenharNavegador(ui) {
     const secs = app.secoes();
     h = grupo('Plantas · níveis', '<button class="mini" data-x="novoNivel" title="Novo nível (dois cliques numa planta editam nome e cota · Ctrl 7 abre as definições)">+</button>') +
       m.niveisOrdenados().reverse().map((l) => item(`data-v="planta" data-n="${l.id}"`, esc(l.name), `${l.elevation >= 0 ? '+' : ''}${fmt(l.elevation)}`, modo === 'planta' && l.id === app.nivelAtualId && !app.emPrancha)).join('') +
-      grupo('Cortes') + (secs.filter((s) => s.kind !== 'fachada').map((s) => item(`data-v="corte" data-s="${s.id}"`, esc(s.name), 'corte', modo === 'corte' && va?.id === s.id)).join('') || '<li class="vazia"><span>Ferramenta Corte (N)</span></li>') +
+      grupo('Cortes') + (secs.filter((s) => s.kind === 'corte').map((s) => item(`data-v="corte" data-s="${s.id}"`, esc(s.name), 'corte', modo === 'corte' && va?.id === s.id)).join('') || '<li class="vazia"><span>Ferramenta Corte (N)</span></li>') +
       grupo('Fachadas') + secs.filter((s) => s.kind === 'fachada').map((s) => item(`data-v="corte" data-s="${s.id}"`, esc(s.name), 'fachada', modo === 'corte' && va?.id === s.id)).join('') +
-      grupo('Elevações interiores') + breve('Pela ferramenta Vista interna', '0.6.4') +
+      grupo('Elevações interiores') + (secs.filter((s) => s.kind === 'interna').map((s) => item(`data-v="corte" data-s="${s.id}"`, esc(s.name), 'interna', modo === 'corte' && va?.id === s.id)).join('') || '<li class="vazia"><span>Ferramenta Vista interna: clique num ambiente</span></li>') +
       grupo('Detalhes') + breve('Recortes ampliados', '0.7') +
       grupo('3D') + item('data-v="3d"', 'Perspectiva', '', modo === '3d' && !app.vistaSalva && !app.emPrancha && !app.renderer.cam.orto) +
       item('data-v="axo"', 'Axonometria', 'paralela', modo === '3d' && !app.vistaSalva && !app.emPrancha && !!app.renderer.cam.orto) +

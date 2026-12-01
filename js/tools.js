@@ -2,7 +2,7 @@
 // objeto da biblioteca, girar, espelhar, paralela, estender, aparar, dividir, eixo de trabalho, medir.
 // Encaixes como no SketchUp: ponta, meio, na parede, cantos, eixos do eixo de trabalho; medida digitada (Enter).
 
-import { v2, closestOnSegment, fmt, parseNum } from './math.js';
+import { v2, closestOnSegment, fmt, parseNum, intersectLines } from './math.js';
 import { caminho, projetar, contornoPilar } from './geom.js';
 import { detectarAmbiente } from './ambientes.js';
 import { dentroPoligono } from './model.js';
@@ -10,6 +10,7 @@ import { pontoRef, resolverCota, desenhoCota, camCorte } from './vistas.js';
 import { desenhoAnotacao } from './anotacoes.js';
 import { Cobertura, Escada, GuardaCorpo, Cortina, Terreno, varaMagica } from './ferramentasConstrucao.js';
 import { CotaNivel, Texto, Etiqueta, CotaRaio, CotaAngulo, Camera } from './ferramentasDocumentacao.js';
+import { VistaInterna, Claraboia, LinhaGuia, Escala, segmentosGuia } from './ferramentasAuxiliares.js';
 import { copiar, moverElementos, girar, espelhar, paralela, estender, aparar, dividir, cortesNaParede, rotacao, reflexao } from './edicao.js';
 
 const TOL_PX = 12;
@@ -28,6 +29,7 @@ export class Ferramentas {
       pilar: new Pilar(app), viga: new Viga(app), ambiente: new Ambiente(app),
       corte: new Corte(app), cota: new Cota(app),
       elevacao: new Corte(app, 'fachada'), cotanivel: new CotaNivel(app), texto: new Texto(app), etiqueta: new Etiqueta(app), cotaraio: new CotaRaio(app), cotaangulo: new CotaAngulo(app), camera: new Camera(app),
+      vistainterna: new VistaInterna(app), claraboia: new Claraboia(app), guia: new LinhaGuia(app), escala: new Escala(app),
       cobertura: new Cobertura(app), escada: new Escada(app), guarda: new GuardaCorpo(app), cortina: new Cortina(app), terreno: new Terreno(app),
     };
     this.lista.copiar = this.lista.mover; // copiar = mover com Ctrl
@@ -85,6 +87,16 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
   for (const x of app.modelo.elementos.filter((e) => ['roof', 'railing', 'terrain'].includes(e.cls) && e.level === nivel && app.modelo.visivel(e))) x.pts.forEach((q) => prop2(q, 'ponta', 'Canto', 2));
   for (const x of app.modelo.elementos.filter((e) => e.cls === 'curtain' && e.level === nivel && app.modelo.visivel(e))) { prop2(x.a, 'ponta', 'Ponta da cortina', 3); prop2(x.b, 'ponta', 'Ponta da cortina', 3); }
   for (const x of app.modelo.elementos.filter((e) => e.cls === 'stair' && e.level === nivel && app.modelo.visivel(e))) prop2(x.a, 'ponta', 'Pé da escada', 2);
+  // linhas guia: cruzamentos entre guias e com os eixos das paredes
+  const guias = app.modelo.elementos.filter((e) => e.cls === 'guia' && e.level === nivel && app.modelo.visivel(e));
+  for (let i = 0; i < guias.length; i++) {
+    const g = guias[i], ug = v2.sub(g.b, g.a);
+    for (let j = i + 1; j < guias.length; j++) { const h = guias[j], q = intersectLines(g.a, ug, h.a, v2.sub(h.b, h.a)); if (q) prop2(q, 'ponta', 'Cruzamento de guias', 3); }
+    for (const w of paredes) {
+      const uw = v2.sub(w.b, w.a), q = intersectLines(g.a, ug, w.a, uw);
+      if (q) { const s = v2.dot(v2.sub(q, w.a), uw) / v2.dot(uw, uw); if (s >= -1e-6 && s <= 1 + 1e-6) prop2(q, 'ponta', 'Guia × parede', 3); }
+    }
+  }
   const ucs = app.modelo.doc.workAxes || { origin: [0, 0], angle: 0 };
   prop2(ucs.origin, 'ponta', 'Origem do eixo', 2);
   if (opcoes.extra) opcoes.extra.forEach((q) => prop2(q, 'ponta', 'Ponto', 3));
@@ -93,6 +105,12 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
       const pr = projetar(w, p);
       const d = dpx(pr.ponto);
       if (d < TOL_PX * 0.8 && (!melhor || d < melhor.d)) melhor = { p: pr.ponto, tipo: 'naParede', rotulo: 'Na parede', d, prio: 1, parede: w.id };
+    }
+  }
+  if (!melhor && aj.naParede !== false) {
+    for (const g of guias) {
+      const u = v2.norm(v2.sub(g.b, g.a)), q = v2.add(g.a, v2.mul(u, v2.dot(v2.sub(p, g.a), u))), d = dpx(q);
+      if (d < TOL_PX * 0.8 && (!melhor || d < melhor.d)) melhor = { p: q, tipo: 'naParede', rotulo: 'Na guia', d, prio: 1 };
     }
   }
   let eixo = null;
@@ -200,7 +218,8 @@ class Selecionar {
     };
     for (const e of app.modelo.elementos) {
       if (!app.modelo.visivel(e) || app.modelo.travado(e)) continue;
-      if (e.cls === 'section') testa(e.id, e.a, e.b);
+      if (e.cls === 'section' && e.kind !== 'interna') testa(e.id, e.a, e.b);
+      if (e.cls === 'guia' && e.level === app.nivelAtualId) { const [[p, q]] = segmentosGuia(e, false); testa(e.id, p, q); }
       if (e.cls === 'anot' && e.level === app.nivelAtualId) { const da = desenhoAnotacao(app.modelo, app.geos, e); for (const [p, q] of da.segs) testa(e.id, p, q); for (const tx of da.textos) testa(e.id, tx.p, [tx.p[0] + Math.cos(tx.ang) * 0.6, tx.p[1] + Math.sin(tx.ang) * 0.6]); }
       if (e.cls === 'dim' && e.level === app.nivelAtualId) { const [pa, pb] = resolverCota(app.modelo, e), dc = desenhoCota(pa, pb, e.off); if (dc) testa(e.id, dc.segs[0][0], dc.segs[0][1]); }
     }

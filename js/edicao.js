@@ -18,7 +18,8 @@ function transformar(el, f, ang = 0, esp = false) {
   else if (el.cls === 'column') { el.p = R2(f(el.p)); el.rot = norm360((esp ? -(el.rot || 0) : (el.rot || 0)) + (ang * 180) / Math.PI); }
   else if (el.cls === 'roof' || el.cls === 'railing') el.pts = el.pts.map((p) => R2(f(p)));
   else if (el.cls === 'terrain') { el.pts = el.pts.map((p) => [...R2(f(p)), p[2]]); el.pontos = (el.pontos || []).map((p) => [...R2(f(p)), p[2]]); }
-  else if (el.cls === 'curtain') { el.a = R2(f(el.a)); el.b = R2(f(el.b)); }
+  else if (el.cls === 'curtain' || el.cls === 'guia') { el.a = R2(f(el.a)); el.b = R2(f(el.b)); }
+  else if (el.cls === 'skylight') { el.p = R2(f(el.p)); el.rot = norm360((esp ? -(el.rot || 0) : (el.rot || 0)) + (ang * 180) / Math.PI); }
   else if (el.cls === 'anot') { for (const k of ['p', 'q', 'a', 'b']) if (el[k]) el[k] = R2(f(el[k])); if (el.kind === 'texto') el.rot = norm360((el.rot || 0) + (ang * 180) / Math.PI); }
   else if (el.cls === 'stair') {
     const o = f([0, 0]), d = v2.norm(v2.sub(f(el.dir), o));
@@ -38,7 +39,7 @@ export function copiar(modelo, d, ids, f = (p) => p, ang = 0, esp = false) {
   const mapa = {};
   const lista = ids.map((id) => d.elements[id]).filter((e) => e && e.cls !== 'opening');
   for (const el of lista) {
-    const pref = { wall: 'PAR', slab: 'LAJ', object: 'OBJ', mesh: 'MAL', mass: 'FOR', column: 'PIL', beam: 'VIG', zone: 'AMB', section: 'COR', dim: 'COT', roof: 'COB', stair: 'ESC', railing: 'GCO', curtain: 'PCT', terrain: 'TER', anot: 'ANO' }[el.cls];
+    const pref = { wall: 'PAR', slab: 'LAJ', object: 'OBJ', mesh: 'MAL', mass: 'FOR', column: 'PIL', beam: 'VIG', zone: 'AMB', section: 'COR', dim: 'COT', roof: 'COB', stair: 'ESC', railing: 'GCO', curtain: 'PCT', terrain: 'TER', anot: 'ANO', skylight: 'CLA', guia: 'GUI' }[el.cls];
     const novo = JSON.parse(JSON.stringify(el));
     novo.id = modelo.novoId(pref);
     transformar(novo, f, ang, esp);
@@ -326,4 +327,20 @@ export function reconhecer(modelo, d, id, pos) {
   delete d.elements[id];
   if (nome && d.elements[novo]) d.elements[novo].name = nome;
   return { id: novo, tipo: c.tipo, medidas: c };
+}
+
+// escala (como a Escala do SketchUp): os pontos se afastam da base pelo fator; formas também crescem na altura.
+// Espessuras e seções vêm dos tipos e não mudam.
+export function escalar(d, ids, base, k) {
+  const f = (p) => [base[0] + (p[0] - base[0]) * k, base[1] + (p[1] - base[1]) * k];
+  for (const id of ids) {
+    const el = d.elements[id];
+    if (!el || el.cls === 'opening') continue;
+    transformar(el, f);
+    if (el.cls === 'mass') { el.h = r4((el.h || 0) * k); el.z = r4((el.z || 0) * k); }
+    if (el.cls === 'wall') el.bulge = r4((el.bulge || 0) * k);
+    if (el.cls === 'skylight') { el.w = r4(el.w * k); el.d = r4(el.d * k); }
+  }
+  // portas e janelas acompanham a parede escalada pela posição
+  for (const o of Object.values(d.elements)) if (o.cls === 'opening' && ids.includes(o.wall)) o.s = r4(o.s * k);
 }

@@ -256,9 +256,19 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 
 ---
 
+## EXERCÍCIO 23 · GUIAS, CLARABOIA E ELEVAÇÕES DA COZINHA (20 min)
+
+1. No exemplo, vá à Planta (F2). Use **Linha guia** para marcar dois eixos a 2,50 m das paredes externas.
+2. Ponha um **Pilar** no cruzamento das guias; o rótulo mostra "Cruzamento de guias".
+3. Faça uma **Cobertura** de duas águas e ponha duas **Claraboias** sobre ela. Gire uma com R.
+4. **Vista interna:** clique na cozinha e abra as quatro elevações em Navegador → Elevações interiores.
+5. **Escala:** desenhe uma Forma de 2 × 2 × 2 fora da casa, selecione-a e escale 150%. Confira 3 × 3 × 3 em Informações.
+6. Vista → Apagar as linhas guia do nível.
+
+---
+
 ### Próximos exercícios (com as próximas versões)
 - 0.3: forma livre e empurrar/puxar; pilares, vigas e ambientes; tipos.
 - 0.4: mapa de vistas, cortes, fachadas e cotas.
 - 0.5: caderno de pranchas e Projeto legal.
-- 0.6.4: vista interna, claraboia, linha guia e escala.
 - 0.7: fachada paramétrica com nós.

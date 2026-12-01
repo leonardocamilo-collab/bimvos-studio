@@ -54,6 +54,7 @@ export function comandos(app, ui) {
     foco: () => document.body.classList.toggle('foco'),
     fecharAbas: () => fecharOutras(app),
     tipos: () => dialogoTipos(ui),
+    apagarGuias: () => { const ids = app.modelo.elementos.filter((e) => e.cls === 'guia' && e.level === app.nivelAtualId).map((e) => e.id); if (!ids.length) { app.aviso('Nenhuma linha guia neste nível'); return; } app.modelo.operar('Apagar guias', (d) => ids.forEach((id) => delete d.elements[id])); app.aviso(`${ids.length} linha${ids.length > 1 ? 's' : ''} guia apagada${ids.length > 1 ? 's' : ''}`); },
   };
 }
 

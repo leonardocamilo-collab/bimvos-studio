@@ -7,7 +7,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const leitura = (rot, val) => `<div class="campo"><span>${rot}</span><span class="leitura">${esc(val)}</span></div>`;
 
 // ferramenta → classe do elemento
-export const FERR06 = { cobertura: 'roof', escada: 'stair', guarda: 'railing', cortina: 'curtain', terreno: 'terrain' };
+export const FERR06 = { cobertura: 'roof', escada: 'stair', guarda: 'railing', cortina: 'curtain', terreno: 'terrain', claraboia: 'skylight' };
 
 export const OPCOES06 = () => ({
   roof: { kind: 'quatro', slope: 30, beiral: 0.5, thickness: 0.12, offset: 0, material: 'M-TEL', lado: -1 },
@@ -15,6 +15,7 @@ export const OPCOES06 = () => ({
   railing: { kind: 'vidro', height: 1.1, offset: 0 },
   curtain: { type: 'PC-ALU50', height: null, offset: 0, mod: null, trav: null },
   terrain: { z: 0, zPonto: 0, equidistancia: 1 },
+  skylight: { w: 0.9, d: 0.9, rot: 0 },
 });
 
 // campos: [chave, rótulo, tipo ('num' | 'numVazio' | 'sel'), opções ou dica]
@@ -51,6 +52,7 @@ function campos(m, cls, kind) {
   if (cls === 'terrain') return [
     ['equidistancia', 'Curvas a cada (m)', 'num'],
   ];
+  if (cls === 'skylight') return [['w', 'Largura (m)', 'num'], ['d', 'Comprimento (m)', 'num'], ['rot', 'Rotação (°)', 'num']];
   if (cls === 'anot') {
     const k = kind;
     if (k === 'texto') return [['txt', 'Texto', 'txt', ''], ['tam', 'Altura (m)', 'num', '0,25 = 5 mm em 1:50'], ['rot', 'Rotação (°)', 'num']];
@@ -81,12 +83,13 @@ function lerCampo(box, pre, [k, , tipo]) {
   return isNaN(n) ? undefined : n;
 }
 
-const TITULO = { anot: ['Anotação', '2D'], roof: ['Cobertura', 'IfcRoof'], stair: ['Escada', 'IfcStair'], railing: ['Guarda-corpo', 'IfcRailing'], curtain: ['Parede cortina', 'IfcCurtainWall'], terrain: ['Terreno', 'IfcGeographicElement'] };
+const TITULO = { anot: ['Anotação', '2D'], skylight: ['Claraboia', 'IfcWindow · SKYLIGHT'], guia: ['Linha guia', 'apoio'], roof: ['Cobertura', 'IfcRoof'], stair: ['Escada', 'IfcStair'], railing: ['Guarda-corpo', 'IfcRailing'], curtain: ['Parede cortina', 'IfcCurtainWall'], terrain: ['Terreno', 'IfcGeographicElement'] };
 const DICA = {
   roof: 'Desenhe pelo contorno das paredes (R alterna retângulo/contorno). O beiral sai para fora e as águas sobem a partir da linha das paredes.',
   stair: 'Clique no pé e na direção da subida. Degraus calculados pelo desnível (Blondel). I reta · L · U · F vira.',
   railing: 'Clique em cada canto; Enter termina. Barras com vão de até 11 cm.',
   curtain: 'Clique no começo e em cada canto, como a parede. A grade segue o perfil.',
+  skylight: 'Clique sobre uma cobertura (a claraboia segue a água) ou uma laje (que ganha o furo). R gira 90°.',
   terrain: 'Desenhe o contorno do lote. Depois dê a cota de cada canto e acrescente pontos cotados.',
 };
 
@@ -107,6 +110,7 @@ function quantidades(m, e, g) {
     leitura('Blondel (2e + p)', `${fmt(g.blondel * 100, 1)} cm ${g.ok ? '✓' : '· fora de 63–65'}`), leitura('Comprimento', fmt(g.comprimento) + ' m'), leitura('Desnível', fmt(g.H) + ' m'), leitura('Projeção', fmt(g.area) + ' m²'));
   if (e.cls === 'railing') q.push(leitura('Comprimento', fmt(g.L) + ' m'), leitura('Altura', fmt(g.H) + ' m'));
   if (e.cls === 'curtain') q.push(leitura('Área', fmt(g.area) + ' m²'), leitura('Painéis de vidro', String(g.paineis)), leitura('Montantes', `${g.montantes} · ${fmt(g.perfilM)} m`), leitura('Travessas', `${g.travessas} · ${fmt(g.perfilT)} m`));
+  if (e.cls === 'skylight') q.push(leitura('Área de luz', fmt(g.area) + ' m²'), leitura('Sobre', m.el(e.host) ? (m.el(e.host).cls === 'roof' ? 'cobertura' : 'laje') : '—'));
   if (e.cls === 'terrain') q.push(leitura('Área do lote', fmt(g.area) + ' m²'), leitura('Superfície', fmt(g.areaSuperficie) + ' m²'), leitura('Cotas', `${fmt(g.zMin)} a ${fmt(g.zMax)} m`),
     leitura('Volume acima de 0', fmt(g.volume, 1) + ' m³'), leitura('Triângulos', String(g.triangulos)));
   return '<div class="grupo"><div class="grupo-tit">QUANTIDADES</div>' + q.join('') + '</div>';

@@ -43,11 +43,11 @@ As seções seguem a Toolbox do ArchiCAD. Cada seção mostra as ferramentas pro
 | Seção | Referência | Prontas | Previstas |
 |---|---|---|---|
 | Seleção | todos | Seta (V), Medir (T) | — |
-| Modelagem | ArchiCAD, Revit | Parede (W), Laje (S), Pilar (I), Viga (G), Porta (D), Janela (J), Objeto (O), Cobertura (A), Escada, Guarda-corpo, Parede cortina, Abertura (parede e laje), Terreno, Ambiente (Z) | Claraboia 0.6.4, Luminária 0.7 |
-| Desenho livre | SketchUp, Morph | Forma (R/L/C), Empurrar/Puxar (U) | Escala 0.6.4, Siga-me 0.7 |
-| Ponto de vista | ArchiCAD | Corte (N), Elevação, Câmera | Vista interna 0.6.4, Detalhe 0.7 |
+| Modelagem | ArchiCAD, Revit | Parede (W), Laje (S), Pilar (I), Viga (G), Porta (D), Janela (J), Objeto (O), Cobertura (A), Escada, Guarda-corpo, Parede cortina, Abertura (parede e laje), Claraboia, Terreno, Ambiente (Z) | Luminária 0.7 |
+| Desenho livre | SketchUp, Morph | Forma (R/L/C), Empurrar/Puxar (U), Escala | Siga-me 0.7 |
+| Ponto de vista | ArchiCAD | Corte (N), Elevação, Vista interna, Câmera | Detalhe 0.7 |
 | Documentação | ArchiCAD | Cota (H), Cota de nível, Cota radial, Cota de ângulo, Texto, Etiqueta | — |
-| Eixos e guias | SketchUp | Eixo de trabalho (Y) | Linha guia 0.6.4, Sistema de grelha 0.7 |
+| Eixos e guias | SketchUp | Eixo de trabalho (Y), Linha guia | Sistema de grelha 0.7 |
 | Paramétrico | Grasshopper, Rhino | — | Nós paramétricos e Superfície NURBS: 0.7 |
 
 A barra de edição fica à direita da barra de informações e acende quando há algo selecionado. As ferramentas de edição não ficam na caixa, porque agem sobre o que já existe.
@@ -81,6 +81,7 @@ js/
   ui/paineis06.js      os painéis de Informações deles (e das anotações), descritos por campos
   anotacoes.js         cota de nível, texto, etiqueta, cota radial e de ângulo: desenho para a tela e o PDF
   ferramentasDocumentacao.js  as ferramentas dessas anotações e a Câmera
+  ferramentasAuxiliares.js    Vista interna, Claraboia, Linha guia e Escala
   model.js             documento, classes, tipos, camadas, materiais
   geom.js · objetos.js · edicao.js · ambientes.js · vistas.js · sol.js
   renderer.js          WebGL2: 3D, planta, corte, sombras

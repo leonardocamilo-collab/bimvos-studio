@@ -376,3 +376,34 @@ export function geometriaTerreno(modelo, t) {
   return { solid, plan, pegada: borda, area, areaSuperficie: area3, volume: vol, triangulos: tris.length, zMin: Math.min(...zs), zMax: z1, curvas: new Set(curvas).size, z0: zmin, z1: zb + z1,
     zEm: (p) => { for (const tr of tris) { const [a, b, c] = tr.map((k) => todos[k]); const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); const l1 = ((b[1] - c[1]) * (p[0] - c[0]) + (c[0] - b[0]) * (p[1] - c[1])) / d, l2 = ((c[1] - a[1]) * (p[0] - c[0]) + (a[0] - c[0]) * (p[1] - c[1])) / d, l3 = 1 - l1 - l2; if (l1 >= -1e-9 && l2 >= -1e-9 && l3 >= -1e-9) return zb + l1 * a[2] + l2 * b[2] + l3 * c[2]; } return null; } };
 }
+
+// =====================================================================
+// CLARABOIA: sobre uma cobertura (segue a água) ou uma laje (que ganha o furo); caixilho de 15 cm e vidro
+// =====================================================================
+export function cantosClaraboia(s) {
+  const r = ((s.rot || 0) * Math.PI) / 180, u = [Math.cos(r), Math.sin(r)], n = v2.perp(u), w = (s.w ?? 0.9) / 2, d = (s.d ?? 0.9) / 2;
+  return [[-w, -d], [w, -d], [w, d], [-w, d]].map(([x, y]) => v2.add(s.p, v2.add(v2.mul(u, x), v2.mul(n, y))));
+}
+export function geometriaClaraboia(modelo, s) {
+  const host = modelo.el(s.host);
+  const cs = cantosClaraboia(s);
+  let zEm;
+  if (host?.cls === 'roof') { const g = geometriaCobertura(modelo, host); zEm = g ? g.zEm : () => modelo.topoNivel(s.level); }
+  else if (host?.cls === 'slab') { const z = modelo.nivel(host.level).elevation + (host.offset || 0); zEm = () => z; }
+  else { const z = modelo.topoNivel(s.level); zEm = () => z; }
+  const zs = cs.map(zEm), curb = 0.15, aro = 0.06;
+  const solid = new MalhaBuilder(), glass = new MalhaBuilder();
+  // caixilho: anel entre o contorno e o contorno recuado, da água até 15 cm acima
+  const c = s.p, dentro = cs.map((q) => v2.add(q, v2.mul(v2.norm(v2.sub(c, q)), aro * Math.SQRT2)));
+  const zi = dentro.map(zEm);
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    const A = [...cs[i], zs[i] - 0.02], B = [...cs[j], zs[j] - 0.02], A2 = [...cs[i], zs[i] + curb], B2 = [...cs[j], zs[j] + curb];
+    const a = [...dentro[i], zi[i] - 0.02], b = [...dentro[j], zi[j] - 0.02], a2 = [...dentro[i], zi[i] + curb], b2 = [...dentro[j], zi[j] + curb];
+    solid.poly([A, B, B2, A2]); solid.poly([b, a, a2, b2]); solid.poly([A2, B2, b2, a2]); solid.poly([a, b, B, A]);
+  }
+  glass.poly(dentro.map((q, i) => [q[0], q[1], zi[i] + curb - 0.01]));
+  glass.poly([...dentro].reverse().map((q, k) => { const i = 3 - k; return [q[0], q[1], zi[i] + curb - 0.02]; }));
+  const plan = [...cs.map((q, i) => [q, cs[(i + 1) % 4]]), ...dentro.map((q, i) => [q, dentro[(i + 1) % 4]]), [dentro[0], dentro[2]], [dentro[1], dentro[3]]];
+  return { solid: solid.finalizar(40), glass: glass.finalizar(40), plan, pegada: cs, area: (s.w ?? 0.9) * (s.d ?? 0.9), z0: Math.min(...zs) - 0.02, z1: Math.max(...zs) + curb };
+}

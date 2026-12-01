@@ -1,6 +1,6 @@
 # MANUAL DE USO · BIMVOS STUDIO
 
-> Versão do manual: 0.6.3 · 30/11/2026 · acompanha o BIMVOS Studio 0.6.3 (protótipo)
+> Versão do manual: 0.6.4 · 30/11/2026 · acompanha o BIMVOS Studio 0.6.4 (protótipo)
 
 O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você desenha como num croqui, e cada traço já é informação: o tipo da parede, o material, a área, o volume, a porta com sua medida. Dessa informação saem a planta, os quantitativos e o arquivo IFC.
 
@@ -229,6 +229,20 @@ No Navegador, aba Pranchas, há quatro mestres: A4 vertical, A3, A2 e A1 horizon
 - **O que o mestre define:** o formato e o carimbo (escritório, linha de baixo, responsável técnico, registro no CAU ou CREA e proprietário).
 - **Alcance:** mudar o mestre muda todas as pranchas que o usam.
 - **Na prancha:** em Informações, troque a **Prancha-modelo**; o formato vem junto.
+
+## 4b5. VISTA INTERNA, CLARABOIA, LINHA GUIA E ESCALA
+
+- **Vista interna** (Ponto de vista): clique dentro de um ambiente e saem as **quatro elevações interiores** das paredes dele, nomeadas pelo norte do projeto ("Sala · parede Norte"). Ficam em Navegador → Projeto → Elevações interiores, enquadradas no ambiente e com o símbolo no centro da planta. Como no corte, o que está ao lado do ambiente também aparece; o recorte lateral chega numa próxima versão.
+- **Claraboia** (Modelagem): clique sobre uma **cobertura**, e ela segue a água; ou sobre uma **laje** do nível de cima, que ganha o furo sozinha. Largura, comprimento e rotação ficam em Informações (R gira 90°). No IFC sai como IfcWindow do tipo SKYLIGHT.
+- **Linha guia** (Eixos e guias), como a fita métrica do SketchUp e as linhas guia do ArchiCAD:
+  - clique em dois pontos, ou num ponto e digite o ângulo;
+  - a guia é infinita e tracejada;
+  - os encaixes passam a usar o **cruzamento de guias**, o **cruzamento da guia com uma parede** e a própria guia ("Na guia");
+  - Vista → Apagar as linhas guia do nível.
+- **Escala** (Desenho livre), como a do SketchUp:
+  - selecione, escolha Escala e clique no ponto-base;
+  - digite o fator (2, 0,5 ou 150%), ou clique num ponto de referência e digite o novo comprimento;
+  - as posições e as formas crescem; portas e janelas acompanham a parede; espessuras e seções continuam as dos tipos.
 
 ## 4c. VISTAS: MAPA DO PROJETO, CORTES, FACHADAS E COTAS
 
