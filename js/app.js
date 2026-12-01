@@ -33,6 +33,7 @@ import { simboloCamera } from './ferramentasDocumentacao.js';
 import { simboloInterna, segmentosGuia } from './ferramentasAuxiliares.js';
 import { desenharAbas, fecharOutras } from './ui/abas.js';
 import { abrirInicio, CHAVE_MINI } from './ui/inicio.js';
+import { cotarPlanta, ambientesAutomaticos } from './documentar.js';
 const CHAVE_LOCAL = 'bimvos-studio:projeto';
 
 class App {
@@ -770,9 +771,22 @@ class App {
     return mapa;
   }
 
+  // documentação automática: cotas externas e ambientes, em todos os níveis com paredes (ou só no atual)
+  documentarAuto(oque = { cotas: true, ambientes: true }, soAtual = false) {
+    const m = this.modelo, conta = { cotas: 0, ambientes: 0 };
+    const niveis = m.doc.levels.filter((l) => (!soAtual || l.id === this.nivelAtualId) && m.paredes(l.id).length);
+    if (!niveis.length) { this.aviso('Modele as paredes antes'); return conta; }
+    if (oque.ambientes) m.operar('Ambientes automáticos', (d) => { for (const l of niveis) conta.ambientes += ambientesAutomaticos(m, this.geos, d, l.id).length; });
+    if (oque.cotas) m.operar('Cotar planta', (d) => { for (const l of niveis) conta.cotas += cotarPlanta(m, this.geos, d, l.id).length; });
+    return conta;
+  }
+  cotarPlantaAuto() { const c = this.documentarAuto({ cotas: true }, true); if (c.cotas) this.aviso(`Planta cotada: ${c.cotas} cotas externas (refeitas a cada vez)`); }
+  ambientesAuto() { const c = this.documentarAuto({ ambientes: true }, true); this.aviso(c.ambientes ? `${c.ambientes} ambiente(s) criado(s), com nome pelo mobiliário` : 'Nenhum ambiente fechado novo'); }
+
   projetoLegal() {
     const m = this.modelo;
     if (!m.paredes().length) { this.aviso('Modele as paredes antes de montar o Projeto legal'); return; }
+    this.documentarAuto();
     const secs = this.secoes();
     const folhas = montarProjetoLegal(m, this.geos, secs, (id) => this.medidasCorte(id) || { larguraM: 10, alturaM: 4 });
     const falsas = this.imagensFalsas(folhas);

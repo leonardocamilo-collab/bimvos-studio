@@ -188,6 +188,12 @@ Ficam no grupo **Construção** da caixa de ferramentas e no menu **Criar**. Ant
   - IfcCurtainWall;
   - terreno como IfcGeographicElement (IFC 4 e 4.3) ou proxy (2x3), dentro do IfcSite.
 
+## 4b2b. DOCUMENTAÇÃO AUTOMÁTICA
+
+- **Documentação → Cotar a planta (cotas externas):** cota as quatro fachadas do nível atual. Primeira linha: cantos, vãos e paredes internas; segunda: total. Rode de novo depois de mudar o projeto: as cotas automáticas são refeitas. Cotas feitas à mão não são tocadas.
+- **Documentação → Criar ambientes automaticamente:** cria um ambiente em cada espaço fechado do nível, com nome pelo mobiliário. Depois ajuste nome, número e piso em Informações.
+- **Montar Projeto legal** faz as duas coisas sozinho em todos os níveis.
+
 ## 4b3. DOCUMENTAÇÃO E PONTO DE VISTA: ANOTAÇÕES, ELEVAÇÃO, CÂMERA E AXONOMETRIA
 
 As anotações ficam na planta do nível (camada Cotas e cortes) e saem no PDF. Selecione com um clique sobre a linha ou o texto; Informações mostra o que dá para mudar.

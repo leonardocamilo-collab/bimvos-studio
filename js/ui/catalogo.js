@@ -100,6 +100,7 @@ export const MENUS = [
   { id: 'documentar', nome: 'Documentação', itens: [
     ...ferramentasDe('vista'), '-', ...ferramentasDe('documentacao'), '-',
     ['planoCorte', 'Plano de corte em planta…'], ['novaFolha', 'Nova prancha'], ['salvarVistaPrancha', 'Salvar vista e pôr na prancha'], ['projetoLegal', 'Montar Projeto legal'], '-',
+    ['cotarPlanta', 'Cotar a planta (cotas externas)'], ['ambientesAuto', 'Criar ambientes automaticamente'], '-',
     ['quadroAreas', 'Quadro de áreas'], ['quadroEsquadrias', 'Quadro de esquadrias'], ['estatisticas', 'Estatísticas do projeto'], '-',
     ['publicar', 'Publicar…'],
   ] },

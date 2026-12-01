@@ -282,8 +282,20 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 
 ---
 
+## EXERCÍCIO 25 · PLANTA COTADA EM UM CLIQUE (10 min)
+
+1. Abra o exemplo, na planta do Térreo.
+2. Documentação → **Criar ambientes automaticamente**. Confira os nomes: Banheiro, Dormitório, Cozinha integrada, Estar e jantar.
+3. Documentação → **Cotar a planta**. Some as parciais do sul: dão 10,19, a total.
+4. Mova a janela da fachada sul 50 cm e rode Cotar a planta de novo.
+5. Documentação → **Montar Projeto legal** e publique o PDF.
+
+**Confira:** o quadro de áreas soma 69,22 m² de área útil; a área construída continua 78,36 m².
+
+---
+
 ### Próximos exercícios (com as próximas versões)
 - 0.3: forma livre e empurrar/puxar; pilares, vigas e ambientes; tipos.
 - 0.4: mapa de vistas, cortes, fachadas e cotas.
 - 0.5: caderno de pranchas e Projeto legal.
-- 0.7.1: importar Rhino (.3dm), Siga-me, Sistema de grelha e o painel de licenças.
+- 0.7.2: Sistema de grelha (eixos com bolhas), Siga-me, cotas de altura no corte e o painel de licenças.

@@ -79,6 +79,7 @@ js/
   ferramentasConstrucao.js  Cobertura, Escada, Guarda-corpo, Parede cortina, Terreno
   construcao.js        geometria desses cinco (águas, lances e Blondel, grade, Delaunay e curvas de nível)
   ui/paineis06.js      os painéis de Informações deles (e das anotações), descritos por campos
+  documentar.js        documentação automática: cotarPlanta (correntes externas) e ambientesAutomaticos
   anotacoes.js         cota de nível, texto, etiqueta, cota radial e de ângulo: desenho para a tela e o PDF
   ferramentasDocumentacao.js  as ferramentas dessas anotações e a Câmera
   ferramentasAuxiliares.js    Vista interna, Claraboia, Linha guia, Escala, NURBS e Nós

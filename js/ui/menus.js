@@ -39,7 +39,7 @@ export function comandos(app, ui) {
     enquadrar: () => (app.renderer.modo === 'corte' ? app.renderer.enquadrarCorte(app.caixa()) : app.enquadrar()),
     sol: () => app.ligarSol(!app.renderer.sol.ativo), salvarVista: () => app.salvarVista(),
 
-    novaFolha: () => app.novaFolha(), projetoLegal: () => app.projetoLegal(), publicar: () => app.publicarCaderno(),
+    novaFolha: () => app.novaFolha(), projetoLegal: () => app.projetoLegal(), cotarPlanta: () => app.cotarPlantaAuto(), ambientesAuto: () => app.ambientesAuto(), publicar: () => app.publicarCaderno(),
     quadroAreas: () => ui.dialogoQuadro('areas'), quadroEsquadrias: () => ui.dialogoQuadro('esquadrias'), estatisticas: () => ui.dialogoQuadro('legal'),
     local: () => ui.dialogoProjeto(), materiais: () => ui.dialogoMateriais(),
     eixoReset: () => app.modelo.operar('Eixo de trabalho', (d) => { d.workAxes = { origin: [0, 0], angle: 0 }; }),

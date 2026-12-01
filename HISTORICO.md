@@ -2,6 +2,16 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.7.1 · 30/11/2026 · Documentação automática: planta cotada e ambientes
+
+Por quê: a auditoria do Projeto legal mostrou que a planta saía sem cotas e o quadro de áreas vazio quando o modelo não tinha ambientes.
+- **Documentação → Cotar a planta:** correntes externas nas quatro fachadas (cantos, vãos das esquadrias, faces das paredes internas que chegam na fachada) e a total, a 0,90 m e 1,45 m da face. As cotas levam `auto: true` e são refeitas a cada vez, sem duplicar.
+- **Documentação → Criar ambientes automaticamente:** varre a área construída, acha cada espaço fechado por paredes e pilares e cria o ambiente; o nome vem do mobiliário (bacia/box → Banheiro, fogão/geladeira → Cozinha, cama → Dormitório, sofá + mesa → Estar e jantar). Não repete ambientes existentes.
+- **Projeto legal** roda as duas antes de montar as pranchas: a planta sai cotada e o quadro de áreas preenchido.
+- Verificado: o "m²" no PDF está certo (WinAnsi \262); o que parecia falha era o rasterizador de teste.
+- Módulo novo `js/documentar.js`; teste `test/documentar.test.js` (11 verificações, 264 no total).
+- Fica para a próxima: cotas de altura no corte (o corte ainda é imagem), planta de cobertura e de situação.
+
 ## 0.7.0 · 30/11/2026 · Paramétrico: superfície NURBS e nós (fachada paramétrica)
 
 Pedido do Leonardo: seguir para a 0.7, o lado Grasshopper e Rhino do Studio.
