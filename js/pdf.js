@@ -5,6 +5,8 @@ import { caminho } from './geom.js';
 import { pontoRotulo } from './ambientes.js';
 import { resolverCota, desenhoCota, camCorte } from './vistas.js';
 import { desenhoAnotacao } from './anotacoes.js';
+import { desenhoGrelha, R_BOLHA } from './grelha.js';
+import { TEXTO_MARCA } from './licenca.js';
 
 export const FORMATOS = { A4: [297, 210], A4V: [210, 297], A3: [420, 297], A2: [594, 420], A1: [841, 594] };
 export const NOME_FORMATO = { A4: 'A4 horizontal', A4V: 'A4 vertical', A3: 'A3 horizontal', A2: 'A2 horizontal', A1: 'A1 horizontal' };
@@ -47,6 +49,9 @@ function carimbo(modelo, op, W, H, conteudo, esc, num, total) {
   c.push('0 g 0 G');
   lw(0.5); c.push(`${mm(m)} ${mm(m)} ${mm(W - 2 * m)} ${mm(H - 2 * m)} re S`);
   const cx0 = W - m - carW, cy0 = m;
+  // marca da licença educacional (fica no arquivo para sempre, como no ArchiCAD Education)
+  const edu = modelo.doc.project?.educacional;
+  if (edu) { c.push('0.35 g'); tx(m + 2, m - 4.2, 2.2, `${TEXTO_MARCA}${edu.instituicao ? ' · ' + String(edu.instituicao).toUpperCase().slice(0, 50) : ''}`, true); c.push('0 g'); }
   lw(0.35); c.push(`${mm(cx0)} ${mm(cy0)} ${mm(carW)} ${mm(carH)} re S`);
   lw(0.18);
   c.push(`${mm(cx0)} ${mm(cy0 + 22)} m ${mm(cx0 + carW)} ${mm(cy0 + 22)} l S`);
@@ -88,6 +93,7 @@ export function limitesPlanta(modelo, geos, nivelId) {
     if ((e.cls === 'slab' || e.cls === 'mass' || e.cls === 'zone') && e.pts) e.pts.forEach(amplia);
     if ((e.cls === 'object' || e.cls === 'column') && g) g.pegada.forEach(amplia);
   }
+  for (const gr of modelo.elementos.filter((e) => e.cls === 'grid' && modelo.visivel(e))) for (const t of desenhoGrelha(gr).textos) { amplia([t.p[0] - R_BOLHA, t.p[1] - R_BOLHA]); amplia([t.p[0] + R_BOLHA, t.p[1] + R_BOLHA]); }
   if (!isFinite(mn[0])) { mn = [0, 0]; mx = [10, 10]; }
   return { mn, mx };
 }
@@ -144,6 +150,18 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc) {
   for (const e of els.filter((x) => x.cls === 'mass')) poli(e.pts, 'S');
   lw(0.13); cor(0.25);
   for (const e of els.filter((x) => x.cls === 'object')) { const g = geos.get(e.id); if (g) for (const [a, b] of g.plan) linha(a, b); }
+  lw(0.18); cor(0.15);
+  for (const e of els.filter((x) => x.cls === 'sweep')) { const g = geos.get(e.id); if (g) for (const [a, b] of g.plan) linha(a, b); }
+  // grelha estrutural (todos os níveis): traço-ponto fino e bolhas com o nome
+  for (const gr of modelo.elementos.filter((x) => x.cls === 'grid' && modelo.visivel(x))) {
+    const dg = desenhoGrelha(gr);
+    cor(0.2); lw(0.13);
+    for (const [a, b] of dg.tracos) linha(a, b);
+    lw(0.25);
+    for (const [a, b] of dg.bolhas) linha(a, b);
+    c.push('0 g');
+    for (const t of dg.textos) { const tam = Math.min(3.5, Math.max(1.8, R_BOLHA * k * 0.9)), w = String(t.txt).length * tam * 0.3; tx(ox + (t.p[0] - cx) * k - w, oy + (t.p[1] - cy) * k - tam * 0.36, tam, t.txt, true); }
+  }
 
   // cotas (presas ao modelo) e linhas de corte
   const azul = '0.04 0.36 0.71';
@@ -243,6 +261,27 @@ function desenharImagem(c, img, x0, y0, nome) {
     texto(c, x0 + wmm + 7, y - 2.6, 2.2, `${l.cota >= 0 ? '+' : ''}${l.cota.toFixed(2).replace('.', ',')}`);
   }
   c.push('[] 0 d 0 g 0 G');
+  // cotas de altura: corrente geral à esquerda e, em cada esquadria cortada, peitoril · altura · verga
+  if (img.alturas) {
+    const Y = (z) => y0 + (z - img.z0) * k;
+    const xg = x0 - 4;
+    const corrente = (x, zs, txtEsq) => {
+      const ys = zs.map(Y).filter((y) => y >= y0 - 0.5 && y <= y0 + hmm + 0.5);
+      if (ys.length < 2) return;
+      c.push(`${n2(0.13 * PT)} w ${mmPt(x)} ${mmPt(ys[0] - 1)} m ${mmPt(x)} ${mmPt(ys[ys.length - 1] + 1)} l S`);
+      for (const y of ys) c.push(`${mmPt(x - 0.8)} ${mmPt(y - 0.8)} m ${mmPt(x + 0.8)} ${mmPt(y + 0.8)} l S ${mmPt(x - 1.4)} ${mmPt(y)} m ${mmPt(x + 1.4)} ${mmPt(y)} l S`);
+      for (let i = 0; i + 1 < ys.length; i++) {
+        const v = ((ys[i + 1] - ys[i]) / k).toFixed(2).replace('.', ','), tam = 2, w = v.length * tam * 0.28;
+        if (ys[i + 1] - ys[i] < tam * 0.9) continue;
+        const tx = txtEsq ? x - 0.7 : x + 2.4, ty = (ys[i] + ys[i + 1]) / 2 - w / 2;
+        c.push(`BT /F1 ${n2(tam * PT)} Tf 0 1 -1 0 ${mmPt(tx)} ${mmPt(ty)} Tm ${pdfTexto(v)} Tj ET`);
+      }
+    };
+    c.push('0.04 0.36 0.71 RG 0.04 0.36 0.71 rg');
+    corrente(xg, img.alturas.geral, true);
+    for (const ab of img.alturas.aberturas) { const xa = x0 + (ab.s - img.s0) * k, fora = xa > x0 + wmm / 2; corrente(xa + (fora ? 3 : -3), ab.zs, !fora); }
+    c.push('0 g 0 G');
+  }
   return { w: wmm + 26, h: hmm };
 }
 

@@ -294,8 +294,21 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 
 ---
 
+## EXERCÍCIO 26 · GRELHA, PLATIBANDA E CORTE COTADO (20 min)
+
+1. Abra o exemplo. Eixos e guias → **Grelha**. Confira: x 5,60 · 2,30 · 2,10 e y 3,60 · 3,90. Crie sem pilares.
+2. Passe o mouse num cruzamento: o encaixe diz "Eixo 2-B".
+3. Selecione a laje do Pavimento 1. **Siga-me** com perfil Platibanda, 0,15 × 0,90, lado por dentro. Veja em 3D.
+4. Crie os ambientes automaticamente, selecione os quatro e faça o rodapé com Siga-me (perfil Rodapé).
+5. Desenhe um corte em x = 5 e monte o Projeto legal. No corte, leia peitoril 1,00, janela 1,20 e 0,68 até o topo.
+6. Exporte o IFC 4 e encontre o IfcGrid com 7 IfcGridAxis.
+
+**Confira:** o quantitativo traz a platibanda em metros lineares e o rodapé por ambiente.
+
+---
+
 ### Próximos exercícios (com as próximas versões)
 - 0.3: forma livre e empurrar/puxar; pilares, vigas e ambientes; tipos.
 - 0.4: mapa de vistas, cortes, fachadas e cotas.
 - 0.5: caderno de pranchas e Projeto legal.
-- 0.7.2: Sistema de grelha (eixos com bolhas), Siga-me, cotas de altura no corte e o painel de licenças.
+- 0.7.3: planta de cobertura e de situação, corte com hachura vetorial, Luminária e Detalhe.

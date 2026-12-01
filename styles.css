@@ -250,6 +250,8 @@ html, body {
 .lista.mapa li.grupo-mapa:hover { background: transparent; }
 .rot-cota { position: absolute; font-size: 10.5px; font-weight: 600; color: #0b5bb5; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px #fff, 0 0 3px #fff; white-space: nowrap; }
 .rot-cota.sel { color: #3d6b00; }
+.rot-eixo { position: absolute; transform: translate(-50%, -50%); font-weight: 700; color: #1b1a1a; line-height: 1; pointer-events: none; }
+.rot-eixo.sel { color: #5a7d00; }
 .rot-corte { position: absolute; transform: translate(-50%, -150%); font-size: 12px; font-weight: 700; color: #0b5bb5; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
 .rot-nivel { position: absolute; transform: translate(6px, -100%); display: flex; gap: 6px; font-size: 11px; color: #0b5bb5; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
 .rot-nivel span { font-variant-numeric: tabular-nums; }
@@ -665,3 +667,9 @@ svg .f { fill: currentColor; stroke: none; }
 .nos-info { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .nos-topo .botao { flex: none; }
 body.com-nos .bussola { display: none; }
+
+/* licenças: abas dentro do diálogo */
+.abas-dlg { display: flex; gap: 4px; margin: 4px 0 12px; padding: 3px; background: #f1f1ee; border-radius: 9px; }
+.abas-dlg button { flex: 1; border: 0; background: transparent; padding: 6px 8px; border-radius: 7px; font: inherit; font-size: 12px; color: #313329; cursor: pointer; }
+.abas-dlg button.ativo { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); font-weight: 600; }
+.sub.erro { color: #d70015; min-height: 1em; }

@@ -233,3 +233,68 @@ export class Nos {
   }
   mover() {} baixar() {} valor() {}
 }
+
+// ---------- Sistema de grelha: abre o diálogo (espaçamentos, nomes, ângulo, origem) ----------
+export class Grelha {
+  constructor(app) { this.app = app; }
+  ativar() { setTimeout(() => this.app.ferramentas.usar('selecionar'), 0); this.app.ui.dialogoGrelha(); }
+}
+
+// ---------- Siga-me: perfil varrido por um caminho (contorno de um elemento selecionado ou pontos clicados) ----------
+export class SigaMe {
+  constructor(app) { this.app = app; this.pts = []; }
+  ativar() {
+    const app = this.app, m = app.modelo, o = app.opcoes06.sweep;
+    this.pts = [];
+    const sel = [...app.selecao].map((id) => m.el(id)).filter((e) => e && ['mass', 'slab', 'roof', 'zone', 'railing', 'guia', 'sweep'].includes(e.cls) && (e.pts || e.caminho || e.a));
+    if (sel.length) {
+      const ids = m.operar('Siga-me', (d) => sel.map((e) => {
+        let caminho, fechado = true, z = o.z || 0;
+        if (e.cls === 'railing') { caminho = e.pts; fechado = false; }
+        else if (e.cls === 'guia') { caminho = [e.a, e.b]; fechado = false; }
+        else if (e.cls === 'sweep') { caminho = e.caminho; fechado = e.fechado; }
+        else caminho = e.pts;
+        if (e.cls === 'mass') z += (e.z || 0) + Math.max(0, e.h || 0);
+        if (e.cls === 'slab') z += e.offset || 0;
+        const lado = o.lado; // por dentro: platibanda sobre a borda da laje, rodapé dentro do ambiente
+        return m.criarVarredura(d, caminho, { level: e.level, fechado, z, kind: o.kind, w: o.w, h: o.h, lado, material: o.material });
+      }));
+      app.aviso(`Siga-me: ${ids.length} peça${ids.length > 1 ? 's' : ''} (${o.kind}) pelo contorno`);
+      app.selecao = new Set(ids); app.selecionar(null, true);
+      setTimeout(() => app.ferramentas.usar('selecionar'), 0);
+      return;
+    }
+    paraPlanta(app);
+    app.dica('Siga-me: clique os pontos do caminho · clique no primeiro para fechar · Enter termina aberto · ou selecione uma forma, laje, cobertura ou ambiente antes');
+  }
+  desativar() { this.pts = []; this.app.temp([]); }
+  mover(ev) {
+    const e = encaixar(this.app, ev.x, ev.y, this.pts[this.pts.length - 1]);
+    if (!e) return;
+    const g = marcarEncaixe(this.app, e), z = e.z;
+    const P = [...this.pts, e.p];
+    if (P.length > 1) g.push({ segs: P.slice(1).map((q, i) => [L3(P[i], z), L3(q, z)]), cor: AZUL });
+    this.app.temp(g, e);
+  }
+  baixar(ev) {
+    const e = encaixar(this.app, ev.x, ev.y, this.pts[this.pts.length - 1]);
+    if (!e) return;
+    if (this.pts.length > 2 && v2.dist(e.p, this.pts[0]) < 0.05) { this.criar(true); return; }
+    if (this.pts.length && v2.dist(e.p, this.pts[this.pts.length - 1]) < 0.01) return;
+    this.pts.push(e.p);
+  }
+  criar(fechado) {
+    if (this.pts.length < 2) return;
+    const app = this.app, m = app.modelo, o = app.opcoes06.sweep, pts = this.pts;
+    const id = m.operar('Siga-me', (d) => m.criarVarredura(d, pts, { level: app.nivelAtualId, fechado, z: o.z || 0, kind: o.kind, w: o.w, h: o.h, lado: o.lado, material: o.material }));
+    this.pts = []; app.temp([]);
+    app.aviso(`Siga-me: ${fechado ? 'caminho fechado' : 'caminho aberto'}`);
+    return id;
+  }
+  tecla(e) {
+    if (e.key === 'Enter' && this.pts.length > 1) { this.criar(false); return true; }
+    if (e.key === 'Escape' && this.pts.length) { this.pts = []; this.app.temp([]); return true; }
+    if (e.key === 'Backspace' && this.pts.length) { this.pts.pop(); return true; }
+    return false;
+  }
+}

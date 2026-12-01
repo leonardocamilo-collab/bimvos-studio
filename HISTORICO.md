@@ -2,6 +2,14 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.7.2 · 30/11/2026 · Grelha, Siga-me, cotas de altura no corte e licenças educacionais
+
+- **Sistema de grelha** (Eixos e guias → Grelha, `js/grelha.js`): espaçamentos em x (eixos 1, 2, 3…) e em y (A, B, C…), aceitando "4 4 3,5" e "3x4"; rotação, origem e avanço. Já abre preenchido pelos eixos das paredes do nível (ignorando eixos a menos de 1,20 m). Opção de pilares em todos os cruzamentos. A grelha vale para todos os níveis, os cruzamentos e os eixos viram encaixe ("Eixo 2-B", "No eixo 3"), os nomes se editam em Informações. PDF: traço-ponto e bolhas. IFC: IfcGrid com IfcGridAxis em representação FootPrint (IFC4: .RECTANGULAR.).
+- **Siga-me** (Desenho livre → Siga-me, `js/varredura.js`): um perfil varrido por um caminho com meia-esquadria nos cantos. Perfis: retângulo, rodapé, platibanda com rufo, cornija, calha em U, meio-fio, tubo. Com forma, laje, cobertura, ambiente, guarda-corpo ou guia selecionados, corre pelo contorno deles; sem seleção, clica-se o caminho (fecha no primeiro ponto, Enter deixa aberto). Lado por dentro ou por fora. Entra no quantitativo (comprimento, volume) e no IFC (proxy com o perfil).
+- **Cotas de altura no corte** (`cotasAltura` em `js/documentar.js`): corrente geral à esquerda (níveis, topo das paredes e lajes cortadas) e, em cada esquadria cortada pela linha, peitoril · altura · verga. Saem na prancha e no PDF.
+- **Licenças educacionais** (Ajuda → Licenças, `js/licenca.js`): aluno e professor por 12 meses, instituição até 31/12 com assentos; código EDU-A/P/I-XXXX-XXXX-CC com dígito de controle; o professor gera os códigos da turma e baixa o CSV. Como no ArchiCAD Education, todo projeto salvo, publicado ou exportado recebe a marca permanente "Licença educacional · uso não comercial" no rodapé das pranchas e no cabeçalho do IFC. Protótipo offline: a validação pelo servidor da BIMVOS vem com a versão online.
+- Teste novo `test/grelha.test.js` (34 verificações; 298 no total).
+
 ## 0.7.1 · 30/11/2026 · Documentação automática: planta cotada e ambientes
 
 Por quê: a auditoria do Projeto legal mostrou que a planta saía sem cotas e o quadro de áreas vazio quando o modelo não tinha ambientes.

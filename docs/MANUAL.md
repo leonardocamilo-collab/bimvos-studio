@@ -194,6 +194,14 @@ Ficam no grupo **Construção** da caixa de ferramentas e no menu **Criar**. Ant
 - **Documentação → Criar ambientes automaticamente:** cria um ambiente em cada espaço fechado do nível, com nome pelo mobiliário. Depois ajuste nome, número e piso em Informações.
 - **Montar Projeto legal** faz as duas coisas sozinho em todos os níveis.
 
+## 4b2c. GRELHA, SIGA-ME E COTAS DE ALTURA (0.7.2)
+
+- **Sistema de grelha:** Eixos e guias → Grelha. Confira os espaçamentos (vêm das paredes), escolha se quer pilares nos cruzamentos e crie. Selecione a grelha para renomear eixos ou "Refazer pelos espaçamentos…".
+- **Siga-me:** escolha o perfil em Informações (com a ferramenta ativa e nada selecionado). Selecione uma laje, forma, cobertura ou ambiente e chame Siga-me: o perfil corre pelo contorno. Sem seleção, clique o caminho.
+  - Platibanda: selecione a laje de cobertura, perfil Platibanda, lado "por dentro".
+  - Rodapé: selecione os ambientes, perfil Rodapé, lado "por dentro".
+- **Cotas de altura no corte:** automáticas em toda prancha de corte (sem passo extra).
+
 ## 4b3. DOCUMENTAÇÃO E PONTO DE VISTA: ANOTAÇÕES, ELEVAÇÃO, CÂMERA E AXONOMETRIA
 
 As anotações ficam na planta do nível (camada Cotas e cortes) e saem no PDF. Selecione com um clique sobre a linha ou o texto; Informações mostra o que dá para mudar.
@@ -430,3 +438,11 @@ O projeto também fica guardado no navegador e volta quando você abre a página
 | O | Objeto (R gira, F espelha) | | |
 | T | Medir | | |
 | Y | Eixo de trabalho | | |
+
+
+## LICENÇAS EDUCACIONAIS
+
+Ajuda → Licenças educacionais.
+- **Minha licença:** cole o código (EDU-…), nome, e-mail da instituição e curso. Aluno e professor valem 12 meses; instituição, até 31/12.
+- **Turma (professor):** com licença de professor ou instituição, gere os códigos dos alunos e baixe a lista em CSV.
+- **Regras:** só ensino e pesquisa. Projetos salvos, publicados ou exportados ficam marcados como educacionais para sempre (rodapé das pranchas e cabeçalho do IFC).

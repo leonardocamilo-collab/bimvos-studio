@@ -10,7 +10,8 @@ import { pontoRef, resolverCota, desenhoCota, camCorte } from './vistas.js';
 import { desenhoAnotacao } from './anotacoes.js';
 import { Cobertura, Escada, GuardaCorpo, Cortina, Terreno, varaMagica } from './ferramentasConstrucao.js';
 import { CotaNivel, Texto, Etiqueta, CotaRaio, CotaAngulo, Camera } from './ferramentasDocumentacao.js';
-import { VistaInterna, Claraboia, LinhaGuia, Escala, SuperficieNurbs, Nos, segmentosGuia } from './ferramentasAuxiliares.js';
+import { VistaInterna, Claraboia, LinhaGuia, Escala, SuperficieNurbs, Nos, segmentosGuia, Grelha, SigaMe } from './ferramentasAuxiliares.js';
+import { cruzamentosGrelha } from './grelha.js';
 import { copiar, moverElementos, girar, espelhar, paralela, estender, aparar, dividir, cortesNaParede, rotacao, reflexao } from './edicao.js';
 
 const TOL_PX = 12;
@@ -29,7 +30,7 @@ export class Ferramentas {
       pilar: new Pilar(app), viga: new Viga(app), ambiente: new Ambiente(app),
       corte: new Corte(app), cota: new Cota(app),
       elevacao: new Corte(app, 'fachada'), cotanivel: new CotaNivel(app), texto: new Texto(app), etiqueta: new Etiqueta(app), cotaraio: new CotaRaio(app), cotaangulo: new CotaAngulo(app), camera: new Camera(app),
-      vistainterna: new VistaInterna(app), claraboia: new Claraboia(app), guia: new LinhaGuia(app), escala: new Escala(app), nurbs: new SuperficieNurbs(app), nos: new Nos(app),
+      vistainterna: new VistaInterna(app), claraboia: new Claraboia(app), guia: new LinhaGuia(app), grelha: new Grelha(app), siga: new SigaMe(app), escala: new Escala(app), nurbs: new SuperficieNurbs(app), nos: new Nos(app),
       cobertura: new Cobertura(app), escada: new Escada(app), guarda: new GuardaCorpo(app), cortina: new Cortina(app), terreno: new Terreno(app),
     };
     this.lista.copiar = this.lista.mover; // copiar = mover com Ctrl
@@ -87,6 +88,8 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
   for (const x of app.modelo.elementos.filter((e) => ['roof', 'railing', 'terrain'].includes(e.cls) && e.level === nivel && app.modelo.visivel(e))) x.pts.forEach((q) => prop2(q, 'ponta', 'Canto', 2));
   for (const x of app.modelo.elementos.filter((e) => e.cls === 'curtain' && e.level === nivel && app.modelo.visivel(e))) { prop2(x.a, 'ponta', 'Ponta da cortina', 3); prop2(x.b, 'ponta', 'Ponta da cortina', 3); }
   for (const x of app.modelo.elementos.filter((e) => e.cls === 'stair' && e.level === nivel && app.modelo.visivel(e))) prop2(x.a, 'ponta', 'Pé da escada', 2);
+  // grelha: cruzamentos dos eixos (vale em todos os níveis)
+  for (const gr of app.modelo.elementos.filter((e) => e.cls === 'grid' && app.modelo.visivel(e))) for (const c of cruzamentosGrelha(gr)) prop2(c.p, 'ponta', `Eixo ${c.nome}`, 3);
   // linhas guia: cruzamentos entre guias e com os eixos das paredes
   const guias = app.modelo.elementos.filter((e) => e.cls === 'guia' && e.level === nivel && app.modelo.visivel(e));
   for (let i = 0; i < guias.length; i++) {
@@ -111,6 +114,10 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
     for (const g of guias) {
       const u = v2.norm(v2.sub(g.b, g.a)), q = v2.add(g.a, v2.mul(u, v2.dot(v2.sub(p, g.a), u))), d = dpx(q);
       if (d < TOL_PX * 0.8 && (!melhor || d < melhor.d)) melhor = { p: q, tipo: 'naParede', rotulo: 'Na guia', d, prio: 1 };
+    }
+    for (const gr of app.modelo.elementos.filter((e) => e.cls === 'grid' && app.modelo.visivel(e))) for (const ax of gr.eixos) {
+      const u = v2.norm(v2.sub(ax.b, ax.a)), q = v2.add(ax.a, v2.mul(u, v2.dot(v2.sub(p, ax.a), u))), d = dpx(q);
+      if (d < TOL_PX * 0.8 && (!melhor || d < melhor.d)) melhor = { p: q, tipo: 'naParede', rotulo: `No eixo ${ax.nome}`, d, prio: 1 };
     }
   }
   let eixo = null;
@@ -220,6 +227,7 @@ class Selecionar {
       if (!app.modelo.visivel(e) || app.modelo.travado(e)) continue;
       if (e.cls === 'section' && e.kind !== 'interna') testa(e.id, e.a, e.b);
       if (e.cls === 'guia' && e.level === app.nivelAtualId) { const [[p, q]] = segmentosGuia(e, false); testa(e.id, p, q); }
+      if (e.cls === 'grid') for (const ax of e.eixos) testa(e.id, ax.a, ax.b);
       if (e.cls === 'anot' && e.level === app.nivelAtualId) { const da = desenhoAnotacao(app.modelo, app.geos, e); for (const [p, q] of da.segs) testa(e.id, p, q); for (const tx of da.textos) testa(e.id, tx.p, [tx.p[0] + Math.cos(tx.ang) * 0.6, tx.p[1] + Math.sin(tx.ang) * 0.6]); }
       if (e.cls === 'dim' && e.level === app.nivelAtualId) { const [pa, pb] = resolverCota(app.modelo, e), dc = desenhoCota(pa, pb, e.off); if (dc) testa(e.id, dc.segs[0][0], dc.segs[0][1]); }
     }

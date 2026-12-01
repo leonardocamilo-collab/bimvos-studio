@@ -18,6 +18,8 @@ function transformar(el, f, ang = 0, esp = false) {
   else if (el.cls === 'column') { el.p = R2(f(el.p)); el.rot = norm360((esp ? -(el.rot || 0) : (el.rot || 0)) + (ang * 180) / Math.PI); }
   else if (el.cls === 'roof' || el.cls === 'railing') el.pts = el.pts.map((p) => R2(f(p)));
   else if (el.cls === 'terrain') { el.pts = el.pts.map((p) => [...R2(f(p)), p[2]]); el.pontos = (el.pontos || []).map((p) => [...R2(f(p)), p[2]]); }
+  else if (el.cls === 'sweep') { el.caminho = el.caminho.map((p) => R2(f(p))); if (esp) el.caminho.reverse(); }
+  else if (el.cls === 'grid') el.eixos = el.eixos.map((x) => ({ ...x, a: R2(f(x.a)), b: R2(f(x.b)) }));
   else if (el.cls === 'curtain' || el.cls === 'guia') { el.a = R2(f(el.a)); el.b = R2(f(el.b)); }
   else if (el.cls === 'nurbs') { el.p = R2(f(el.p)); el.rot = norm360((esp ? -(el.rot || 0) : (el.rot || 0)) + (ang * 180) / Math.PI); }
   else if (el.cls === 'skylight') { el.p = R2(f(el.p)); el.rot = norm360((esp ? -(el.rot || 0) : (el.rot || 0)) + (ang * 180) / Math.PI); }
@@ -40,7 +42,7 @@ export function copiar(modelo, d, ids, f = (p) => p, ang = 0, esp = false) {
   const mapa = {};
   const lista = ids.map((id) => d.elements[id]).filter((e) => e && e.cls !== 'opening');
   for (const el of lista) {
-    const pref = { wall: 'PAR', slab: 'LAJ', object: 'OBJ', mesh: 'MAL', mass: 'FOR', column: 'PIL', beam: 'VIG', zone: 'AMB', section: 'COR', dim: 'COT', roof: 'COB', stair: 'ESC', railing: 'GCO', curtain: 'PCT', terrain: 'TER', anot: 'ANO', skylight: 'CLA', guia: 'GUI', nurbs: 'NUR', param: 'PRM' }[el.cls];
+    const pref = { wall: 'PAR', slab: 'LAJ', object: 'OBJ', mesh: 'MAL', mass: 'FOR', column: 'PIL', beam: 'VIG', zone: 'AMB', section: 'COR', dim: 'COT', roof: 'COB', stair: 'ESC', railing: 'GCO', curtain: 'PCT', terrain: 'TER', anot: 'ANO', skylight: 'CLA', guia: 'GUI', grid: 'GRE', sweep: 'SIG', nurbs: 'NUR', param: 'PRM' }[el.cls];
     const novo = JSON.parse(JSON.stringify(el));
     novo.id = modelo.novoId(pref);
     transformar(novo, f, ang, esp);

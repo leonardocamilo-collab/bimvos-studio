@@ -33,7 +33,9 @@ import { simboloCamera } from './ferramentasDocumentacao.js';
 import { simboloInterna, segmentosGuia } from './ferramentasAuxiliares.js';
 import { desenharAbas, fecharOutras } from './ui/abas.js';
 import { abrirInicio, CHAVE_MINI } from './ui/inicio.js';
-import { cotarPlanta, ambientesAutomaticos } from './documentar.js';
+import { cotarPlanta, ambientesAutomaticos, cotasAltura } from './documentar.js';
+import { TIPOS_LICENCA, lerLicenca, guardarLicenca, ativarLicenca, estadoLicenca, gerarCodigo, marcaEducacional, br as dataBr } from './licenca.js';
+import { desenhoGrelha, eixosGrelha, lerEspacamentos, cruzamentosGrelha } from './grelha.js';
 const CHAVE_LOCAL = 'bimvos-studio:projeto';
 
 class App {
@@ -184,6 +186,7 @@ class App {
         if (e.cls === 'section' && e.kind !== 'interna') segs.push(...simboloCorte(e.a, e.b, 0).map(([p, q]) => [p, q]));
         if (e.cls === 'section' && e.kind === 'interna' && e.caixa && e.level === this.nivelAtualId && !vistos.has(e.grupo)) { vistos.add(e.grupo); segs.push(...simboloInterna(e.caixa)); }
         if (e.cls === 'guia' && e.level === this.nivelAtualId) segs.push(...segmentosGuia(e));
+        if (e.cls === 'grid') segs.push(...desenhoGrelha(e).segs);
         if (e.cls === 'dim' && e.level === this.nivelAtualId) { const [pa, pb] = resolverCota(this.modelo, e), dc = desenhoCota(pa, pb, e.off); if (dc) segs.push(...dc.segs); }
         if (e.cls === 'anot' && e.level === this.nivelAtualId) segs.push(...desenhoAnotacao(this.modelo, this.geos, e).segs);
       }
@@ -391,6 +394,10 @@ class App {
           if (!dc) continue;
           const t = this.renderer.naTela([dc.texto[0], dc.texto[1], z]);
           if (t) h.push(`<div class="rot-cota${this.selecao.has(e.id) ? ' sel' : ''}" style="left:${t[0]}px;top:${t[1]}px;transform:translate(-50%,-50%) rotate(${(-dc.ang * 180 / Math.PI).toFixed(2)}deg)">${fmt(dc.valor)}</div>`);
+        }
+        if (e.cls === 'grid') {
+          const esc2 = this.renderer.cam2.escala, px = Math.max(8, Math.min(40, 0.42 / esc2)), sel = this.selecao.has(e.id);
+          for (const tx of desenhoGrelha(e).textos) { const t = this.renderer.naTela([tx.p[0], tx.p[1], z]); if (t) h.push(`<div class="rot-eixo${sel ? ' sel' : ''}" style="left:${t[0]}px;top:${t[1]}px;font-size:${px.toFixed(1)}px">${esc(tx.txt)}</div>`); }
         }
         if (e.cls === 'section') {
           for (const p of [e.a, e.b]) { const t = this.renderer.naTela([p[0], p[1], z]); if (t) h.push(`<div class="rot-corte" style="left:${t[0]}px;top:${t[1]}px">${esc(e.letra || '')}</div>`); }
@@ -612,14 +619,18 @@ class App {
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
   nomeArquivo(ext) { return (this.modelo.doc.name || 'projeto').replace(/[\\/:*?"<>|]+/g, '_') + ext; }
-  salvarArquivo() { this.baixar(this.nomeArquivo('.bimvos'), JSON.stringify(this.modelo.doc, null, 1), 'application/json'); this.aviso('Projeto salvo'); }
+  // todo arquivo salvo ou publicado nesta versão leva a marca educacional (não sai mais, como no ArchiCAD Education)
+  marcarEducacional() { const p = this.modelo.doc.project; if (p && !p.educacional) p.educacional = marcaEducacional(lerLicenca()); }
+  salvarArquivo() { this.marcarEducacional(); this.baixar(this.nomeArquivo('.bimvos'), JSON.stringify(this.modelo.doc, null, 1), 'application/json'); this.aviso('Projeto salvo'); }
   exportarIFC(esquema = 'IFC4') {
+    this.marcarEducacional();
     const txt = exportarIFC(this.modelo, this.geos, { esquema });
     const suf = { IFC2X3: '_IFC2x3', IFC4: '_IFC4', IFC4X3: '_IFC4x3' }[esquema] || '';
     this.baixar(this.nomeArquivo(suf + '.ifc'), txt, 'application/x-step');
     this.aviso(`${ESQUEMAS[esquema].nome} exportado`);
   }
   async exportarPDF(op) {
+    this.marcarEducacional();
     if (op.cortesIds?.length) {
       this.aviso('Desenhando os cortes e fachadas…');
       op.cortes = [];
@@ -667,7 +678,7 @@ class App {
     r.gl.getExtension('WEBGL_lose_context')?.loseContext();
     const blob = await new Promise((ok) => c2.toBlob(ok, 'image/jpeg', 0.9));
     const jpeg = new Uint8Array(await blob.arrayBuffer());
-    return { nome: s.name, jpeg, url: URL.createObjectURL(blob), wpx, hpx, larguraM: s1 - s0, alturaM: z1 - z0, escala, z0, niveis: this.modelo.niveisOrdenados().map((l) => ({ nome: l.name, cota: l.elevation })) };
+    return { nome: s.name, jpeg, url: URL.createObjectURL(blob), wpx, hpx, larguraM: s1 - s0, alturaM: z1 - z0, escala, z0, s0, alturas: cotasAltura(this.modelo, this.geos, s), niveis: this.modelo.niveisOrdenados().map((l) => ({ nome: l.name, cota: l.elevation })) };
   }
 
   // ---------- Caderno de Pranchas ----------
@@ -806,6 +817,7 @@ class App {
       const k = `${v.ref}|${v.escala}`;
       if (!imgs.has(k)) { const img = await this.imagemCorte(v.ref, { formato: f.formato, escala: v.escala }, 200); if (img) imgs.set(k, img); }
     }
+    this.marcarEducacional();
     const r = exportarCaderno(m, this.geos, folhas, imgs, this.secoes());
     this.baixar(this.nomeArquivo(ids ? `_${folhas[0].numero}.pdf` : '_caderno.pdf'), r.bytes, 'application/pdf');
     this.aviso(`Caderno publicado: ${r.paginas} prancha${r.paginas > 1 ? 's' : ''}`);
@@ -888,7 +900,7 @@ class UI {
     nome.onkeydown = (e) => { if (e.key === 'Enter') nome.blur(); };
     $('#arquivo').onchange = (e) => { const f = e.target.files[0]; if (f) f.text().then((t) => app.abrirArquivo(t)); e.target.value = ''; };
     $('#arquivoSkp').onchange = (e) => { const f = e.target.files[0]; if (f) app.importarSketchUp(f); e.target.value = ''; };
-    $('#bLicenca').onclick = () => $('#dlgLicenca').showModal();
+    $('#bLicenca').onclick = () => this.dialogoLicencas();
     $('#bInicio').onclick = () => abrirInicio(app);
     $('#bComecar').onclick = () => app.ferramentas.usar('parede');
     $('#bExemplo').onclick = () => app.exemplo();
@@ -1012,6 +1024,104 @@ class UI {
       dlg.querySelector('#pcOk').onclick = () => aplicar(parseNum(dlg.querySelector('#pcAlt').value));
     });
   }
+
+  // Sistema de grelha (ArchiCAD Grid System): espaçamentos em x (eixos 1, 2, 3) e em y (A, B, C)
+  dialogoGrelha(idExistente = null) {
+    const app = this.app, m = app.modelo, ex = idExistente && m.el(idExistente);
+    const ws = m.paredes(app.nivelAtualId).filter((w) => Math.abs(w.bulge || 0) < 1e-6);
+    const def = ex?.def || (() => {
+      const xs = [...new Set(ws.filter((w) => Math.abs(w.a[0] - w.b[0]) < 0.01).map((w) => Math.round(w.a[0] * 100) / 100))].sort((p, q) => p - q);
+      const ys = [...new Set(ws.filter((w) => Math.abs(w.a[1] - w.b[1]) < 0.01).map((w) => Math.round(w.a[1] * 100) / 100))].sort((p, q) => p - q);
+      const ralo = (v) => v.filter((x, i) => i === 0 || i === v.length - 1 || x - v[i - 1] >= 1.2); // eixos estruturais: nada mais perto que 1,20
+      const dif = (v) => { v = ralo(v); return v.slice(1).map((x, i) => Math.round((x - v[i]) * 100) / 100); };
+      return xs.length > 1 && ys.length > 1 ? { origem: [xs[0], ys[0]], x: dif(xs), y: dif(ys), ang: 0, ext: 2.6, nomeX: '1', nomeY: 'A' } : { origem: [0, 0], x: [4, 4, 4], y: [4, 4], ang: 0, ext: 2.6, nomeX: '1', nomeY: 'A' };
+    })();
+    const txt = (v) => v.map((x) => fmt(x)).join('  ');
+    this.abrirDialogo(`<h2>SISTEMA DE GRELHA</h2><p class="sub">Eixos estruturais nomeados, com bolhas nas pontas. Valem em todas as plantas, saem no PDF e no IFC (IfcGrid), e os cruzamentos viram ponto de encaixe. ${ws.length ? 'Já veio preenchido pelos eixos das paredes do nível.' : ''}</p>
+      <label class="campo"><span>Espaçamentos em x (m) · eixos 1, 2, 3…</span><input id="grX" value="${txt(def.x)}" placeholder="4 4 3,5 · ou 3x4"></label>
+      <label class="campo"><span>Espaçamentos em y (m) · eixos A, B, C…</span><input id="grY" value="${txt(def.y)}"></label>
+      <label class="campo"><span>Origem x ; y (m)</span><input id="grO" value="${fmt(def.origem[0])} ; ${fmt(def.origem[1])}"></label>
+      <label class="campo"><span>Rotação (°)</span><input id="grA" value="${fmt(((def.ang || 0) * 180) / Math.PI, 1)}"></label>
+      <label class="campo"><span>Avanço além da grelha (m)</span><input id="grE" value="${fmt(def.ext ?? 2.6)}"></label>
+      <label class="campo"><span>Primeiro nome em x · em y</span><input id="grN" value="${esc(def.nomeX || '1')} ; ${esc(def.nomeY || 'A')}"></label>
+      <label class="campo"><span>Pilares nos cruzamentos</span><select id="grP"><option value="">Não</option>${m.doc.columnTypes.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></label>
+      <div class="linha-acoes"><button class="botao primario" id="grOk">${ex ? 'Atualizar a grelha' : 'Criar a grelha'}</button></div>`, (dlg) => {
+      dlg.querySelector('#grOk').onclick = () => {
+        const v = (id) => dlg.querySelector(id).value;
+        const o = v('#grO').split(/[;]/).map((s) => parseNum(s)), nomes = v('#grN').split(';').map((s) => s.trim());
+        const d2 = { x: lerEspacamentos(v('#grX')), y: lerEspacamentos(v('#grY')), origem: [o[0] || 0, o[1] || 0], ang: ((parseNum(v('#grA')) || 0) * Math.PI) / 180, ext: Math.max(0.5, parseNum(v('#grE')) || 1.5), nomeX: nomes[0] || '1', nomeY: nomes[1] || 'A' };
+        if (!d2.x.length && !d2.y.length) { app.aviso('Dê ao menos um espaçamento'); return; }
+        const eixos = eixosGrelha(d2), pilar = v('#grP');
+        const id = m.operar(ex ? 'Atualizar grelha' : 'Sistema de grelha', (d) => {
+          let gid = idExistente;
+          if (ex) { d.elements[gid].eixos = eixos; d.elements[gid].def = d2; } else gid = m.criarGrelha(d, eixos, { level: app.nivelAtualId, def: d2 });
+          if (pilar) for (const c of cruzamentosGrelha(d.elements[gid])) m.criarPilar(d, c.p, { level: app.nivelAtualId, type: pilar, rot: (d2.ang * 180) / Math.PI });
+          return gid;
+        });
+        dlg.close();
+        app.selecao = new Set([id]); app.selecionar(null, true);
+        app.aviso(`Grelha: ${eixos.length} eixos${pilar ? ` e ${cruzamentosGrelha(m.el(id)).length} pilares` : ''}`);
+      };
+    });
+  }
+
+  // ---------- Licenças educacionais: aluno, professor, instituição ----------
+  dialogoLicencas(aba = 'minha') {
+    const app = this.app, lic = lerLicenca(), est = estadoLicenca(lic), edu = app.modelo.doc.project?.educacional;
+    const abas = [['minha', 'Minha licença'], ['turma', 'Turma (professor)'], ['regras', 'Regras de uso']];
+    let corpo = '';
+    if (aba === 'minha') {
+      corpo = lic ? `<dl class="dados-lic"><dt>Situação</dt><dd>${esc(est.rotulo)}</dd><dt>Titular</dt><dd>${esc(lic.nome)} · ${esc(lic.email)}${lic.emailInstitucional ? ' ✓' : ''}</dd>
+          <dt>Instituição</dt><dd>${esc(lic.instituicao)}${lic.curso ? ' · ' + esc(lic.curso) : ''}</dd><dt>Código</dt><dd><code>${esc(lic.codigo)}</code></dd>
+          ${lic.assentos ? `<dt>Assentos</dt><dd>${lic.assentos}</dd>` : ''}<dt>Válida</dt><dd>${dataBr(lic.inicio)} a ${dataBr(lic.validade)}</dd></dl>
+          <div class="linha-acoes"><button class="botao" id="licSair">Desvincular deste navegador</button></div>`
+        : `<p class="sub">Ative com o código que o professor ou a instituição recebeu da BIMVOS. Sem código, o Studio funciona como protótipo educacional.</p>`;
+      corpo += `<div class="grupo-tit">${lic ? 'RENOVAR OU TROCAR' : 'ATIVAR'}</div>
+        <label class="campo"><span>Código</span><input id="licCod" placeholder="EDU-A-XXXX-XXXX-XX" value=""></label>
+        <label class="campo"><span>Nome</span><input id="licNome" value="${esc(lic?.nome || '')}"></label>
+        <label class="campo"><span>E-mail (de preferência o da instituição)</span><input id="licEmail" value="${esc(lic?.email || '')}"></label>
+        <label class="campo"><span>Instituição</span><input id="licInst" value="${esc(lic?.instituicao || '')}" placeholder="UEL, UTFPR, Senai…"></label>
+        <label class="campo"><span>Curso ou turma</span><input id="licCurso" value="${esc(lic?.curso || '')}"></label>
+        <label class="campo"><span>Assentos (só instituição)</span><input id="licAss" value="${lic?.assentos || 30}"></label>
+        <p class="sub erro" id="licErro"></p>
+        <div class="linha-acoes"><button class="botao primario" id="licOk">Ativar</button></div>`;
+    }
+    if (aba === 'turma') {
+      const pode = est.ativa && (lic.tipo === 'professor' || lic.tipo === 'instituicao');
+      corpo = pode ? `<p class="sub">Gere os códigos de aluno da turma e entregue um para cada estudante. Cada código ativa um ano de licença de aluno.</p>
+          <label class="campo"><span>Quantos códigos</span><input id="turN" value="30"></label>
+          <div class="linha-acoes"><button class="botao primario" id="turGerar">Gerar e baixar a lista (CSV)</button></div><div id="turLista" class="tabela-rolar"></div>`
+        : `<p class="sub">Disponível para licenças de <b>Professor</b> e <b>Instituição</b> ativas. O professor gera os códigos dos alunos aqui, sem depender da BIMVOS a cada semestre.</p>`;
+    }
+    if (aba === 'regras') {
+      corpo = `<ul class="ini-lista">${Object.values(TIPOS_LICENCA).map((t) => `<li><b>${t.nome}:</b> ${esc(t.desc)}${t.meses ? ` · ${t.meses} meses, renovável` : ' · até 31/12 do ano letivo'}</li>`).join('')}
+        <li><b>Só ensino e pesquisa:</b> sem uso comercial, como nas licenças educacionais do ArchiCAD e da Autodesk.</li>
+        <li><b>Marca no arquivo:</b> todo projeto salvo, publicado em PDF ou exportado em IFC leva a marca "Licença educacional · uso não comercial" no carimbo e no cabeçalho do IFC, para sempre.</li>
+        <li><b>Protótipo:</b> por enquanto a licença fica neste navegador e o código é conferido aqui mesmo; a validação pelo servidor da BIMVOS vem com a versão online.</li></ul>
+        <p class="sub">Este projeto: ${edu ? `<b>marcado como educacional</b> desde ${dataBr(edu.desde)}` : 'ainda sem marca (recebe ao salvar ou publicar)'}.</p>`;
+    }
+    this.abrirDialogo(`<h2>LICENÇAS EDUCACIONAIS</h2><div class="abas-dlg">${abas.map(([k, n]) => `<button class="${k === aba ? 'ativo' : ''}" data-labas="${k}">${n}</button>`).join('')}</div>${corpo}
+      <div class="linha-acoes"><button class="botao" data-fechar>Fechar</button></div>`, (dlg) => {
+      dlg.querySelectorAll('[data-labas]').forEach((b) => (b.onclick = () => this.dialogoLicencas(b.dataset.labas)));
+      const ok = dlg.querySelector('#licOk');
+      if (ok) ok.onclick = () => {
+        const v = (id) => dlg.querySelector(id).value;
+        const r = ativarLicenca({ codigo: v('#licCod'), nome: v('#licNome'), email: v('#licEmail'), instituicao: v('#licInst'), curso: v('#licCurso'), assentos: v('#licAss') });
+        if (!r.ok) { dlg.querySelector('#licErro').textContent = r.erro; return; }
+        guardarLicenca(r.licenca); app.aviso(`Licença de ${TIPOS_LICENCA[r.licenca.tipo].nome} ativada até ${dataBr(r.licenca.validade)}`); this.dialogoLicencas('minha'); this.rodapeLicenca();
+      };
+      const sair = dlg.querySelector('#licSair');
+      if (sair) sair.onclick = () => { guardarLicenca(null); this.dialogoLicencas('minha'); this.rodapeLicenca(); };
+      const gerar = dlg.querySelector('#turGerar');
+      if (gerar) gerar.onclick = () => {
+        const n = Math.max(1, Math.min(200, parseInt(dlg.querySelector('#turN').value, 10) || 30));
+        const cods = Array.from({ length: n }, () => gerarCodigo('aluno'));
+        dlg.querySelector('#turLista').innerHTML = `<table class="tabela"><tbody>${cods.map((c, i) => `<tr><td>${i + 1}</td><td><code>${c}</code></td></tr>`).join('')}</tbody></table>`;
+        app.baixar(`codigos_alunos_${(lic.curso || lic.instituicao).replace(/[^\w]+/g, '_')}.csv`, 'n;codigo;turma;instituicao\n' + cods.map((c, i) => `${i + 1};${c};${lic.curso || ''};${lic.instituicao}`).join('\n'), 'text/csv');
+      };
+    });
+  }
+  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.7.2<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
 
   dialogoAtalhos() {
     const linhas = [...GRUPOS.flatMap((g) => g.ferramentas.filter((id) => FERRAMENTAS[id].pronta && FERRAMENTAS[id].tecla).map((id) => [FERRAMENTAS[id].tecla, FERRAMENTAS[id].nome, g.nome])),

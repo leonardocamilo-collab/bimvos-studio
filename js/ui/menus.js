@@ -43,7 +43,7 @@ export function comandos(app, ui) {
     quadroAreas: () => ui.dialogoQuadro('areas'), quadroEsquadrias: () => ui.dialogoQuadro('esquadrias'), estatisticas: () => ui.dialogoQuadro('legal'),
     local: () => ui.dialogoProjeto(), materiais: () => ui.dialogoMateriais(),
     eixoReset: () => app.modelo.operar('Eixo de trabalho', (d) => { d.workAxes = { origin: [0, 0], angle: 0 }; }),
-    atalhos: () => ui.dialogoAtalhos(), catalogo: () => ui.dialogoCatalogo(), sobre: () => $('#dlgLicenca').showModal(),
+    atalhos: () => ui.dialogoAtalhos(), catalogo: () => ui.dialogoCatalogo(), sobre: () => ui.dialogoLicencas('regras'), licencas: () => ui.dialogoLicencas(),
     inicio: () => abrirInicio(app), aprendizado: () => abrirInicio(app, 'aprender'), novidades: () => abrirInicio(app, 'novidades'),
     niveis: () => ui.dialogoNiveis(), planoCorte: () => ui.dialogoPlanoCorte(),
     atualizarAmbientes: () => app.atualizarAmbientes(),

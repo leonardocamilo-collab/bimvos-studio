@@ -2,6 +2,8 @@
 // paredes com camadas de material, vãos, portas e janelas, lajes, objetos (brep), pavimentos,
 // localização do terreno, norte, ponto de levantamento, camadas, propriedades e quantidades.
 
+export const VERSAO = '0.7.2';
+
 const CLASSES_IFC = {
   roof: { nome: 'Cobertura', tipo: (x) => `Cobertura ${x.kind} ${x.slope ?? 30}%` },
   stair: { nome: 'Escada', tipo: (x) => `Escada ${x.kind}` },
@@ -10,6 +12,7 @@ const CLASSES_IFC = {
   terrain: { nome: 'Terreno', tipo: () => 'Terreno natural' },
   nurbs: { nome: 'Superfície NURBS', tipo: (x) => `NURBS ${x.forma}` },
   param: { nome: 'Fachada paramétrica', tipo: (x) => x.name || 'Paramétrico' },
+  sweep: { nome: 'Siga-me', tipo: (x) => `Perfil ${x.kind || 'livre'} ${x.w ?? ''} x ${x.h ?? ''}` },
   skylight: { nome: 'Claraboia', tipo: (x) => `Claraboia ${x.w ?? 0.9} x ${x.d ?? 0.9}` },
 };
 
@@ -332,7 +335,7 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
   const noTerreno = [];
   const ENUM_COB = { quatro: '.HIP_ROOF.', duas: '.GABLE_ROOF.', uma: '.SHED_ROOF.', plana: '.FLAT_ROOF.' };
   const ENUM_ESC = { reta: '.STRAIGHT_RUN_STAIR.', L: '.QUARTER_TURN_STAIR.', U: '.HALF_TURN_STAIR.' };
-  for (const x of modelo.elementos.filter((y) => ['roof', 'stair', 'railing', 'curtain', 'terrain', 'skylight', 'nurbs', 'param'].includes(y.cls))) {
+  for (const x of modelo.elementos.filter((y) => ['roof', 'stair', 'railing', 'curtain', 'terrain', 'skylight', 'nurbs', 'param', 'sweep'].includes(y.cls))) {
     const g = geos.get(x.id);
     if (!g) continue;
     const terreno = x.cls === 'terrain';
@@ -348,7 +351,7 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     if (x.cls === 'stair') ent = e(`IFCSTAIR(${base},${ENUM_ESC[x.kind] || '.NOTDEFINED.'})`);
     if (x.cls === 'railing') ent = e(`IFCRAILING(${base},.GUARDRAIL.)`);
     if (x.cls === 'curtain') ent = e(`IFCCURTAINWALL(${base}${x3 ? '' : ',.NOTDEFINED.'})`);
-    if (x.cls === 'nurbs') ent = e(`IFCBUILDINGELEMENTPROXY(${base},${x3 ? '$' : '.NOTDEFINED.'})`);
+    if (x.cls === 'nurbs' || x.cls === 'sweep') ent = e(`IFCBUILDINGELEMENTPROXY(${base},${x3 ? '$' : '.NOTDEFINED.'})`);
     if (x.cls === 'param') ent = g.tipo === 'painel' ? e(`IFCPLATE(${base}${x3 ? '' : ',.CURTAIN_PANEL.'})`) : e(x3 ? `IFCBUILDINGELEMENTPROXY(${base},$)` : `IFCSHADINGDEVICE(${base},.LOUVER.)`);
     if (x.cls === 'skylight') ent = e(`IFCWINDOW(${base},${R(x.d ?? 0.9)},${R(x.w ?? 0.9)}${x3 ? '' : ',.SKYLIGHT.,.SINGLE_PANEL.,$'})`);
     if (terreno) ent = x3 ? e(`IFCBUILDINGELEMENTPROXY(${base},$)`) : e(`IFCGEOGRAPHICELEMENT(${base},.TERRAIN.)`);
@@ -361,6 +364,28 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     if (x.cls === 'railing') { psets(ent, 'Pset_RailingCommon', [['Height', 'IFCPOSITIVELENGTHMEASURE', R(g.H)]]); qtos(ent, 'Qto_RailingBaseQuantities', [['Length', 'LENGTH', g.L]]); }
     if (x.cls === 'curtain') qtos(ent, 'Qto_CurtainWallQuantities', [['Length', 'LENGTH', g.L], ['Height', 'LENGTH', g.H], ['GrossSideArea', 'AREA', g.area]]);
     if (terreno) qtos(ent, 'BIMVOS_Terreno', [['GrossArea', 'AREA', g.area]]);
+  }
+  // grelha estrutural: IfcGrid com IfcGridAxis (duas famílias, pelo paralelismo), representação FootPrint
+  const grelhas = modelo.elementos.filter((y) => y.cls === 'grid' && (y.eixos || []).length);
+  if (grelhas.length) {
+    const fp = e(`IFCGEOMETRICREPRESENTATIONSUBCONTEXT('FootPrint','Model',*,*,*,*,${ctx},$,.MODEL_VIEW.,$)`);
+    for (const gr of grelhas) {
+      const P = pav[gr.level] || Object.values(pav)[0];
+      const d0 = [gr.eixos[0].b[0] - gr.eixos[0].a[0], gr.eixos[0].b[1] - gr.eixos[0].a[1]], l0 = Math.hypot(...d0) || 1;
+      const fam = [[], []], curvas = [];
+      for (const ax of gr.eixos) {
+        const dd = [ax.b[0] - ax.a[0], ax.b[1] - ax.a[1]], par = Math.abs((d0[0] * dd[1] - d0[1] * dd[0]) / (l0 * (Math.hypot(...dd) || 1))) < 0.05;
+        const cv = e(`IFCPOLYLINE((${pt([ax.a[0], ax.a[1]])},${pt([ax.b[0], ax.b[1]])}))`);
+        curvas.push(cv);
+        fam[par ? 0 : 1].push(e(`IFCGRIDAXIS(${str(ax.nome)},${cv},.T.)`));
+      }
+      const rep = e(`IFCSHAPEREPRESENTATION(${fp},'FootPrint','GeometricCurveSet',(${e(`IFCGEOMETRICCURVESET((${curvas.join(',')}))`)}))`);
+      naCamada(gr, rep);
+      const fo = e(`IFCPRODUCTDEFINITIONSHAPE($,$,(${rep}))`);
+      const V = fam[1].length ? `(${fam[1].join(',')})` : (x3 ? '()' : '$');
+      const ent = e(`IFCGRID(${G(gr.id)},${OH},${str(gr.name || 'Grelha')},$,$,${lugar(P.lp)},${fo},(${fam[0].join(',')}),${fam[1].length ? V : (x3 ? '(' + fam[0][0] + ')' : '$')},$${x3 ? '' : ',.RECTANGULAR.'})`);
+      P.itens.push(ent);
+    }
   }
   if (noTerreno.length) e(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${G('cont-site')},${OH},$,$,(${noTerreno.join(',')}),${site})`);
 
@@ -375,7 +400,7 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
   const agora = (opcoes.data || new Date()).toISOString().slice(0, 19);
   const nomeArq = (doc.name || 'projeto').replace(/[^\w\-]+/g, '_') + '.ifc';
   return ['ISO-10303-21;', 'HEADER;',
-    `FILE_DESCRIPTION(('ViewDefinition [${ESQUEMAS[esquema].mvd}]'),'2;1');`,
-    `FILE_NAME(${str(nomeArq)},'${agora}',(${str(doc.author || '')}),('BIMVOS'),'BIMVOS Studio 0.6','BIMVOS Studio','');`,
+    `FILE_DESCRIPTION(('ViewDefinition [${ESQUEMAS[esquema].mvd}]'${doc.project?.educacional ? ",'Licenca educacional BIMVOS Studio - uso nao comercial'" : ''}),'2;1');`,
+    `FILE_NAME(${str(nomeArq)},'${agora}',(${str(doc.author || '')}),('BIMVOS'),'BIMVOS Studio ${VERSAO}','BIMVOS Studio',${doc.project?.educacional ? "'Educacional'" : "''"});`,
     `FILE_SCHEMA(('${ESQUEMAS[esquema].arquivo}'));`, 'ENDSEC;', 'DATA;', ...linhas, 'ENDSEC;', 'END-ISO-10303-21;', ''].join('\n');
 }

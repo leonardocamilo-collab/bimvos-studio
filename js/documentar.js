@@ -127,3 +127,40 @@ export function ambientesAutomaticos(modelo, geos, d, nivelId, obstaculos = obst
     .map((a) => modelo.criarAmbiente(d, a.pts, { level: nivelId, name: a.nome, cat: a.cat }));
 }
 export { pontoRotulo };
+
+// ---------- cotas de altura no corte ----------
+// Para um corte (sec com a, b): a corrente geral (níveis, topo das lajes e das paredes cortadas) e, em cada esquadria
+// cortada pela linha, peitoril · altura · verga. s é a coordenada ao longo da imagem do corte (a mesma de medidasCorte).
+export function cotasAltura(modelo, geos, sec) {
+  const d = v2.norm(v2.sub(sec.b, sec.a)), n = [d[1], -d[0]], U = [n[1], -n[0]];
+  const sDe = (p) => (p[0] - sec.a[0]) * U[0] + (p[1] - sec.a[1]) * U[1];
+  const lado = (p) => (p[0] - sec.a[0]) * n[0] + (p[1] - sec.a[1]) * n[1];
+  const geral = new Set(), aberturas = [];
+  let sMin = Infinity;
+  const niveis = modelo.niveisOrdenados().map((l) => r4(l.elevation));
+  for (const w of modelo.elementos.filter((e) => e.cls === 'wall' && modelo.visivel(e))) {
+    const g = geos.get(w.id); if (!g || Math.abs(w.bulge || 0) > 1e-6) continue;
+    const la = lado(w.a), lb = lado(w.b);
+    if (la * lb > 0 || Math.abs(la - lb) < 1e-9) continue; // a linha não corta a parede
+    const t = la / (la - lb), L = v2.dist(w.a, w.b), sw = t * L;
+    const p = v2.add(w.a, v2.mul(v2.sub(w.b, w.a), t));
+    const el = modelo.nivel(w.level).elevation + (g.z0 || 0);
+    geral.add(r4(el + g.H));
+    sMin = Math.min(sMin, sDe(p));
+    for (const ab of g.aberturas || []) {
+      if (sw < ab.s0 - 1e-6 || sw > ab.s1 + 1e-6 || ab.m.kind === 'vao' && ab.z0 < 0.01 && ab.z1 >= g.H - 0.01) continue;
+      const zs = [el, el + ab.z0, el + ab.z1, el + g.H].map(r4).filter((z, i, a) => i === 0 || z - a[i - 1] > 0.005);
+      aberturas.push({ s: sDe(p), zs, nome: ab.m.nome });
+    }
+  }
+  for (const e of modelo.elementos.filter((x) => x.cls === 'slab' && modelo.visivel(x))) {
+    const g = geos.get(e.id); if (!g || g.z1 == null) continue;
+    const pts = e.pts; let neg = false, pos = false;
+    for (const q of pts) { const v = lado(q); if (v < 0) neg = true; if (v > 0) pos = true; }
+    if (neg && pos) { geral.add(r4(g.z1)); if (g.z1 - g.z0 >= 0.08) geral.add(r4(g.z0)); }
+  }
+  const topo = Math.max(0, ...[...geral]);
+  for (const z of niveis) if (z <= topo + 0.3) geral.add(z); // níveis até o topo do que foi cortado (a laje do nível de cima entra)
+  const zs = [...geral].sort((a, b) => a - b).filter((z, i, a) => i === 0 || z - a[i - 1] > 0.04);
+  return { geral: zs, aberturas, sMin };
+}

@@ -16,7 +16,7 @@ const num = (id, rot, val, dica = '') => `<label class="ib-campo" title="${esc(d
 
 // ícone de cada classe (para a seleção)
 const ICO_CLASSE = { wall: 'parede', slab: 'laje', opening: 'porta', object: 'objeto', mesh: 'forma', mass: 'forma', column: 'pilar', beam: 'viga', zone: 'ambiente', section: 'corte', dim: 'cota',
-  roof: 'cobertura', stair: 'escada', railing: 'guarda', curtain: 'cortina', terrain: 'terreno', anot: 'texto', skylight: 'claraboia', guia: 'guia' };
+  roof: 'cobertura', stair: 'escada', railing: 'guarda', curtain: 'cortina', terrain: 'terreno', anot: 'texto', skylight: 'claraboia', guia: 'guia', grid: 'grelha', sweep: 'siga' };
 
 // tipos por ferramenta: [lista do documento, objeto de opções]
 function tiposDe(app, f) {

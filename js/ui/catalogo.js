@@ -20,7 +20,7 @@ export const FERRAMENTAS = {
   selecionar: { nome: 'Selecionar', curto: 'Seta', tecla: 'V', pronta: true },
   forma: { nome: 'Forma', tecla: 'R', pronta: true, desc: 'Retângulo (R), contorno (L) e círculo (C)' },
   empurrar: { nome: 'Empurrar/Puxar', curto: 'Puxar', tecla: 'U', pronta: true },
-  siga: { nome: 'Siga-me', versao: '0.7', desc: 'Varre um perfil por um caminho (SketchUp Follow Me)' },
+  siga: { nome: 'Siga-me', pronta: true, desc: 'Varre um perfil por um caminho (SketchUp Follow Me)' },
   escala: { nome: 'Escala', pronta: true, desc: 'Com a seleção: base e fator (2 · 0,5 · 150%)' },
   parede: { nome: 'Parede', tecla: 'W', pronta: true },
   pilar: { nome: 'Pilar', tecla: 'I', pronta: true },
@@ -52,7 +52,7 @@ export const FERRAMENTAS = {
   camera: { nome: 'Câmera', pronta: true, desc: 'Ponto de vista 3D posicionado na planta' },
   cotaraio: { nome: 'Cota radial', curto: 'Raio', pronta: true },
   cotaangulo: { nome: 'Cota de ângulo', curto: 'Ângulo', pronta: true },
-  grelha: { nome: 'Sistema de grelha', curto: 'Grelha', versao: '0.7', desc: 'Eixos estruturais nomeados (A, B, C · 1, 2, 3)' },
+  grelha: { nome: 'Sistema de grelha', curto: 'Grelha', pronta: true, desc: 'Eixos estruturais nomeados (A, B, C · 1, 2, 3)' },
   nos: { nome: 'Nós paramétricos', curto: 'Nós', pronta: true, desc: 'Selecione uma parede ou superfície: brises, painéis, atrator, onda' },
   nurbs: { nome: 'Superfície NURBS', curto: 'NURBS', pronta: true, desc: 'Onda, sela, cúpula: dois cantos e a forma' },
 };
@@ -115,7 +115,7 @@ export const MENUS = [
     ['fecharAbas', 'Fechar as outras abas'],
   ] },
   { id: 'ajuda', nome: 'Ajuda', itens: [
-    ['aprendizado', 'Central de aprendizado'], ['atalhos', 'Atalhos de teclado'], ['catalogo', 'Catálogo de ferramentas'], '-', ['novidades', 'Novidades desta versão'], ['sobre', 'Sobre o BIMVOS Studio'],
+    ['aprendizado', 'Central de aprendizado'], ['atalhos', 'Atalhos de teclado'], ['catalogo', 'Catálogo de ferramentas'], '-', ['novidades', 'Novidades desta versão'], ['licencas', 'Licenças educacionais…'], ['sobre', 'Sobre o BIMVOS Studio'],
   ] },
 ];
 

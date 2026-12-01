@@ -29,6 +29,8 @@ export const CLASSES = {
   anot: { nome: 'Anotação', plural: 'Anotações', ifc: '' },
   skylight: { nome: 'Claraboia', plural: 'Claraboias', ifc: 'IfcWindow' },
   guia: { nome: 'Linha guia', plural: 'Linhas guia', ifc: '' },
+  grid: { nome: 'Grelha', plural: 'Grelhas', ifc: 'IfcGrid' },
+  sweep: { nome: 'Siga-me', plural: 'Peças de Siga-me', ifc: 'IfcBuildingElementProxy' },
   nurbs: { nome: 'Superfície NURBS', plural: 'Superfícies NURBS', ifc: 'IfcBuildingElementProxy' },
   param: { nome: 'Paramétrico', plural: 'Paramétricos', ifc: 'IfcShadingDevice' },
 };
@@ -45,7 +47,7 @@ export const COMBINACOES_PADRAO = [
   { id: 'CB-IMP', name: 'Implantação', on: ['L-PAR', 'L-LAJ', 'L-COB', 'L-TER', 'L-COT'] },
 ];
 
-export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB', section: 'L-COT', dim: 'L-COT', roof: 'L-COB', stair: 'L-CIR', railing: 'L-CIR', curtain: 'L-FAC', terrain: 'L-TER', anot: 'L-COT', skylight: 'L-COB', guia: 'L-REF', nurbs: 'L-FOR', param: 'L-FAC' };
+export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB', section: 'L-COT', dim: 'L-COT', roof: 'L-COB', stair: 'L-CIR', railing: 'L-CIR', curtain: 'L-FAC', terrain: 'L-TER', anot: 'L-COT', skylight: 'L-COB', guia: 'L-REF', grid: 'L-REF', sweep: 'L-FOR', nurbs: 'L-FOR', param: 'L-FAC' };
 
 // categorias de ambiente (cor de fundo na planta)
 export const CATEGORIAS_AMBIENTE = [
@@ -437,6 +439,18 @@ export class Modelo {
     const id = this.novoId('PRM'), gid = 'G' + d.seq++;
     (d.grafos ||= {})[gid] = grafo;
     d.elements[id] = { id, cls: 'param', level: props.level || d.levels[0].id, grafo: gid, name: grafo.nome || 'Paramétrico', layer: props.layer || CAMADA_PADRAO.param };
+    return id;
+  }
+  criarVarredura(d, caminho, props = {}) {
+    const id = this.novoId('SIG');
+    d.elements[id] = { id, cls: 'sweep', level: props.level || d.levels[0].id, caminho: caminho.map((p) => [r4(p[0]), r4(p[1])]), fechado: !!props.fechado,
+      z: props.z ?? 0, kind: props.kind || 'retangulo', w: props.w ?? 0.15, h: props.h ?? 0.4, lado: props.lado || 'fora', material: props.material || 'M-REB', name: props.name || '', layer: props.layer || CAMADA_PADRAO.sweep };
+    return id;
+  }
+  criarGrelha(d, eixos, props = {}) {
+    const id = this.novoId('GRE');
+    d.elements[id] = { id, cls: 'grid', level: props.level || d.levels[0].id, eixos: eixos.map((x) => ({ nome: String(x.nome), a: [r4(x.a[0]), r4(x.a[1])], b: [r4(x.b[0]), r4(x.b[1])] })),
+      def: props.def || null, name: props.name || 'Grelha estrutural', layer: props.layer || CAMADA_PADRAO.grid };
     return id;
   }
   criarGuia(d, a, b, props = {}) {

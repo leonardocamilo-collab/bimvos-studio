@@ -3,6 +3,7 @@
 
 import { novoDocumento } from '../model.js';
 import { casaExemplo } from '../exemplo.js';
+import { lerLicenca, estadoLicenca } from '../licenca.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -55,7 +56,12 @@ export function abrirInicio(app, aba = 'inicio') {
   if (aba === 'aprender') corpo = `<div class="ini-tit">APRENDIZADO</div><p class="ini-p">Exercícios curtos do Caderno, na ordem em que as ferramentas se encaixam no projeto. O manual completo explica cada área da tela.</p><div class="ini-grade">` +
     EXERCICIOS.map(([t, s, u]) => `<a class="ini-cartao" href="${DOCS}${u}" target="_blank" rel="noopener"><span class="ini-ico">${ICO('<path d="M6 4.5h9l3 3v12H6z"/><path d="M9 11h6M9 14.5h6"/>')}</span><b>${esc(t)}</b><small>${esc(s)}</small></a>`).join('') +
     `<a class="ini-cartao" href="${DOCS}MANUAL.md" target="_blank" rel="noopener"><span class="ini-ico">${ICO('<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z"/><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H19"/>')}</span><b>Manual de uso</b><small>A tela, as ferramentas e os atalhos</small></a></div>`;
-  if (aba === 'novidades') corpo = `<div class="ini-tit">NOVIDADES · 0.7.1</div><ul class="ini-lista">
+  if (aba === 'novidades') corpo = `<div class="ini-tit">NOVIDADES · 0.7.2</div><ul class="ini-lista">
+    <li><b>Sistema de grelha:</b> eixos 1, 2, 3 · A, B, C com bolhas, tirados das paredes; pilares nos cruzamentos; sai no PDF e como IfcGrid.</li>
+    <li><b>Siga-me:</b> platibanda, rodapé, cornija, calha, meio-fio e tubo correndo pelo contorno de uma laje, forma ou ambiente.</li>
+    <li><b>Cotas de altura no corte:</b> níveis, pé-direito e peitoril · janela · verga das esquadrias cortadas.</li>
+    <li><b>Licenças educacionais:</b> aluno, professor e instituição; o professor gera os códigos da turma.</li>
+    </ul><div class="ini-tit">0.7.1</div><ul class="ini-lista">
     <li><b>Cotar a planta:</b> correntes de cotas externas nas quatro fachadas, com vãos, paredes internas e total.</li>
     <li><b>Ambientes automáticos:</b> acha os ambientes fechados e dá nome pelo mobiliário (banheiro, cozinha, dormitório…).</li>
     <li><b>Projeto legal</b> já sai cotado e com o quadro de áreas preenchido.</li>
@@ -82,7 +88,7 @@ export function abrirInicio(app, aba = 'inicio') {
     <a class="botao" href="https://github.com/leonardocamilo-collab/bimvos-studio/blob/main/HISTORICO.md" target="_blank" rel="noopener">Histórico completo</a>`;
   el.innerHTML = `<div class="ini-janela" role="dialog" aria-label="Início">
     <nav class="ini-lado">${lado.map(([k, n, p]) => `<button data-aba="${k}" class="${k === aba ? 'ativo' : ''}">${ICO(p)}${n}</button>`).join('')}
-      <div class="ini-rodape">BIMVOS Studio 0.7.1<br>Licença educacional</div></nav>
+      <div class="ini-rodape">BIMVOS Studio 0.7.2<br>${esc((() => { const e = estadoLicenca(lerLicenca()); return e.ativa ? e.rotulo : 'Licença educacional (protótipo)'; })())}</div></nav>
     <section class="ini-corpo"><div class="ini-cab"><h1>${aba === 'aprender' ? 'Aprender' : aba === 'novidades' ? 'Novidades' : 'BIMVOS Studio'}</h1>${temProjeto ? '<button class="mini ini-fechar" data-x="fechar" title="Fechar (Esc)">×</button>' : ''}</div>${corpo}</section></div>`;
   el.hidden = false;
   document.body.classList.add('no-inicio');
