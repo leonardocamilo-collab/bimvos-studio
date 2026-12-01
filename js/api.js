@@ -6,6 +6,8 @@ import { quantitativos } from './geom.js';
 import { exportarIFC } from './ifc.js';
 import { moverElementos, moverVertical } from './edicao.js';
 import { exemplo, assar } from './parametrico.js';
+import { estadoObra, calcPrevia, ETAPAS } from './obra.js';
+import { calcTarefas, somaDias } from './obra5dCalc.js';
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const pt = (p) => [r3(+p[0]), r3(+p[1])];
@@ -56,6 +58,26 @@ export function criarAPI(ctx) {
       const g = new Map();
       for (const x of q) { const k = `${x.cls}|${x.tipo}`; const s = g.get(k) || { classe: x.cls, tipo: x.tipo, quantos: 0, comprimento: 0, area: 0, volume: 0, unidades: 0 }; s.quantos++; for (const c of ['comprimento', 'area', 'volume']) s[c] += x[c] || 0; s.unidades += x.un || 0; g.set(k, s); }
       return [...g.values()].map((s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, typeof v === 'number' ? r3(v) : v])));
+    },
+    orcamento: ({ pavimento }) => {
+      const E = estadoObra(m, G()), P = E.cfg.precos, linhas = E.resumo.filter((r) => !pavimento || r.pavimento === pavimento);
+      const tot = linhas.reduce((s, r) => s + (P[r.chave] != null ? r.quantidade * P[r.chave] : 0), 0), pv = calcPrevia(E.cfg.previa, E.resumo, P, E.area.total);
+      const ts = calcTarefas(E.resumo, E.pavimentos, E.cfg.plano.duracoes, E.cfg.plano.sequencia, P);
+      return { servicos: linhas.map((r) => ({ pavimento: r.pavimento, etapa: `${r.etapa_id} ${ETAPAS.find((e) => e.id === r.etapa_id)?.nome || ''}`, codigo: r.codigo, servico: r.servico, unidade: r.unidade, quantidade: r.quantidade, preco: P[r.chave] ?? null, total: P[r.chave] != null ? r3(r.quantidade * P[r.chave]) : null })),
+        medido_no_modelo: r3(tot), sem_preco: [...new Set(linhas.filter((r) => P[r.chave] == null).map((r) => r.servico))].length,
+        previa: { total: r3(pv.total), area_m2: pv.area, por_m2: pv.area ? r3(pv.total / pv.area) : null, cub: E.cfg.previa.cub, projeto: E.cfg.previa.projeto, medido: r3(pv.medido), estimado_cub: r3(pv.estimado), fora_do_cub: r3(pv.fora), reserva: r3(pv.reserva) },
+        prazo_dias: Math.max(0, ...ts.map((t) => t.fim)) };
+    },
+    definir_precos: ({ precos }) => {
+      const E = estadoObra(m, G()), n = { ok: 0, nao: [] };
+      op('Preços', (d) => { d.obra ||= {}; d.obra.precos = { ...(d.obra.precos || {}) };
+        for (const p of precos) { const r = E.resumo.find((x) => x.servico === p.servico && x.unidade === p.unidade && (p.codigo == null || x.codigo === p.codigo)); if (!r) { n.nao.push(p.servico); continue; } d.obra.precos[r.chave] = +p.preco; n.ok++; } });
+      return { definidos: n.ok, nao_encontrados: n.nao };
+    },
+    cronograma: ({ inicio, sequencia, duracoes }) => {
+      if (inicio || sequencia || duracoes) op('Cronograma', (d) => { d.obra ||= {}; const E0 = estadoObra(m, G()); d.obra.plano = { ...E0.cfg.plano, ...(inicio ? { inicio } : {}), ...(sequencia ? { sequencia } : {}), duracoes: { ...E0.cfg.plano.duracoes, ...(duracoes || {}) } }; });
+      const E = estadoObra(m, G()), ts = calcTarefas(E.resumo, E.pavimentos, E.cfg.plano.duracoes, E.cfg.plano.sequencia, E.cfg.precos), dt = (n) => somaDias(E.cfg.plano.inicio, n).toISOString().slice(0, 10);
+      return { inicio: E.cfg.plano.inicio, sequencia: E.cfg.plano.sequencia, prazo_dias: Math.max(0, ...ts.map((t) => t.fim)), tarefas: ts.map((t) => ({ chave: t.chave, etapa: `${t.etapa} ${ETAPAS.find((e) => e.id === t.etapa)?.nome || ''}`, pavimento: t.pavimento, inicio: dt(t.ini), fim: dt(t.fim), dias: t.dias, folga: t.folga, critica: t.critica, custo: r3(t.custo) })) };
     },
     captura_tela: () => {
       if (!ctx.app) throw new Error('Sem tela (rodando sem o navegador)');

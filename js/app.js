@@ -274,6 +274,13 @@ class App {
       // câmeras do nível (Mapa de Vistas)
       for (const v of this.modelo.doc.views || []) if (v.pos && v.alvo && (v.level || this.modelo.doc.levels[0].id) === this.nivelAtualId) segs.push(...simboloCamera(v.pos, v.alvo));
     }
+    // painel da obra (4D/5D): cores por situação, etapa ou previsto × executado, e a simulação (o que ainda não existe some)
+    for (const it of this.renderer.itens.values()) {
+      const st = this.vistaObra ? this.vistaObra(it.id) : null;
+      if (it.corBase && !(st && st.cor)) { it.cor = it.corBase; delete it.corBase; }
+      if (st?.cor) { it.corBase ||= it.cor; it.cor = st.cor; }
+      if (st?.oculto) it.oculto = true;
+    }
     this.renderer.definirPlanta(segs, nv.elevation + pc + 0.01);
     // no corte: linhas de nível
     if (this.renderer.modo === 'corte') this.linhasNivelCorte();
@@ -1520,7 +1527,7 @@ class UI {
       };
     });
   }
-  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.16<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
+  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.17<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
 
   // editor de atalhos: qualquer comando, gravar a tecla pressionando-a; exportar e importar
   dialogoAtalhos(filtro = '') {

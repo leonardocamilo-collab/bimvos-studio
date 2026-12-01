@@ -58,7 +58,12 @@ Pendências anotadas na 0.10 (01/12/2026), com o que a pesquisa trouxe para cada
 - Linha guia vertical (Z) desenhada e encaixe em pontos no ar; paredes inclinadas.
 - Rótulo nas fachadas e nos detalhes lendo as camadas pelo corte; marca de detalhe na fachada.
 
-## 12. PRÓXIMO: 4D/5D NO STUDIO (o painel de orçamento e planejamento do plugin)
+## 12. 4D/5D NO STUDIO — FEITO NA 0.17 (o painel de orçamento e planejamento do plugin)
 - Trazer do plugin (1.55) o painel de obra: orçamento pelo modelo (serviços por tipo, critérios de medição), Prévia da obra pelo CUB/m² (Sinduscon-PR), cronograma com caminho crítico e linha de base, simulação 4D, medição mensal, curva S e boletim.
 - Reaproveitar o obra5d_calc.js do plugin (o mesmo cálculo) e ligar aos quantitativos do Studio; o 3D do painel é o próprio renderizador do Studio.
 - A IA (MCP) ganha comandos de orçamento e cronograma.
+
+## 13. DEPOIS DA 0.17
+- 4D: paredes subindo pela altura durante a simulação (como o plugin) e esquadrias medidas por peça no modelo; planilha .xlsx (hoje CSV).
+- Preços de referência por estado e mês (SINAPI) para o orçamento detalhado, como opção ao CUB.
+- Biblioteca BIMVOS (objetos paramétricos com serviços de orçamento, e a loja online): ver a proposta na conversa de 01/12.

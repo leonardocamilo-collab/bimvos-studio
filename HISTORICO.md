@@ -2,6 +2,48 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.17.0 · 01/12/2026 · Orçamento e planejamento (4D/5D), trazido do plugin
+
+Pedido do Leonardo: montar no Studio o painel de orçamento e planejamento do plugin (1.55), com a mesma lógica e interpretação. A regra continua a dele: a base é o que se modela; o 4D, o 5D e a documentação são formas de extrair essa informação.
+
+- **Cálculo do plugin:** `js/obra5dCalc.js` é o `obra5d_calc.js` do plugin, sem mudar a lógica. Traz:
+  - tarefas por etapa × pavimento, com as dependências de casa e de edifício, folgas e caminho crítico;
+  - custo por elemento e meses da obra;
+  - previsto pelo cronograma;
+  - medição acumulada e situação de cada elemento;
+  - indicadores e boletim.
+- **Medição pelo modelo** (`js/obra.js`), como em `quantitativos.rb`:
+  - Cada camada de cada parede é medida: o núcleo pelo critério de vãos da alvenaria e do concreto, os revestimentos pelo seu critério.
+  - Lajes: área, volume e forma. Pilares e vigas: volume, forma e massa do aço.
+  - Esquadrias por unidade. Cobertura pela área inclinada. Escadas, guarda-corpos, pele de vidro e claraboias também entram.
+  - Louças e metais por unidade; móveis ficam fora, como no plugin. Brises assados entram por unidade.
+  - Acabamentos do ambiente: piso, rodapé, pintura de paredes (com desconto de vãos) e teto.
+  - Os serviços padrão de cada material (`SERVICOS_PADRAO`) são os do plugin; os códigos ficam em branco para o escritório preencher (SINAPI ou próprio).
+  - Critérios de medição: todos, acima de 2 m², excedente de 2 m² ou nenhum. Vergas e contravergas com transpasse.
+  - Reforma: o existente fica fora do custo; o que é a demolir vira demolição mais remoção de entulho (volume × 1,3).
+  - Resumo por pavimento, etapa e serviço, com a chave de preço código|serviço|unidade.
+- **Prévia da obra** (`orcamento_previo.rb`):
+  - CUB/m² Sinduscon-PR de setembro de 2026, com todos os projetos-padrão; o CUB é editável.
+  - Área construída pelas lajes.
+  - Divisão do CUB por etapa, em cada uma usando o CUB ou o custo do modelo.
+  - Itens fora do CUB: fundações, marcenaria, projetos, área externa, climatização, piscina, taxas e construtor.
+  - Reserva para imprevistos.
+- **Painel** (`js/ui/painelObra.js`, o `painel_obra.html`), com seis abas:
+  - Painel: indicadores, custo por etapa e pavimento, curva de desembolso, quadro de áreas.
+  - Modelo 4D/5D: indicadores físico-financeiros, mês da medição, cores no modelo por situação, previsto × executado ou etapa, filtro por pavimento, cartão da seleção com medição (100 %, parcial ou tirar do mês), curva S e boletim.
+  - Prévia da obra.
+  - Orçamento: preços por serviço e critérios.
+  - Planejamento: início, sequência, durações, Gantt com caminho crítico e linha de base, simulação 4D.
+  - Serviços por material: editar, adicionar, voltar aos iniciais.
+  - Exportar para Excel (CSV detalhado e resumo, e o boletim) e Imprimir/PDF.
+- **No Studio, o 3D é o próprio modelo:**
+  - As cores da medição e a simulação 4D aparecem na vista principal, ao lado do painel (`app.vistaObra`): o que não começou some, o que está em execução fica na cor da etapa, o pronto volta ao material.
+  - A seleção é a do Studio nos dois sentidos; clicar numa barra do Gantt seleciona os elementos.
+  - O painel se refaz quando o modelo muda, inclusive com Desfazer.
+  - Tudo fica no projeto (`doc.obra`) e cada mudança é um passo do Desfazer.
+- **IA (MCP):** comandos novos `orcamento`, `definir_precos` e `cronograma` (agora são 27).
+- Teste novo `test/v017.test.js` (24).
+
 ## 0.16.0 · 01/12/2026 · Assar componentes, IA pelo MCP, 3D mais definido e lente
 
 - **Prévia × Assar** (o Preview e o Bake do Grasshopper):

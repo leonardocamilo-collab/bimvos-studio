@@ -651,6 +651,30 @@ Depois de conectado, peça em português: "crie uma casa de 8 × 10 m com laje e
   - Na Medida, digite `24mm` ou `60°`.
   - Interiores pedem 18 a 24 mm; fachadas sem distorção, 50 mm ou mais.
 
+## 29. ORÇAMENTO E PLANEJAMENTO (4D/5D) (0.17)
+
+**Projeto → Orçamento e planejamento** (Alt O) abre o painel da obra ao lado do modelo. A lógica é a do plugin para SketchUp: o modelo é a base, e o orçamento e o cronograma saem dele.
+
+- **Painel**: prévia da obra, medido no modelo, prazo, serviços sem preço e sem código; custo por etapa e por pavimento; curva de desembolso; quadro de áreas.
+- **Prévia da obra**:
+  - É a estimativa para conversar com o cliente, sem digitar preço: área construída (medida pelas lajes) × CUB/m² do Sinduscon-PR (escolha o projeto-padrão e o padrão).
+  - Em cada etapa, use o CUB ou o custo medido no modelo.
+  - Marque os itens que o CUB não inclui (fundações, marcenaria, projetos…) e a reserva para imprevistos.
+- **Orçamento**: uma linha por serviço, pavimento e etapa, com a quantidade medida no modelo. Digite o preço unitário: ele vale para o serviço em todos os pavimentos. Os critérios de medição dizem como os vãos saem das áreas e se entram vergas.
+- **Serviços por material**: o que cada camada gera no orçamento (serviço, código SINAPI ou próprio, medição, unidade, fator, etapa). Mudou aqui, o orçamento é medido de novo.
+- **Planejamento**:
+  - Escolha o início e a sequência (casa ou edifício) e ajuste os dias de cada tarefa.
+  - O Gantt mostra o caminho crítico e a linha de base salva.
+  - Clique numa barra para selecionar os elementos no modelo.
+  - **Simulação 4D**: arraste o dia ou ▶. No modelo, o que não começou some, o que está em execução fica na cor da etapa e o pronto na cor do material.
+- **Modelo 4D/5D**:
+  - Escolha o mês e selecione as peças no modelo.
+  - **Medir 100 %**, medir um percentual ou **Tirar do mês**.
+  - O modelo fica colorido pela situação (a executar, parcial, medido no mês, medido antes) ou pelo previsto × executado.
+  - Indicadores físico-financeiros, curva S e **boletim de medição** (Excel e PDF).
+- **Exportar para Excel**: quadro detalhado (elemento × camada × serviço) e resumo com preços, em CSV.
+- Reforma: o existente fica fora do custo; o que é a demolir vira demolição e entulho.
+
 ## LICENÇAS EDUCACIONAIS
 
 Ajuda → Licenças educacionais.

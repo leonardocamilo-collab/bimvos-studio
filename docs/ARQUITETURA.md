@@ -105,6 +105,9 @@ js/
   edicaoParede.js      editar a parede por dentro: relevos (nicho/saliência), classificarFace, empurrarFace, retanguloNaFace
   ui/bibliotecaPerfis.js  janela da biblioteca de perfis (famílias, miniaturas, busca, ficha) e tipoDoPerfil
   nosMais.js           nós de programação visual: matemática (expressão segura), listas, geometria e BIM (assar)
+  obra5dCalc.js        cálculos do 4D/5D do plugin (cronograma, folgas, medição, indicadores, boletim), sem mudança
+  obra.js              orçamento pelo modelo: serviços por material, critérios, reforma, resumo, prévia pelo CUB
+  ui/painelObra.js     painel Orçamento e planejamento (6 abas), cores e simulação 4D na vista principal
   apiCatalogo.js       catálogo da API (24 comandos, JSON Schema), o mesmo no navegador e no servidor MCP
   api.js               executa a API no modelo aberto (cada comando é um passo do Desfazer)
   ui/conectarIA.js     janela Conectar IA: WebSocket com o servidor MCP, registro, permissões

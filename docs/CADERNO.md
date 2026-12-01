@@ -438,6 +438,15 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 3. Arraste a alça P0 da segunda curva até a ponta de uma parede: ela fica preta (presa). Mova a parede com a Seta e veja a casca acompanhar.
 4. Assar no modelo e exportar o IFC.
 
+## EXERCÍCIO 44 · ORÇAMENTO E CRONOGRAMA DA CASA (30 min)
+
+1. Abra a casa de exemplo e Projeto → Orçamento e planejamento.
+2. Prévia da obra: R-1 normal; ative Projetos e aprovações; informe 6 m de marcenaria. Anote o R$/m².
+3. Orçamento: preencha os preços (alvenaria, chapisco, reboco, contrapiso, concreto, forma, armação e esquadrias). Troque o critério da alvenaria para "só vãos maiores que 2 m²" e veja a quantidade mudar.
+4. Volte à Prévia: em Vedações e Esquadrias, use o Modelo.
+5. Planejamento: início no próximo mês; mude Vedações para 12 dias e veja o caminho crítico. Salve a linha de base, aumente para 15 dias e veja o atraso. Rode a simulação 4D.
+6. Modelo 4D/5D: selecione as paredes do térreo, Medir 100 %; uma parede a 40 %. Abra o boletim e exporte o Excel.
+
 ---
 
 ### Próximos exercícios (com as próximas versões)

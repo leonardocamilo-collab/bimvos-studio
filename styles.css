@@ -906,3 +906,74 @@ text.ed-cota { stroke: none; }
 .painel-ia ol { padding-left: 18px; margin: 6px 0; } .painel-ia li { margin: 4px 0; }
 .ia-log { margin-top: 8px; border-top: 1px solid var(--borda); padding-top: 6px; font-variant-numeric: tabular-nums; }
 .ia-log div { padding: 2px 0; } .ia-log .erro { color: #b3261e; } .ia-log small { color: var(--texto-3); margin-left: 4px; } .ia-log .vazio { color: var(--texto-3); }
+
+/* 0.17: painel da obra (orçamento e planejamento 4D/5D), o do plugin */
+.painel-obra { position: fixed; top: 100px; bottom: 50px; right: 10px; width: min(860px, 62vw); z-index: 28; display: flex; flex-direction: column; background: #f7f7f4; border-radius: 16px; box-shadow: 0 18px 50px rgba(0,0,0,.22); font-size: 12.5px; color: #1b1a1a; overflow: hidden; }
+.painel-obra.largo { width: calc(100vw - 260px); }
+.painel-obra.com-modelo { width: min(640px, 48vw); }
+.painel-obra.com-modelo.largo { width: min(980px, 70vw); }
+.painel-obra header { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #1b1a1a; color: #f4f8e8; }
+.po-marca { font: 700 15px/1 Poppins, var(--fonte); letter-spacing: .06em; } .po-marca span { color: #bfff03; }
+.po-sub { font-size: 12px; opacity: .8; } .po-esp { flex: 1; }
+.painel-obra header .botao { background: #313329; color: #f4f8e8; border: 0; }
+.po-x { border: 0; background: transparent; color: #f4f8e8; font-size: 20px; cursor: pointer; padding: 0 4px; }
+.po-abas { display: flex; gap: 2px; padding: 6px 10px 0; background: #ecece7; border-bottom: 1px solid #deded6; overflow-x: auto; }
+.po-abas button { border: 0; background: transparent; padding: 8px 12px; border-radius: 9px 9px 0 0; font: 600 12px var(--fonte); color: #6b6b66; cursor: pointer; white-space: nowrap; }
+.po-abas button.ativa { background: #f7f7f4; color: #1b1a1a; box-shadow: inset 0 -3px 0 #bfff03; }
+#poCorpo { flex: 1; overflow: auto; padding: 12px 14px 20px; }
+.po-cartao { background: #fff; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.po-cartao.sem-pad { padding: 0; overflow: auto; }
+.po-cartao h3 { margin: 0 0 4px; font: 600 11.5px/1.2 var(--fonte); letter-spacing: .06em; text-transform: uppercase; }
+.po-cartao h4 { margin: 12px 0 4px; font: 600 11px var(--fonte); text-transform: uppercase; letter-spacing: .05em; color: #6b6b66; }
+.po-nota { color: #6b6b66; font-size: 11.5px; margin: 2px 0 8px; line-height: 1.45; }
+.po-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.po-kpi { margin: 0; } .po-kpi .rot { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: #6b6b66; } .po-kpi .val { font: 700 19px/1.3 Poppins, var(--fonte); margin: 3px 0; font-variant-numeric: tabular-nums; }
+.po-kpi .val.atencao, .po-kpi .val.negativo { color: #c2410c; } .po-kpi .det { font-size: 11px; color: #6b6b66; }
+.po-grade2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; } .po-grade2 > .po-cartao { margin-bottom: 0; } .po-grade2 { margin-bottom: 12px; }
+.painel-obra table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.painel-obra th { text-align: left; font: 600 10.5px var(--fonte); text-transform: uppercase; letter-spacing: .04em; color: #6b6b66; padding: 7px 8px; border-bottom: 1px solid #e4e4dd; background: #fafaf7; position: sticky; top: 0; }
+.painel-obra td { padding: 5px 8px; border-bottom: 1px solid #f0f0ea; vertical-align: middle; }
+.painel-obra .num { text-align: right; white-space: nowrap; }
+.painel-obra tr.grupo td { font: 700 12px var(--fonte); background: #f4f8e8; text-transform: uppercase; letter-spacing: .04em; }
+.painel-obra tr.sub td { font-weight: 600; color: #313329; background: #fafaf7; }
+.painel-obra tfoot td { font-weight: 700; border-top: 2px solid #1b1a1a; }
+.painel-obra tr.inativo td { opacity: .5; }
+.po-marc { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.po-sem { color: #b45309; font-size: 11px; } .po-crit { color: #fff; background: #1b1a1a; border-radius: 5px; padding: 1px 5px; font-size: 10px; }
+.po-alerta { color: #c2410c; font-size: 11px; } .ref { color: #6b6b66; font-size: 11px; }
+.po-num, .po-preco { width: 92px; border: 0; background: rgba(118,118,128,.1); border-radius: 6px; padding: 4px 6px; text-align: right; font: inherit; }
+.po-dias { width: 54px; }
+.po-ferr { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; flex-wrap: wrap; } .po-ferr.wrap { gap: 12px; }
+.po-ferr label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.po-ferr select, .po-campos select, .po-campos input, .po-ferr input[type=date] { border: 0; background: rgba(118,118,128,.1); border-radius: 7px; padding: 5px 7px; font: inherit; }
+.po-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .po-campos label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #6b6b66; } .po-campos .po-num { width: auto; text-align: left; }
+.po-total { font: 700 30px/1.2 Poppins, var(--fonte); margin: 6px 0; }
+.po-barra { display: flex; height: 16px; border-radius: 8px; overflow: hidden; margin: 10px 0 6px; } .po-barra div { min-width: 2px; }
+.po-legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; margin: 4px 0 8px; } .po-legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.po-vazio { color: #8a8a84; padding: 16px; text-align: center; }
+.po-rot { font: 500 11px var(--fonte); fill: #313329; } .po-val, .po-eixo { font: 11px var(--fonte); fill: #6b6b66; } .po-grade { stroke: #ecece6; }
+.po-lado-total { font: 700 22px Poppins, var(--fonte); }
+.po-barra-med { height: 8px; background: #ecece6; border-radius: 4px; overflow: hidden; margin: 6px 0 10px; } .po-barra-med div { height: 100%; background: #eb6834; }
+.po-mini td { padding: 3px 4px; font-size: 11.5px; }
+.po-servicos { display: grid; grid-template-columns: 230px 1fr; gap: 12px; }
+.po-mats { list-style: none; margin: 0; padding: 6px; max-height: 60vh; overflow: auto; } .po-mats li { display: flex; justify-content: space-between; gap: 6px; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
+.po-mats li.sel { background: #1b1a1a; color: #f4f8e8; } .po-mats .tag { font-size: 10.5px; opacity: .7; white-space: nowrap; }
+#tServ input, #tServ select { width: 100%; border: 0; background: rgba(118,118,128,.1); border-radius: 6px; padding: 4px 6px; font: inherit; }
+.po-rem { border: 0; background: transparent; font-size: 16px; cursor: pointer; color: #8a8a84; }
+.po-sim-cab { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; } .po-sim-data { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 140px; }
+.po-barra-t { cursor: pointer; }
+.po-aviso { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: #1b1a1a; color: #fff; padding: 7px 14px; border-radius: 999px; font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.po-aviso.mostra { opacity: 1; } .po-aviso.erro { background: #b3261e; }
+.po-dica { position: fixed; z-index: 40; display: none; background: #1b1a1a; color: #fff; padding: 7px 10px; border-radius: 8px; font-size: 11.5px; line-height: 1.45; max-width: 320px; pointer-events: none; }
+.po-modal { position: absolute; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: flex-start; justify-content: center; padding: 20px; z-index: 5; }
+.po-modal-caixa { background: #fff; border-radius: 12px; padding: 14px; max-height: 100%; overflow: auto; width: 100%; }
+.po-boletim tr.no-mes td { background: #fff4e5; }
+@media print {
+  body.imprimindo-obra > *:not(#painelObra), body.imprimindo-boletim > *:not(#painelObra) { display: none !important; }
+  body.imprimindo-obra #painelObra, body.imprimindo-boletim #painelObra { position: static; width: auto; box-shadow: none; }
+  body.imprimindo-obra .po-abas, body.imprimindo-obra header .botao, body.imprimindo-boletim #poCorpo, body.imprimindo-boletim .po-abas { display: none !important; }
+  body.imprimindo-boletim .po-modal { position: static; background: none; padding: 0; }
+}
+.po-campos input, .po-campos select { width: 100%; min-width: 0; box-sizing: border-box; }
+.painel-obra.com-boletim, .painel-obra.com-boletim.com-modelo { width: calc(100vw - 40px); }
+.po-gantt td:first-child { white-space: nowrap; }
