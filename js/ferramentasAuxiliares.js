@@ -219,7 +219,9 @@ export class Nos {
     if (!w && !s) { app.aviso('Nós paramétricos: selecione uma parede reta ou uma superfície NURBS (ou um elemento paramétrico) e chame os Nós'); voltar(); return; }
     let def;
     if (w) {
-      const u = v2.norm(v2.sub(w.b, w.a)), nn = v2.perp(u), c = v2.lerp(w.a, w.b, 0.5), z = m.nivel(w.level).elevation + m.alturaParede(w) / 2;
+      const u = v2.norm(v2.sub(w.b, w.a)), c = v2.lerp(w.a, w.b, 0.5), z = m.nivel(w.level).elevation + m.alturaParede(w) / 2;
+      const ps = m.paredes(w.level).flatMap((x) => [x.a, x.b]), cc = ps.reduce((acc, q) => [acc[0] + q[0] / ps.length, acc[1] + q[1] / ps.length], [0, 0]);
+      const nn = v2.mul(v2.perp(u), v2.dot(v2.sub(c, cc), v2.perp(u)) >= 0 ? 1 : -1); // para fora
       const pt = v2.add(c, v2.mul(nn, 2));
       def = exemplo('brisesAtrator', { parede: w.id, ponto: [Math.round(pt[0] * 100) / 100, Math.round(pt[1] * 100) / 100, Math.round(z * 100) / 100] });
     } else def = exemplo('brisesSuperficie', { nurbs: s.id });
