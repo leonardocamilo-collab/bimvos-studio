@@ -1,6 +1,6 @@
 # BIMVOS Studio
 
-Modelagem BIM no navegador, simples como desenhar. Protótipo 0.4 (30/11/2026).
+Modelagem BIM no navegador, simples como desenhar. Protótipo 0.5 (30/11/2026).
 
 **Abrir o Studio:** https://leonardocamilo-collab.github.io/bimvos-studio/
 
@@ -25,6 +25,7 @@ Também roda no GitHub Pages (Settings → Pages → branch `main`, pasta `/`).
 - Biblioteca de objetos (18), camadas, materiais com prioridade.
 - Local do projeto, norte verdadeiro, ponto de levantamento, eixo de trabalho.
 - IFC 2x3, 4 e 4.3; pranchas em PDF.
+- **0.5:** Caderno de Pranchas (vistas arrastáveis, cada uma com a sua escala), quadros de áreas e esquadrias, estatísticas (TO, CA, permeabilidade), Projeto legal de um clique e Publicar caderno.
 - **0.4.1:** estudo de sol com sombras reais (localização, norte, data e hora).
 - **0.4:** Mapa do Projeto, cortes vivos (N), fachadas automáticas, cotas presas ao modelo (H), pranchas de corte e fachada.
 - **0.3.1:** pilar (I), viga (G), ambiente por clique (Z) com quadro de áreas; IfcColumn, IfcBeam, IfcSpace.
@@ -87,6 +88,9 @@ Navegação:
 | `js/edicao.js` | Copiar, girar, espelhar, paralela, estender, aparar, dividir |
 | `js/objetos.js` | Biblioteca de objetos paramétricos |
 | `js/pdf.js` | Pranchas em PDF vetorial |
+| `js/pranchas.js` | Caderno de Pranchas, quadros, Projeto legal |
+| `js/svgpdf.js` | Prévia da prancha: o conteúdo PDF desenhado em SVG |
+| `js/sol.js` | Posição do sol (NOAA) |
 | `js/vistas.js` | Cortes, fachadas automáticas, cotas presas ao modelo |
 | `js/ambientes.js` | Ambiente por clique (contorno pelas faces) |
 | `js/importar.js` | Importar SketchUp (.skp) com o OpenSKP |

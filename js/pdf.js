@@ -28,29 +28,13 @@ const n2 = (v) => (Math.round(v * 100) / 100).toString();
 function pranchaCorte(modelo, img, op, num, total) {
   const [W, H] = FORMATOS[op.formato] || FORMATOS.A3;
   const c = [];
-  const m = 10, carW = 175, carH = 34;
+  const m = 10, carH = 34;
   const ax0 = m + 5, ay0 = m + carH + 6, ax1 = W - m - 5, ay1 = H - m - 12;
-  const esc = img.escala, k = 1000 / esc;
-  const wmm = img.larguraM * k, hmm = img.alturaM * k;
-  const x0 = (ax0 + ax1) / 2 - wmm / 2 - 12, y0 = (ay0 + ay1) / 2 - hmm / 2;
-  const mm = (v) => n2(v * PT);
-  c.push(`q ${mm(wmm)} 0 0 ${mm(hmm)} ${mm(x0)} ${mm(y0)} cm /Im${img.n} Do Q`);
-  const tx = (x, y, tam, txt, negrito = false) => c.push(`BT /${negrito ? 'F2' : 'F1'} ${n2(tam * PT)} Tf ${mm(x)} ${mm(y)} Td ${pdfTexto(txt)} Tj ET`);
-  // níveis: linha tracejada e cota na direita
-  c.push('0.04 0.36 0.71 RG 0.04 0.36 0.71 rg [2 1] 0 d'); c.push(`${n2(0.13 * PT)} w`);
-  for (const l of img.niveis) {
-    const y = y0 + (l.cota - img.z0) * k;
-    if (y < y0 - 1 || y > y0 + hmm + 1) continue;
-    c.push(`${mm(x0)} ${mm(y)} m ${mm(x0 + wmm + 6)} ${mm(y)} l S`);
-    tx(x0 + wmm + 7, y + 0.6, 2.2, `${l.nome.toUpperCase()}`, true);
-    tx(x0 + wmm + 7, y - 2.6, 2.2, `${l.cota >= 0 ? '+' : ''}${l.cota.toFixed(2).replace('.', ',')}`);
-  }
-  c.push('[] 0 d 0 g 0 G');
-  tx(ax0, ay0 - 4, 3.2, String(img.nome).toUpperCase(), true);
-  tx(ax0, ay0 - 8.2, 2.4, `Escala 1:${esc}`);
-  c.push(`${n2(0.25 * PT)} w ${mm(ax0)} ${mm(ay0 - 0.6)} m ${mm(ax0 + 60)} ${mm(ay0 - 0.6)} l S`);
-  c.push(carimbo(modelo, op, W, H, String(img.nome).toUpperCase(), esc, num, total));
-  return { W, H, conteudo: c.join('\n'), escala: esc, imagem: img };
+  const k = 1000 / img.escala, wmm = img.larguraM * k, hmm = img.alturaM * k;
+  desenharImagem(c, img, (ax0 + ax1) / 2 - wmm / 2 - 12, (ay0 + ay1) / 2 - hmm / 2, 'Im1');
+  tituloVista(c, ax0, ay0 - 4, img.nome, `Escala 1:${img.escala}`);
+  c.push(carimbo(modelo, op, W, H, String(img.nome).toUpperCase(), img.escala, num, total));
+  return { W, H, conteudo: c.join('\n'), escala: img.escala, imagens: [img] };
 }
 
 // carimbo (canto inferior direito) e moldura
@@ -75,7 +59,7 @@ function carimbo(modelo, op, W, H, conteudo, esc, num, total) {
   tx(cx0 + 70, cy0 + 24.4, 3.2, String(modelo.doc.name || '').toUpperCase().slice(0, 40), true);
   const cel = (x, rot2, val, tam = 2.8) => { tx(x + 2, cy0 + 18.6, 1.8, rot2); tx(x + 2, cy0 + 13.4, tam, val, true); };
   cel(cx0, 'CONTEÚDO', conteudo.slice(0, 34));
-  cel(cx0 + 70, 'ESCALA', `1:${esc}`);
+  cel(cx0 + 70, 'ESCALA', typeof esc === 'number' ? `1:${esc}` : String(esc));
   cel(cx0 + 120, 'DATA', op.data || new Date().toLocaleDateString('pt-BR'), 2.4);
   cel(cx0 + 145, 'PRANCHA', `A${String(num).padStart(2, '0')}/${String(total).padStart(2, '0')}`);
   tx(cx0 + 2, cy0 + 7, 1.8, 'AUTOR');
@@ -86,41 +70,39 @@ function carimbo(modelo, op, W, H, conteudo, esc, num, total) {
   return c.join('\n');
 }
 
-// conteúdo de uma prancha: planta do nível + carimbo
-function prancha(modelo, geos, nivel, op, num, total) {
-  const [W, H] = FORMATOS[op.formato] || FORMATOS.A3;
-  const c = [];
-  const m = 10; // margem (mm)
-  const carW = 175, carH = 34;
-  // área do desenho
-  const ax0 = m + 5, ay0 = m + carH + 6, ax1 = W - m - 5, ay1 = H - m - 12;
-  // o que entra na planta deste nível
-  const els = modelo.elementos.filter((e) => e.level === nivel.id && e.cls !== 'opening' && modelo.visivel(e));
+// ---------- peças de desenho (cada uma escreve operadores PDF em c, em mm do papel) ----------
+const mmPt = (v) => n2(v * PT);
+function texto(c, x, y, tam, txt, negrito = false) { c.push(`BT /${negrito ? 'F2' : 'F1'} ${n2(tam * PT)} Tf ${mmPt(x)} ${mmPt(y)} Td ${pdfTexto(txt)} Tj ET`); }
+
+// caixa (em metros) do que aparece na planta do nível
+export function limitesPlanta(modelo, geos, nivelId) {
   let mn = [Infinity, Infinity], mx = [-Infinity, -Infinity];
   const amplia = (p) => { mn = [Math.min(mn[0], p[0]), Math.min(mn[1], p[1])]; mx = [Math.max(mx[0], p[0]), Math.max(mx[1], p[1])]; };
-  for (const e of els) {
+  for (const e of modelo.elementos) {
+    if (e.level !== nivelId || !modelo.visivel(e)) continue;
     const g = geos.get(e.id);
-    if (!g) continue;
-    if (e.cls === 'wall') g.contorno.forEach(amplia);
-    if (e.cls === 'slab') e.pts.forEach(amplia);
-    if (e.cls === 'object') g.pegada.forEach(amplia);
-    if (e.cls === 'mass') e.pts.forEach(amplia);
+    if (e.cls === 'wall' && g) g.contorno.forEach(amplia);
+    if ((e.cls === 'slab' || e.cls === 'mass' || e.cls === 'zone') && e.pts) e.pts.forEach(amplia);
+    if ((e.cls === 'object' || e.cls === 'column') && g) g.pegada.forEach(amplia);
   }
   if (!isFinite(mn[0])) { mn = [0, 0]; mx = [10, 10]; }
-  const larg = mx[0] - mn[0] + 1, alt = mx[1] - mn[1] + 1;
-  let esc = op.escala;
-  if (!esc) esc = ESCALAS.find((s) => (larg * 1000) / s <= ax1 - ax0 && (alt * 1000) / s <= ay1 - ay0) || 500;
+  return { mn, mx };
+}
+
+// planta do nível com o centro em (ox, oy) mm, na escala 1:esc
+function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc) {
+  const els = modelo.elementos.filter((e) => e.level === nivel.id && e.cls !== 'opening' && modelo.visivel(e));
+  const { mn, mx } = limitesPlanta(modelo, geos, nivel.id);
   const k = 1000 / esc; // mm de papel por metro
   const cx = (mn[0] + mx[0]) / 2, cy = (mn[1] + mx[1]) / 2;
-  const ox = (ax0 + ax1) / 2, oy = (ay0 + ay1) / 2;
   const X = (p) => n2((ox + (p[0] - cx) * k) * PT), Y = (p) => n2((oy + (p[1] - cy) * k) * PT);
-  const mm = (v) => n2(v * PT);
+  const mm = mmPt;
   const lw = (v) => c.push(`${n2(v * PT)} w`);
   const cor = (g) => c.push(`${g} G ${g} g`);
   const poli = (pts, op2) => { c.push(`${X(pts[0])} ${Y(pts[0])} m ${pts.slice(1).map((p) => `${X(p)} ${Y(p)} l`).join(' ')} h ${op2}`); };
   const linha = (a, b) => c.push(`${X(a)} ${Y(a)} m ${X(b)} ${Y(b)} l S`);
+  const tx = (x, y, tam, txt, negrito = false) => texto(c, x, y, tam, txt, negrito);
   c.push('1 J 1 j');
-
   // ambientes: fundo claro da categoria
   const CAT = { social: [0.91, 0.945, 0.863], intimo: [0.89, 0.92, 0.965], servico: [0.957, 0.925, 0.863], molhado: [0.863, 0.937, 0.933], circulacao: [0.937, 0.937, 0.937], externo: [0.929, 0.953, 0.886] };
   for (const z of els.filter((x) => x.cls === 'zone')) { const k = CAT[z.cat] || CAT.social; c.push(`${k[0]} ${k[1]} ${k[2]} rg`); poli(z.pts, 'f'); }
@@ -179,9 +161,7 @@ function prancha(modelo, geos, nivel, op, num, total) {
   c.push('[] 0 d'); lw(0.35);
   for (const e of secs) { const { n } = camCorte(e); for (const p of [e.a, e.b]) { const q = [p[0] + n[0] * 0.6, p[1] + n[1] * 0.6]; linha(p, q); } }
 
-  // título do desenho
   c.push('0 g 0 G');
-  const tx = (x, y, tam, txt, negrito = false) => c.push(`BT /${negrito ? "F2" : "F1"} ${n2(tam * PT)} Tf ${mm(x)} ${mm(y)} Td ${pdfTexto(txt)} Tj ET`);
   // rótulos dos ambientes: nome em caixa alta e área (centralizados; Helvetica ≈ 0,5 da altura por letra)
   for (const z of els.filter((x) => x.cls === 'zone')) {
     const g = geos.get(z.id), q = pontoRotulo(z.pts);
@@ -200,32 +180,102 @@ function prancha(modelo, geos, nivel, op, num, total) {
     c.push(`${azul} rg BT /F1 ${n2(2 * PT)} Tf ${n2(co)} ${n2(si)} ${n2(-si)} ${n2(co)} ${mm(x0)} ${mm(y0)} Tm ${pdfTexto(t)} Tj ET 0 g`);
   }
   for (const e of secs) for (const p of [e.a, e.b]) tx(ox + (p[0] - cx) * k - 1.2, oy + (p[1] - cy) * k + 1.2, 3, e.letra || '', true);
-  tx(ax0, ay0 - 4, 3.2, `PLANTA ${String(nivel.name).toUpperCase()}`, true);
-  tx(ax0, ay0 - 8.2, 2.4, `Escala 1:${esc} · cota ${nivel.elevation >= 0 ? '+' : ''}${nivel.elevation.toFixed(2).replace('.', ',')}`);
-  lw(0.25); c.push(`${mm(ax0)} ${mm(ay0 - 0.6)} m ${mm(ax0 + 60)} ${mm(ay0 - 0.6)} l S`);
+  c.push('0 g 0 G');
+  return { w: (mx[0] - mn[0]) * k, h: (mx[1] - mn[1]) * k };
+}
 
-  // norte (seta no canto superior direito)
-  const na = ((modelo.doc.project?.northAngle || 0) * Math.PI) / 180;
-  const nx = W - m - 14, ny = H - m - 16, rr = 7;
+// título de vista: nome em caixa alta, escala embaixo, linha entre os dois
+function tituloVista(c, x, y, titulo, sub) {
+  texto(c, x, y, 3.2, String(titulo).toUpperCase(), true);
+  c.push(`0 G ${n2(0.25 * PT)} w ${mmPt(x)} ${mmPt(y - 1.4)} m ${mmPt(x + Math.max(50, String(titulo).length * 2.1))} ${mmPt(y - 1.4)} l S`);
+  if (sub) texto(c, x, y - 5.2, 2.4, sub);
+}
+
+// rosa do norte com o centro em (nx, ny)
+function norte(c, modelo, nx, ny) {
+  const na = ((modelo.doc.project?.northAngle || 0) * Math.PI) / 180, rr = 7;
   const rot = (x, y) => [nx + x * Math.cos(na) - y * Math.sin(na), ny + x * Math.sin(na) + y * Math.cos(na)];
-  lw(0.25); c.push(`${mm(nx + rr)} ${mm(ny)} m`);
-  for (let i = 1; i <= 36; i++) { const a = (i / 36) * Math.PI * 2; c.push(`${mm(nx + Math.cos(a) * rr)} ${mm(ny + Math.sin(a) * rr)} l`); }
+  c.push(`0 G 0 g ${n2(0.25 * PT)} w ${mmPt(nx + rr)} ${mmPt(ny)} m`);
+  for (let i = 1; i <= 36; i++) { const a = (i / 36) * Math.PI * 2; c.push(`${mmPt(nx + Math.cos(a) * rr)} ${mmPt(ny + Math.sin(a) * rr)} l`); }
   c.push('S');
   const tri = [rot(0, rr), rot(-2.4, -rr * 0.6), rot(0, -rr * 0.25), rot(2.4, -rr * 0.6)];
-  c.push(`${tri.map((p, i) => `${mm(p[0])} ${mm(p[1])} ${i ? 'l' : 'm'}`).join(' ')} h f`);
+  c.push(`${tri.map((p, i) => `${mmPt(p[0])} ${mmPt(p[1])} ${i ? 'l' : 'm'}`).join(' ')} h f`);
   const pn = rot(0, rr + 3.2);
-  tx(pn[0] - 1.1, pn[1] - 1, 3, 'N', true);
+  texto(c, pn[0] - 1.1, pn[1] - 1, 3, 'N', true);
+}
 
-  // escala gráfica
-  const eg = 5 * k; // 5 m
-  const ex = ax0 + 70, ey = ay0 - 6;
-  lw(0.25);
-  for (let i = 0; i < 5; i++) { c.push(`${i % 2 ? '1' : '0'} g ${mm(ex + (i * eg) / 5)} ${mm(ey)} ${mm(eg / 5)} ${mm(1.2)} re B`); }
+// escala gráfica de 5 m
+function escalaGrafica(c, x, y, esc) {
+  const eg = (5 * 1000) / esc;
+  c.push(`0 G ${n2(0.25 * PT)} w`);
+  for (let i = 0; i < 5; i++) c.push(`${i % 2 ? '1' : '0'} g ${mmPt(x + (i * eg) / 5)} ${mmPt(y)} ${mmPt(eg / 5)} ${mmPt(1.2)} re B`);
   c.push('0 g');
-  tx(ex, ey + 2.2, 2, '0'); tx(ex + eg - 1, ey + 2.2, 2, '5 m');
+  texto(c, x, y + 2.2, 2, '0'); texto(c, x + eg - 1, y + 2.2, 2, '5 m');
+}
 
+// corte/fachada (imagem) com o canto inferior esquerdo em (x0, y0), mais as linhas de nível
+function desenharImagem(c, img, x0, y0, nome) {
+  const k = 1000 / img.escala, wmm = img.larguraM * k, hmm = img.alturaM * k;
+  c.push(`q ${mmPt(wmm)} 0 0 ${mmPt(hmm)} ${mmPt(x0)} ${mmPt(y0)} cm /${nome} Do Q`);
+  c.push(`0.04 0.36 0.71 RG 0.04 0.36 0.71 rg [2 1] 0 d ${n2(0.13 * PT)} w`);
+  for (const l of img.niveis) {
+    const y = y0 + (l.cota - img.z0) * k;
+    if (y < y0 - 1 || y > y0 + hmm + 1) continue;
+    c.push(`${mmPt(x0)} ${mmPt(y)} m ${mmPt(x0 + wmm + 6)} ${mmPt(y)} l S`);
+    texto(c, x0 + wmm + 7, y + 0.6, 2.2, l.nome.toUpperCase(), true);
+    texto(c, x0 + wmm + 7, y - 2.6, 2.2, `${l.cota >= 0 ? '+' : ''}${l.cota.toFixed(2).replace('.', ',')}`);
+  }
+  c.push('[] 0 d 0 g 0 G');
+  return { w: wmm + 26, h: hmm };
+}
+
+// quadro (tabela): { titulo, colunas: [[rótulo, largura mm, 'e'|'d']], linhas: [[...]], total: [...] } com o canto superior esquerdo em (x, y)
+export function tamanhoQuadro(q) {
+  const w = q.colunas.reduce((s, col) => s + col[1], 0);
+  return { w, h: 8 + 5.2 * (q.linhas.length + 1 + (q.total ? 1 : 0)) };
+}
+function desenharQuadro(c, q, x, y) {
+  const { w, h } = tamanhoQuadro(q), lh = 5.2;
+  texto(c, x, y - 4, 2.8, String(q.titulo).toUpperCase(), true);
+  let yy = y - 8;
+  c.push(`0 G ${n2(0.25 * PT)} w ${mmPt(x)} ${mmPt(yy)} m ${mmPt(x + w)} ${mmPt(yy)} l S`);
+  const linha = (vals, negrito, fundo) => {
+    if (fundo) c.push(`0.95 0.95 0.94 rg ${mmPt(x)} ${mmPt(yy - lh)} ${mmPt(w)} ${mmPt(lh)} re f 0 g`);
+    let xx = x;
+    vals.forEach((v, i) => {
+      const [, cw, al] = q.colunas[i], t = String(v ?? '');
+      const tw = t.length * 2.1 * (negrito ? 0.56 : 0.5);
+      texto(c, al === 'd' ? xx + cw - 1.5 - tw : xx + 1.5, yy - lh + 1.6, 2.1, t, negrito);
+      xx += cw;
+    });
+    yy -= lh;
+    c.push(`0.8 G ${n2(0.1 * PT)} w ${mmPt(x)} ${mmPt(yy)} m ${mmPt(x + w)} ${mmPt(yy)} l S 0 G`);
+  };
+  linha(q.colunas.map((col) => col[0]), true, true);
+  q.linhas.forEach((l) => linha(l, false, false));
+  if (q.total) linha(q.total, true, true);
+  c.push(`0 G ${n2(0.25 * PT)} w ${mmPt(x)} ${mmPt(yy)} m ${mmPt(x + w)} ${mmPt(yy)} l S`);
+  return { w, h };
+}
+
+export { desenharPlanta, desenharImagem, desenharQuadro, tituloVista, norte, escalaGrafica, carimbo };
+
+// conteúdo de uma prancha automática: planta do nível + carimbo
+function prancha(modelo, geos, nivel, op, num, total) {
+  const [W, H] = FORMATOS[op.formato] || FORMATOS.A3;
+  const c = [];
+  const m = 10, carH = 34;
+  const ax0 = m + 5, ay0 = m + carH + 6, ax1 = W - m - 5, ay1 = H - m - 12;
+  const { mn, mx } = limitesPlanta(modelo, geos, nivel.id);
+  const larg = mx[0] - mn[0] + 1, alt = mx[1] - mn[1] + 1;
+  let esc = op.escala;
+  if (!esc) esc = ESCALAS.find((s) => (larg * 1000) / s <= ax1 - ax0 && (alt * 1000) / s <= ay1 - ay0) || 500;
+  desenharPlanta(c, modelo, geos, nivel, (ax0 + ax1) / 2, (ay0 + ay1) / 2, esc);
+  tituloVista(c, ax0, ay0 - 4, `PLANTA ${nivel.name}`, `Escala 1:${esc} · cota ${nivel.elevation >= 0 ? '+' : ''}${nivel.elevation.toFixed(2).replace('.', ',')}`);
+  escalaGrafica(c, ax0 + 70, ay0 - 6, esc);
+  norte(c, modelo, W - m - 14, H - m - 16);
   c.push(carimbo(modelo, op, W, H, `PLANTA ${String(nivel.name).toUpperCase()}`, esc, num, total));
-  return { W, H, conteudo: c.join('\n'), escala: esc };
+  return { W, H, conteudo: c.join('\n'), escala: esc, imagens: [] };
 }
 
 // monta o arquivo PDF com uma prancha por nível
@@ -233,7 +283,12 @@ export function exportarPDF(modelo, geos, op = {}) {
   const niveis = op.niveis && op.niveis.length ? op.niveis : (op.cortes?.length ? [] : [modelo.niveisOrdenados()[0].id]);
   const total = niveis.length + (op.cortes?.length || 0);
   const pags = niveis.map((id, i) => prancha(modelo, geos, modelo.nivel(id), op, i + 1, total));
-  (op.cortes || []).forEach((img, i) => pags.push(pranchaCorte(modelo, { ...img, n: i + 1 }, op, niveis.length + i + 1, total)));
+  (op.cortes || []).forEach((img, i) => pags.push(pranchaCorte(modelo, img, op, niveis.length + i + 1, total)));
+  return montarPDF(modelo, pags);
+}
+
+// escreve o arquivo PDF a partir das páginas ({ W, H, conteudo, imagens })
+export function montarPDF(modelo, pags) {
   const objs = [];
   const add = (s) => { objs.push(s); return objs.length; };
   const cat = add(null), pagesId = add(null);
@@ -243,13 +298,16 @@ export function exportarPDF(modelo, geos, op = {}) {
   for (const p of pags) {
     const st = add(`<< /Length ${p.conteudo.length} >>\nstream\n${p.conteudo}\nendstream`);
     let xo = '';
-    if (p.imagem) {
-      // imagem JPEG (DCTDecode): os bytes entram como caracteres 0–255
-      const j = p.imagem.jpeg;
-      let bin = '';
-      for (let i = 0; i < j.length; i += 0x8000) bin += String.fromCharCode.apply(null, j.subarray(i, i + 0x8000));
-      const im = add(`<< /Type /XObject /Subtype /Image /Width ${p.imagem.wpx} /Height ${p.imagem.hpx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.length} >>\nstream\n${bin}\nendstream`);
-      xo = ` /XObject << /Im${p.imagem.n} ${im} 0 R >>`;
+    if (p.imagens && p.imagens.length) {
+      // imagens JPEG (DCTDecode): os bytes entram como caracteres 0–255
+      const refs = p.imagens.map((img, i) => {
+        const j = img.jpeg;
+        let bin = '';
+        for (let q = 0; q < j.length; q += 0x8000) bin += String.fromCharCode.apply(null, j.subarray(q, q + 0x8000));
+        const im = add(`<< /Type /XObject /Subtype /Image /Width ${img.wpx} /Height ${img.hpx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.length} >>\nstream\n${bin}\nendstream`);
+        return `/Im${i + 1} ${im} 0 R`;
+      });
+      xo = ` /XObject << ${refs.join(' ')} >>`;
     }
     kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n2(p.W * PT)} ${n2(p.H * PT)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${xo} >> /Contents ${st} 0 R >>`));
   }

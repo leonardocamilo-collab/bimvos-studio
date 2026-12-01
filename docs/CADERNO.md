@@ -1,6 +1,6 @@
 # CADERNO DE EXERCÍCIOS · BIMVOS STUDIO
 
-> Versão do caderno: 0.4 · 30/11/2026 · para o BIMVOS Studio 0.4
+> Versão do caderno: 0.5 · 30/11/2026 · para o BIMVOS Studio 0.5
 
 Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem um objetivo, os passos e como conferir. Serve para aula, curso gravado e treinamento de escritório.
 
@@ -181,6 +181,26 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 3. Aperte **▶** e acompanhe a sombra ao longo do dia.
 4. Troque para **Verão** e ao meio-dia: o sol fica quase a pino (cerca de 90° em Londrina).
 5. Mude o norte para `30` em Projeto e veja a sombra girar junto.
+
+## EXERCÍCIO 17 · PROJETO LEGAL EM UM CLIQUE (20 min)
+
+**Objetivo:** sair do modelo para o caderno da prefeitura.
+
+1. Abra o exemplo. Crie os ambientes (Z) e um corte (N) pela sala.
+2. **Projeto → Local:** área do terreno `300` e área permeável `60`.
+3. No Mapa do Projeto, clique em **⚙ Montar Projeto legal**: as pranchas A01 a A05 aparecem.
+4. Confira na A01: a área construída (78,36 m², a casa com as paredes), a TO de 26,1%, o CA de 0,26 e a permeabilidade de 20%.
+5. Arraste o quadro de áreas para baixo da planta. Mude a escala da planta para 1:50 no inspetor.
+6. Volte para a planta e mova uma parede: abra a A01 de novo e veja a área nova.
+7. **⤓ Publicar caderno (PDF)**.
+
+## EXERCÍCIO 18 · PRANCHA À MÃO (15 min)
+
+1. No Caderno, **+** cria uma prancha nova. Dê o nome "Detalhes".
+2. **Pôr uma vista:** a Planta Térreo em 1:100 e o Corte AA em 1:50.
+3. Veja o carimbo com **INDICADA** (escalas diferentes).
+4. **Arrumar as vistas** e depois arraste cada uma para o lugar.
+5. **PDF desta prancha**.
 
 ---
 

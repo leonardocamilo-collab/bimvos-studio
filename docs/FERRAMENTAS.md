@@ -133,9 +133,9 @@ A API de um programa é o mapa honesto do que ele sabe fazer. Lemos as duas para
 | Cortes vivos e fachadas automáticas | todos | ✅ 0.4 · ⏭ vistas internas e cortes em vetor |
 | Cotas presas ao modelo; cadeia de cotas da parede | todos, plugin | ✅ 0.4 · ⏭ etiquetas e textos |
 | Estudo de sol e sombras (data, hora, animação) | SketchUp | ✅ 0.4.1 |
-| Caderno de Pranchas, prancha-mestre, Publicador | ArchiCAD, plugin | ⏭ 0.5 |
-| Quadros de esquadrias, áreas e acabamentos | plugin | ⏭ 0.5 |
-| "Projeto legal" de um clique | plugin | ⏭ 0.5 |
+| Caderno de Pranchas com vistas em escalas próprias e Publicador | ArchiCAD, Revit, plugin | ✅ 0.5 · ⏭ prancha-mestre editável |
+| Quadros de áreas, esquadrias e estatísticas (TO, CA, permeabilidade) | plugin | ✅ 0.5 · ⏭ quadro de acabamentos |
+| "Projeto legal" de um clique | plugin | ✅ 0.5 · ⏭ planta de situação e implantação |
 
 ### Arquivos
 

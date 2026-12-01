@@ -1,6 +1,6 @@
 # MANUAL DE USO · BIMVOS STUDIO
 
-> Versão do manual: 0.4.1 · 30/11/2026 · acompanha o BIMVOS Studio 0.2 (protótipo)
+> Versão do manual: 0.5 · 30/11/2026 · acompanha o BIMVOS Studio 0.2 (protótipo)
 
 O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você desenha como num croqui, e cada traço já é informação: o tipo da parede, o material, a área, o volume, a porta com sua medida. Dessa informação saem a planta, os quantitativos e o arquivo IFC.
 
@@ -168,6 +168,40 @@ Clique em dois pontos: a distância aparece no aviso e na caixa Medida.
   - arraste a hora, ou aperte **▶** para animar o dia inteiro.
 - O painel mostra a altura e o azimute do sol, o rumo (N, NE, L…) e a hora em que ele nasce e se põe.
 - Um chão claro recebe as sombras. **Salvar imagem da vista** (Arquivo) grava a cena com as sombras.
+
+## 4d. CADERNO DE PRANCHAS E PROJETO LEGAL
+
+### Caderno de pranchas (no fim do Mapa do Projeto)
+- **+** cria uma prancha (A01, A02…), que abre no meio da tela como uma folha. A folha na tela é **exatamente** o PDF que vai sair.
+- **Pôr uma vista** (no inspetor, sem nada selecionado):
+  - escolha uma planta, um corte, uma fachada, o quadro de áreas, o quadro de esquadrias ou as estatísticas;
+  - escolha a escala e clique em **Pôr na prancha**.
+  - Cada vista tem a sua escala. Se as escalas forem diferentes, o carimbo mostra **INDICADA**, como no Revit.
+- **Arraste** a vista para mover. Clique nela para mudar a escala, abrir a vista ou tirá-la da prancha.
+- **Arrumar as vistas** distribui tudo em linhas, sem sobrepor.
+- Na prancha dá para mudar o número, o nome e o formato (A4 a A1).
+- Tudo é vivo: mudou o modelo, a prancha e os quadros mudam junto.
+
+### Quadros
+- **Quadro de áreas:** número, ambiente, nível, piso e área útil, com o total.
+- **Quadro de esquadrias:** código, descrição, L × H, peitoril e quantidade, agrupados por tipo e medidas.
+- **Estatísticas do projeto:**
+  - a área construída por nível: a projeção com as paredes, calculada pelo contorno externo. Muros soltos ficam de fora;
+  - a área total e a de projeção;
+  - a taxa de ocupação (TO), o coeficiente de aproveitamento (CA) e a taxa de permeabilidade.
+  - Informe a área do terreno e a área permeável em **Projeto → Local**.
+
+### Montar Projeto legal (um clique)
+- Gera o caderno inteiro, numerado:
+  - plantas de cada nível com paredes, numa escala comum (a primeira leva o quadro de áreas e as estatísticas);
+  - cortes, de dois em dois;
+  - as quatro fachadas, de duas em duas;
+  - o quadro de esquadrias.
+- Rodar de novo refaz só as pranchas do Projeto legal. As pranchas que você montou à mão ficam.
+
+### Publicar caderno (PDF)
+- Gera um PDF com todas as pranchas: plantas em vetor, cortes e fachadas a 200 dpi, quadros e carimbo.
+- **PDF desta prancha** (no inspetor) publica só a prancha aberta.
 
 ## 5. EDITAR
 

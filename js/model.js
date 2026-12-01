@@ -85,6 +85,8 @@ export function migrar(doc) {
   doc.objectTypes ||= n.objectTypes;
   doc.columnTypes ||= n.columnTypes;
   doc.views ||= [];
+  doc.sheets ||= [];
+  doc.project.terreno ||= { area: 0, permeavel: 0 };
   doc.beamTypes ||= n.beamTypes;
   for (const e of Object.values(doc.elements || {})) {
     if (CAMADA_PADRAO[e.cls] && !e.layer) e.layer = CAMADA_PADRAO[e.cls];
@@ -102,6 +104,7 @@ export function novoDocumento() {
       location: { address: '', city: 'Londrina, PR', country: 'Brasil', lat: -23.3045, lon: -51.1696, alt: 610, tz: -3 },
       northAngle: 0, // graus: o norte verdadeiro girado a partir do eixo y do projeto, anti-horário
       survey: { e: 0, n: 0, z: 0, crs: 'SIRGAS 2000 / UTM 22S', epsg: 31982 }, // ponto de levantamento: a origem do projeto no mundo
+      terreno: { area: 0, permeavel: 0 }, // para o Projeto legal (TO, CA, permeabilidade)
     },
     workAxes: { origin: [0, 0], angle: 0 }, // eixo de trabalho (plano de edição)
     layers: [
@@ -115,6 +118,7 @@ export function novoDocumento() {
       { id: 'L-COT', name: 'Cotas e cortes', visible: true, locked: false },
     ],
     views: [], // vistas salvas (Mapa de Vistas): câmera 3D, nome
+    sheets: [], // Caderno de Pranchas: { id, numero, nome, formato, vistas: [{ id, tipo, ref, escala, x, y }] }
     columnTypes: [
       { id: 'PIL-14x30', name: 'Pilar 14 × 30', shape: 'ret', w: 0.14, d: 0.30, material: 'M-CON' },
       { id: 'PIL-20x20', name: 'Pilar 20 × 20', shape: 'ret', w: 0.20, d: 0.20, material: 'M-CON' },

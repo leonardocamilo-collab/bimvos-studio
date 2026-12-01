@@ -98,7 +98,16 @@ export function detectarAmbiente(obstaculos, p, cantos = []) {
   if (!lacos.length) return null;
   const P = (k) => { const i = k % (nx + 1), j = (k - i) / (nx + 1); return [x0 + i * CEL, y0 + j * CEL]; };
   const polis = lacos.map((l) => l.map(P)).map((pts) => ({ pts, a: areaPoligono(pts) })).sort((a, b) => Math.abs(b.a) - Math.abs(a.a));
-  let pts = polis[0].pts;
+  const out = simplificarLaco(polis[0].pts, obstaculos, cantos);
+  if (out.length < 3) return null;
+  // furos: pilares e paredes soltas dentro do ambiente, com a área exata do contorno deles
+  const furos = polis.length > 1 ? obstaculos.filter((pol) => pol.every((q) => dentro(q, out))).reduce((s, pol) => s + Math.abs(areaPoligono(pol)), 0) : 0;
+  return { pts: out.map((q) => [Math.round(q[0] * 1e4) / 1e4, Math.round(q[1] * 1e4) / 1e4]), area: Math.abs(areaPoligono(out)) - furos, furos };
+}
+
+
+// simplifica o laço de células e encaixa nos cantos e nas linhas das faces
+function simplificarLaco(pts, obstaculos, cantos) {
   // simplifica (começando num canto, para o DP não cortar a quina)
   { // laço fechado: parte no ponto mais longe do primeiro e simplifica as duas metades
     let k = 0, dm = -1;
@@ -142,10 +151,7 @@ export function detectarAmbiente(obstaculos, p, cantos = []) {
     const a = lim[(i - 1 + lim.length) % lim.length], b = lim[(i + 1) % lim.length];
     return Math.abs((q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0])) > 1e-6;
   });
-  if (out.length < 3) return null;
-  // furos: pilares e paredes soltas dentro do ambiente, com a área exata do contorno deles
-  const furos = polis.length > 1 ? obstaculos.filter((pol) => pol.every((q) => dentro(q, out))).reduce((s, pol) => s + Math.abs(areaPoligono(pol)), 0) : 0;
-  return { pts: out.map((q) => [Math.round(q[0] * 1e4) / 1e4, Math.round(q[1] * 1e4) / 1e4]), area: Math.abs(areaPoligono(out)) - furos, furos };
+  return out;
 }
 
 // ponto bom para o rótulo: centróide, ou o ponto interno mais central de uma varredura
@@ -176,4 +182,52 @@ function dentro(p, pts) {
     if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) d = !d;
   }
   return d;
+}
+
+// área construída do nível (projeção, com as paredes): tudo o que não se alcança por fora.
+// Peças pequenas soltas (muros, pilaretes) com menos de minArea ficam de fora.
+export function areaConstruida(obstaculos, cantos = [], minArea = 2) {
+  if (!obstaculos.length) return { area: 0, contornos: [] };
+  let mn = [Infinity, Infinity], mx = [-Infinity, -Infinity];
+  for (const pol of obstaculos) for (const q of pol) { mn = [Math.min(mn[0], q[0]), Math.min(mn[1], q[1])]; mx = [Math.max(mx[0], q[0]), Math.max(mx[1], q[1])]; }
+  const x0 = mn[0] - 3 * CEL, y0 = mn[1] - 3 * CEL;
+  const nx = Math.ceil((mx[0] - x0) / CEL) + 4, ny = Math.ceil((mx[1] - y0) / CEL) + 4;
+  if (nx * ny > 12e6) return { area: 0, contornos: [] };
+  const g = new Uint8Array(nx * ny);
+  rasterizar(obstaculos, nx, ny, x0, y0, g);
+  // inunda por fora (3 = lado de fora)
+  const pilha = [0];
+  g[0] = 3;
+  while (pilha.length) {
+    const c = pilha.pop(), i = c % nx, j = (c - i) / nx;
+    if (i > 0 && g[c - 1] === 0) { g[c - 1] = 3; pilha.push(c - 1); }
+    if (i < nx - 1 && g[c + 1] === 0) { g[c + 1] = 3; pilha.push(c + 1); }
+    if (j > 0 && g[c - nx] === 0) { g[c - nx] = 3; pilha.push(c - nx); }
+    if (j < ny - 1 && g[c + nx] === 0) { g[c + nx] = 3; pilha.push(c + nx); }
+  }
+  const dentro = (i, j) => g[j * nx + i] !== 3;
+  const prox = new Map();
+  const K = (i, j) => j * (nx + 1) + i;
+  const aresta = (a, b) => { const l = prox.get(a); if (l) l.push(b); else prox.set(a, [b]); };
+  for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    if (!dentro(i, j)) continue;
+    if (!dentro(i, j - 1)) aresta(K(i, j), K(i + 1, j));
+    if (!dentro(i + 1, j)) aresta(K(i + 1, j), K(i + 1, j + 1));
+    if (!dentro(i, j + 1)) aresta(K(i + 1, j + 1), K(i, j + 1));
+    if (!dentro(i - 1, j)) aresta(K(i, j + 1), K(i, j));
+  }
+  const P = (k) => { const i = k % (nx + 1), j = (k - i) / (nx + 1); return [x0 + i * CEL, y0 + j * CEL]; };
+  const contornos = [];
+  for (const ini of prox.keys()) {
+    if (!prox.get(ini)?.length) continue;
+    const laco = [];
+    let k = ini;
+    while (prox.get(k)?.length) { laco.push(k); k = prox.get(k).pop(); }
+    if (laco.length < 4) continue;
+    const bruto = laco.map(P);
+    if (Math.abs(areaPoligono(bruto)) < minArea) continue;
+    const pts = simplificarLaco(bruto, obstaculos, cantos);
+    if (pts.length >= 3) contornos.push(pts.map((q) => [Math.round(q[0] * 1e4) / 1e4, Math.round(q[1] * 1e4) / 1e4]));
+  }
+  return { area: contornos.reduce((s, c) => s + Math.abs(areaPoligono(c)), 0), contornos };
 }

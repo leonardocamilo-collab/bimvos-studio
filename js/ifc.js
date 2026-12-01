@@ -66,7 +66,7 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
   const pessoa = e(`IFCPERSON($,${str(doc.author || 'Autor')},$,$,$,$,$,$)`);
   const org = e(`IFCORGANIZATION($,'BIMVOS',$,$,$)`);
   const po = e(`IFCPERSONANDORGANIZATION(${pessoa},${org},$)`);
-  const app = e(`IFCAPPLICATION(${org},'0.4','BIMVOS Studio','BIMVOS-STUDIO')`);
+  const app = e(`IFCAPPLICATION(${org},'0.5','BIMVOS Studio','BIMVOS-STUDIO')`);
   const dono = e(`IFCOWNERHISTORY(${po},${app},$,.ADDED.,$,$,$,${agoraS})`);
   const OH = dono;
 
@@ -317,6 +317,6 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
   const nomeArq = (doc.name || 'projeto').replace(/[^\w\-]+/g, '_') + '.ifc';
   return ['ISO-10303-21;', 'HEADER;',
     `FILE_DESCRIPTION(('ViewDefinition [${ESQUEMAS[esquema].mvd}]'),'2;1');`,
-    `FILE_NAME(${str(nomeArq)},'${agora}',(${str(doc.author || '')}),('BIMVOS'),'BIMVOS Studio 0.4','BIMVOS Studio','');`,
+    `FILE_NAME(${str(nomeArq)},'${agora}',(${str(doc.author || '')}),('BIMVOS'),'BIMVOS Studio 0.5','BIMVOS Studio','');`,
     `FILE_SCHEMA(('${ESQUEMAS[esquema].arquivo}'));`, 'ENDSEC;', 'DATA;', ...linhas, 'ENDSEC;', 'END-ISO-10303-21;', ''].join('\n');
 }

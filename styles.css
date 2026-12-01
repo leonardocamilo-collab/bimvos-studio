@@ -272,3 +272,15 @@ html, body {
 .sol-play { width: 28px; height: 28px; font-size: 11px; background: rgba(0, 0, 0, 0.05); }
 .sol-info { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; color: var(--texto-2); font-size: 12px; }
 .sol-info b { color: var(--texto); font-weight: 600; }
+
+/* caderno de pranchas */
+.folha { position: absolute; inset: 0; display: none; padding: 24px 320px 24px 270px; overflow: auto; }
+body.modo-prancha .folha { display: grid; place-items: center; }
+body.modo-prancha #vista, body.modo-prancha #rotulosAmb, body.modo-prancha #bussola, body.modo-prancha .dock, body.modo-prancha .barra-edicao,
+body.modo-prancha .rodape, body.modo-prancha #vazio { visibility: hidden !important; }
+.folha-papel { width: 100%; max-height: 100%; background: #fff; border-radius: 4px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08), 0 24px 60px rgba(0, 0, 0, 0.14); }
+.folha-papel svg { display: block; width: 100%; height: auto; }
+.vista-alvo { fill: transparent; stroke: transparent; stroke-width: 1.2; cursor: grab; }
+.vista-alvo:hover { fill: rgba(0, 113, 227, 0.04); stroke: rgba(0, 113, 227, 0.45); stroke-dasharray: 4 3; }
+.vista-alvo.sel { fill: rgba(143, 212, 0, 0.06); stroke: #6f9600; stroke-dasharray: none; }
+.lista.mapa li.acao-mapa span:first-child { color: #0b5bb5; font-weight: 500; }

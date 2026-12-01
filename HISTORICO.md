@@ -2,6 +2,28 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.5.0 · 30/11/2026 · Caderno de Pranchas, quadros e Projeto legal
+
+Pedido do Leonardo: o estudo de sol e depois a 0.5.
+
+- **Caderno de pranchas** no Mapa do Projeto:
+  - cada prancha recebe plantas, cortes, fachadas e quadros, cada um na sua escala, arrastáveis;
+  - o carimbo mostra **INDICADA** quando as escalas variam;
+  - prancha com número, nome e formato (A4 a A1).
+- **Prévia fiel:** um conversor próprio lê o conteúdo PDF que geramos e o desenha em SVG, então a tela é o PDF.
+- **Quadros vivos:**
+  - áreas (com piso e total);
+  - esquadrias (agrupadas por tipo e medidas);
+  - estatísticas do projeto.
+- **Área construída:** pelo contorno externo das paredes (projeção com as paredes, encaixada nas faces; exata na casa: 10,19 × 7,69 = 78,36 m²). Muros soltos ficam de fora.
+- **Índices:** TO, CA e taxa de permeabilidade, com o terreno em Projeto → Local.
+- **Montar Projeto legal:**
+  - um clique gera o caderno numerado: plantas numa escala comum, quadros, cortes e fachadas de dois em dois, e o quadro de esquadrias;
+  - rodar de novo refaz só essas pranchas.
+- **Publicar caderno:** PDF único, com as plantas em vetor e os cortes e fachadas a 200 dpi.
+- **Por dentro:** o gerador de PDF foi dividido em peças reutilizáveis (planta, imagem, quadro, título, norte, escala gráfica, carimbo) e aceita várias imagens por página.
+- **Testes:** `test/pranchas.test.js` (17 verificações), com a área construída exata, os índices, as vistas sem sobreposição, o caderno em PDF e a prévia SVG.
+
 ## 0.4.1 · 30/11/2026 · Estudo de sol
 
 - **Posição do sol** pelo algoritmo da NOAA:

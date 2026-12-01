@@ -5,6 +5,8 @@ import { pontoRotulo, detectarAmbiente } from './ambientes.js';
 import { camCorte, fachadasAuto, resolverCota, desenhoCota, cotarParede } from './vistas.js';
 import { simboloCorte } from './tools.js';
 import { posicaoSol, direcaoSol, horaTexto, rumo } from './sol.js';
+import { exportarCaderno, conteudoFolha, caixaVista, nomeVista, arrumar, montarProjetoLegal, novaVista, areaUtil, escalaQueCabe, estatisticasLegal } from './pranchas.js';
+import { pdfParaSvg } from './svgpdf.js';
 const detectarAmbienteApp = (obs, p) => detectarAmbiente(obs, p, obs.flat());
 import { construirTudo, quantitativos, caminho } from './geom.js';
 import { Renderer } from './renderer.js';
@@ -95,7 +97,8 @@ class App {
     this.marcarSelecao();
     this.ui.atualizar();
     if (!inicio) salvarLocal(this.modelo.doc);
-    $('#vazio').style.display = this.modelo.elementos.length ? 'none' : '';
+    $('#vazio').style.display = this.modelo.elementos.length && !this.emPrancha ? 'none' : (this.emPrancha ? 'none' : '');
+    if (this.emPrancha) { if (this.folha()) this.desenharFolha(); else this.sairFolha(); }
     this.pedirDesenho();
   }
 
@@ -173,6 +176,7 @@ class App {
   }
 
   modo(m) {
+    this.sairFolha?.();
     if (m !== '3d' && this.renderer.sol?.ativo) this.ligarSol(false);
     this.renderer.modo = m;
     if (m !== 'corte') this.vistaAtual = null;
@@ -220,6 +224,7 @@ class App {
   abrirCorte(id) {
     const s = this.secoes().find((x) => x.id === id);
     if (!s) return;
+    this.sairFolha();
     const c = camCorte(s);
     Object.assign(this.renderer.cam3, c);
     this.vistaAtual = { id, nome: s.name };
@@ -510,8 +515,8 @@ class App {
     this.aviso(`${r.paginas} prancha${r.paginas > 1 ? 's' : ''} em PDF`);
   }
 
-  // corte/fachada em escala, renderizado fora da tela a 200 dpi e guardado em JPEG para a prancha
-  async imagemCorte(id, op) {
+  // extensão do corte/fachada (metros): ao longo da linha (s) e na altura (z)
+  medidasCorte(id) {
     const s = this.secoes().find((x) => x.id === id), cx = this.caixa();
     if (!s || !cx) return null;
     const cam = camCorte(s), u = [cam.n[1], -cam.n[0]];
@@ -519,10 +524,18 @@ class App {
     for (const x of [cx[0][0], cx[1][0]]) for (const y of [cx[0][1], cx[1][1]]) { const v = (x - cam.o[0]) * u[0] + (y - cam.o[1]) * u[1]; s0 = Math.min(s0, v); s1 = Math.max(s1, v); }
     s0 -= 0.6; s1 += 0.6;
     const z0 = Math.min(cx[0][2], 0) - 0.4, z1 = cx[1][2] + 0.4;
+    return { sec: s, cam, s0, s1, z0, z1, larguraM: s1 - s0, alturaM: z1 - z0 };
+  }
+
+  // corte/fachada em escala, renderizado fora da tela (200 dpi para publicar, menos para a prévia) e guardado em JPEG
+  async imagemCorte(id, op, dpi = 200) {
+    const md = this.medidasCorte(id);
+    if (!md) return null;
+    const { sec: s, cam, s0, s1, z0, z1 } = md;
     const [W, H] = FORMATOS_PDF[op.formato] || FORMATOS_PDF.A3;
     const larg = W - 2 * 15 - 40, alt = H - 2 * 15 - 34 - 25;
     const escala = op.escala || [25, 50, 75, 100, 125, 200, 250, 500].find((e) => ((s1 - s0) * 1000) / e <= larg && ((z1 - z0) * 1000) / e <= alt) || 500;
-    const pxmm = 200 / 25.4, wpx = Math.round(((s1 - s0) * 1000 / escala) * pxmm), hpx = Math.round(((z1 - z0) * 1000 / escala) * pxmm);
+    const pxmm = dpi / 25.4, wpx = Math.max(8, Math.round(((s1 - s0) * 1000 / escala) * pxmm)), hpx = Math.max(8, Math.round(((z1 - z0) * 1000 / escala) * pxmm));
     const cv = document.createElement('canvas');
     cv.width = wpx; cv.height = hpx;
     const r = new Renderer(cv);
@@ -539,8 +552,135 @@ class App {
     r.gl.getExtension('WEBGL_lose_context')?.loseContext();
     const blob = await new Promise((ok) => c2.toBlob(ok, 'image/jpeg', 0.9));
     const jpeg = new Uint8Array(await blob.arrayBuffer());
-    return { nome: s.name, jpeg, wpx, hpx, larguraM: s1 - s0, alturaM: z1 - z0, escala, z0, niveis: this.modelo.niveisOrdenados().map((l) => ({ nome: l.name, cota: l.elevation })) };
+    return { nome: s.name, jpeg, url: URL.createObjectURL(blob), wpx, hpx, larguraM: s1 - s0, alturaM: z1 - z0, escala, z0, niveis: this.modelo.niveisOrdenados().map((l) => ({ nome: l.name, cota: l.elevation })) };
   }
+
+  // ---------- Caderno de Pranchas ----------
+  folha(id = this.folhaAtual) { return (this.modelo.doc.sheets || []).find((f) => f.id === id); }
+
+  abrirFolha(id) {
+    if (this.renderer.sol?.ativo) this.ligarSol(false);
+    this.folhaAtual = id;
+    this.vistaFolhaSel = null;
+    this.emPrancha = true;
+    this.selecao.clear();
+    document.body.classList.add('modo-prancha');
+    if (this.ferramentas.nomeAtual !== 'selecionar') this.ferramentas.usar('selecionar');
+    this.desenharFolha();
+    this.ui.atualizar();
+  }
+
+  sairFolha() {
+    if (!this.emPrancha) return;
+    this.emPrancha = false;
+    this.folhaAtual = null;
+    document.body.classList.remove('modo-prancha');
+    $('#folha').innerHTML = '';
+  }
+
+  // imagens de corte para a prévia (100 dpi), refeitas quando o modelo muda
+  imagensPrevia(folha) {
+    this.cachePrevia ||= new Map();
+    const mapa = new Map(), faltam = [];
+    for (const v of folha.vistas.filter((x) => x.tipo === 'corte')) {
+      const k = `${v.ref}|${v.escala}`, kv = `${k}|${this.modelo.versao}`;
+      const img = this.cachePrevia.get(kv);
+      if (img) mapa.set(k, img); else faltam.push({ v, kv, k });
+    }
+    if (faltam.length && !this.gerandoPrevia) {
+      this.gerandoPrevia = true;
+      (async () => {
+        for (const f of faltam) { const img = await this.imagemCorte(f.v.ref, { formato: folha.formato, escala: f.v.escala }, 90); if (img) this.cachePrevia.set(f.kv, img); }
+        this.gerandoPrevia = false;
+        if (this.emPrancha) this.desenharFolha();
+      })();
+    }
+    return mapa;
+  }
+
+  desenharFolha() {
+    const f = this.folha();
+    const box = $('#folha');
+    if (!f) { box.innerHTML = ''; return; }
+    const fs = this.modelo.doc.sheets, i = fs.indexOf(f), secs = this.secoes();
+    const imgs = this.imagensPrevia(f);
+    const c = conteudoFolha(this.modelo, this.geos, f, imgs, i + 1, fs.length, secs);
+    const PT = 72 / 25.4;
+    let svg = pdfParaSvg(c.conteudo, c.W, c.H, c.imagens);
+    // retângulos das vistas, para selecionar e arrastar
+    const rects = f.vistas.map((v) => {
+      const b = caixaVista(this.modelo, this.geos, v, imgs.get(`${v.ref}|${v.escala}`));
+      const pad = 4;
+      return `<rect class="vista-alvo${this.vistaFolhaSel === v.id ? ' sel' : ''}" data-vt="${v.id}" x="${((b.x0 - pad) * PT).toFixed(1)}" y="${((c.H - b.y1 - pad) * PT).toFixed(1)}" width="${((b.x1 - b.x0 + 2 * pad) * PT).toFixed(1)}" height="${((b.y1 - b.y0 + 2 * pad + 12) * PT).toFixed(1)}" rx="6"/>`;
+    }).join('');
+    svg = svg.replace('</svg>', rects + '</svg>');
+    box.innerHTML = `<div class="folha-papel" style="aspect-ratio:${c.W}/${c.H}">${svg}</div>`;
+    const el = box.querySelector('svg');
+    let arrasto = null;
+    const emMm = (ev) => { const r = el.getBoundingClientRect(); return [((ev.clientX - r.left) / r.width) * c.W, c.H - ((ev.clientY - r.top) / r.height) * c.H]; };
+    el.querySelectorAll('.vista-alvo').forEach((rc) => (rc.onpointerdown = (ev) => {
+      ev.stopPropagation();
+      el.setPointerCapture(ev.pointerId);
+      const v = f.vistas.find((x) => x.id === rc.dataset.vt);
+      this.vistaFolhaSel = v.id;
+      el.querySelectorAll('.vista-alvo').forEach((x) => x.classList.toggle('sel', x === rc));
+      arrasto = { v, rc, ini: emMm(ev), x: v.x, y: v.y, x0: +rc.getAttribute('x'), y0: +rc.getAttribute('y') };
+      this.ui.inspetor();
+    }));
+    el.onpointermove = (ev) => {
+      if (!arrasto) return;
+      const p = emMm(ev), dx = p[0] - arrasto.ini[0], dy = p[1] - arrasto.ini[1];
+      arrasto.rc.setAttribute('x', (arrasto.x0 + dx * PT).toFixed(1)); arrasto.rc.setAttribute('y', (arrasto.y0 - dy * PT).toFixed(1));
+      arrasto.d = [dx, dy];
+    };
+    el.onpointerup = () => {
+      const a = arrasto; arrasto = null;
+      if (!a || !a.d || Math.hypot(a.d[0], a.d[1]) < 0.5) return;
+      this.modelo.operar('Mover vista na prancha', (d) => { const v = d.sheets.find((x) => x.id === f.id).vistas.find((x) => x.id === a.v.id); v.x = Math.round(a.x + a.d[0]); v.y = Math.round(a.y + a.d[1]); });
+    };
+    el.onpointerdown = () => { this.vistaFolhaSel = null; el.querySelectorAll('.vista-alvo').forEach((x) => x.classList.remove('sel')); this.ui.inspetor(); };
+  }
+
+  novaFolha() {
+    const n = (this.modelo.doc.sheets || []).length + 1;
+    const id = this.modelo.operar('Nova prancha', (d) => { const f = { id: 'F' + d.seq++, numero: `A${String(n).padStart(2, '0')}`, nome: `Prancha ${n}`, formato: 'A3', vistas: [] }; d.sheets.push(f); return f.id; });
+    this.abrirFolha(id);
+  }
+
+  // medidas dos cortes para a montagem automática (sem renderizar)
+  imagensFalsas(folhas) {
+    const mapa = new Map();
+    for (const f of folhas) for (const v of f.vistas) if (v.tipo === 'corte') { const md = this.medidasCorte(v.ref); if (md) mapa.set(`${v.ref}|${v.escala}`, md); }
+    return mapa;
+  }
+
+  projetoLegal() {
+    const m = this.modelo;
+    if (!m.paredes().length) { this.aviso('Modele as paredes antes de montar o Projeto legal'); return; }
+    const secs = this.secoes();
+    const folhas = montarProjetoLegal(m, this.geos, secs, (id) => this.medidasCorte(id) || { larguraM: 10, alturaM: 4 });
+    const falsas = this.imagensFalsas(folhas);
+    folhas.forEach((f) => arrumar(m, this.geos, f, falsas));
+    m.operar('Projeto legal', (d) => { d.sheets = d.sheets.filter((f) => !f.legal).concat(folhas.map((f) => ({ ...f, legal: true }))); });
+    const est = estatisticasLegal(m, this.geos);
+    this.aviso(`Projeto legal: ${folhas.length} pranchas · área construída ${fmt(est.total)} m²`);
+    this.abrirFolha(m.doc.sheets.find((f) => f.legal).id);
+  }
+
+  async publicarCaderno(ids = null) {
+    const m = this.modelo, folhas = (m.doc.sheets || []).filter((f) => !ids || ids.includes(f.id));
+    if (!folhas.length) { this.aviso('Nenhuma prancha no caderno'); return; }
+    this.aviso('Publicando o caderno…');
+    const imgs = new Map();
+    for (const f of folhas) for (const v of f.vistas.filter((x) => x.tipo === 'corte')) {
+      const k = `${v.ref}|${v.escala}`;
+      if (!imgs.has(k)) { const img = await this.imagemCorte(v.ref, { formato: f.formato, escala: v.escala }, 200); if (img) imgs.set(k, img); }
+    }
+    const r = exportarCaderno(m, this.geos, folhas, imgs, this.secoes());
+    this.baixar(this.nomeArquivo(ids ? `_${folhas[0].numero}.pdf` : '_caderno.pdf'), r.bytes, 'application/pdf');
+    this.aviso(`Caderno publicado: ${r.paginas} prancha${r.paginas > 1 ? 's' : ''}`);
+  }
+
   abrirArquivo(texto) {
     try {
       const doc = JSON.parse(texto);
@@ -675,17 +815,25 @@ class UI {
     $('#mapaProjeto').innerHTML =
       '<li class="grupo-mapa grupo-acao"><span>Plantas · níveis</span><button class="mini" id="bNovoNivel" title="Novo nível (dois cliques numa planta editam nome e cota)">+</button></li>' + m.niveisOrdenados().reverse().map((l) => item(`data-v="planta" data-n="${l.id}"`, esc(l.name), `${l.elevation >= 0 ? '+' : ''}${fmt(l.elevation)}`, modo === 'planta' && l.id === this.app.nivelAtualId)).join('') +
       '<li class="grupo-mapa">Cortes e fachadas</li>' + secs.map((s) => item(`data-v="corte" data-s="${s.id}"`, esc(s.name), s.kind === 'fachada' ? 'fachada' : 'corte', modo === 'corte' && va?.id === s.id)).join('') +
-      '<li class="grupo-mapa">3D</li>' + item('data-v="3d"', 'Perspectiva', '', modo === '3d' && !this.app.vistaSalva) +
-      (d.views || []).map((v) => item(`data-v="salva" data-w="${v.id}"`, esc(v.name), 'vista', modo === '3d' && this.app.vistaSalva === v.id)).join('');
+      '<li class="grupo-mapa">3D</li>' + item('data-v="3d"', 'Perspectiva', '', modo === '3d' && !this.app.vistaSalva && !this.app.emPrancha) +
+      (d.views || []).map((v) => item(`data-v="salva" data-w="${v.id}"`, esc(v.name), 'vista', modo === '3d' && this.app.vistaSalva === v.id && !this.app.emPrancha)).join('') +
+      '<li class="grupo-mapa grupo-acao"><span>Caderno de pranchas</span><button class="mini" id="bNovaFolha" title="Nova prancha">+</button></li>' +
+      (d.sheets || []).map((f) => item(`data-v="folha" data-f="${f.id}"`, `${esc(f.numero)} · ${esc(f.nome)}`, f.formato, this.app.emPrancha && this.app.folhaAtual === f.id)).join('') +
+      `<li data-v="legal" class="acao-mapa"><span>⚙︎ Montar Projeto legal</span><span class="meta"></span></li>` +
+      ((d.sheets || []).length ? `<li data-v="publicar" class="acao-mapa"><span>⤓ Publicar caderno (PDF)</span><span class="meta"></span></li>` : '');
     $('#mapaProjeto').querySelectorAll('li[data-v]').forEach((li) => (li.onclick = () => {
       const v = li.dataset.v;
       this.app.vistaSalva = null;
       if (v === 'planta') { if (this.app.renderer.modo === 'planta') { if (li.dataset.n !== this.app.nivelAtualId) this.app.mudarNivel(li.dataset.n); } else { this.app.nivelAtualId = li.dataset.n; this.app.modo('planta'); } }
       if (v === 'corte') this.app.abrirCorte(li.dataset.s);
       if (v === '3d') this.app.modo('3d');
+      if (v === 'folha') { this.app.abrirFolha(li.dataset.f); return; }
+      if (v === 'legal') { this.app.projetoLegal(); return; }
+      if (v === 'publicar') { this.app.publicarCaderno(); return; }
       if (v === 'salva') { const w = d.views.find((x) => x.id === li.dataset.w); if (w) { Object.assign(this.app.renderer.cam, JSON.parse(JSON.stringify(w.cam))); this.app.modo('3d'); this.app.vistaSalva = w.id; this.atualizar(); } }
     }));
     $('#mapaProjeto').querySelectorAll('li[data-v=planta]').forEach((li) => (li.ondblclick = () => this.editarNivel(li.dataset.n)));
+    $('#bNovaFolha').onclick = (ev) => { ev.stopPropagation(); this.app.novaFolha(); };
     $('#bNovoNivel').onclick = (ev) => { ev.stopPropagation(); m.operar('Novo nível', (dd) => {
       const top = [...dd.levels].sort((a, b) => b.elevation - a.elevation)[0];
       const id = 'N' + dd.seq++;
@@ -789,6 +937,10 @@ class UI {
         ${c('Leste (E, m)', 'pE', fmt(s.e, 3))}${c('Norte (N, m)', 'pN', fmt(s.n, 3))}
         ${c('Cota (m)', 'pZ', fmt(s.z, 3))}${c('Nome do sistema', 'pCrs', s.crs || '')}
       </div></div>
+      <div class="grupo"><div class="grupo-tit">TERRENO (PROJETO LEGAL)</div>
+      <div class="grade2">
+        ${c('Área do terreno (m²)', 'pTer', fmt(p.terreno?.area || 0), '360,00')}${c('Área permeável (m²)', 'pPerm', fmt(p.terreno?.permeavel || 0), '72,00')}
+      </div></div>
       <div class="linha-acoes"><button class="botao" data-fechar>Cancelar</button><button class="botao primario" id="pSalvar">Salvar</button></div>`, (dlg) => {
       dlg.querySelector('#pSalvar').onclick = () => {
         const v = (id) => dlg.querySelector('#' + id).value.trim(), nn = (id, def) => { const x = parseNum(v(id)); return isNaN(x) ? def : x; };
@@ -797,6 +949,7 @@ class UI {
           const L = dd.project.location, S = dd.project.survey;
           L.address = v('pEnd'); L.city = v('pCid'); L.lat = nn('pLat', L.lat); L.lon = nn('pLon', L.lon); L.alt = nn('pAlt', L.alt); L.tz = nn('pTz', L.tz);
           dd.project.northAngle = nn('pNorte', 0);
+          dd.project.terreno = { area: nn('pTer', 0), permeavel: nn('pPerm', 0) };
           S.e = nn('pE', 0); S.n = nn('pN', 0); S.z = nn('pZ', 0); S.epsg = parseInt(v('pEpsg'), 10) || null; S.crs = v('pCrs');
         });
         dlg.close();
@@ -879,6 +1032,7 @@ class UI {
   // ---------- inspetor ----------
   inspetor() {
     const app = this.app, m = app.modelo, box = $('#inspetor');
+    if (app.emPrancha) { this.inspetorFolha(); return; }
     const sel = [...app.selecao].map((id) => m.el(id)).filter(Boolean);
     const f = app.ferramentas?.nomeAtual;
     let h = '';
@@ -934,6 +1088,55 @@ class UI {
     box.innerHTML = h;
     if (!h) return;
     this.ligarInspetor(sel, f);
+  }
+
+  // ---------- inspetor da prancha ----------
+  inspetorFolha() {
+    const app = this.app, m = app.modelo, box = $('#inspetor'), f = app.folha();
+    if (!f) { box.hidden = true; return; }
+    const secs = app.secoes();
+    const v = f.vistas.find((x) => x.id === app.vistaFolhaSel);
+    const escOps = ESCALAS.map((e) => [String(e), `1:${e}`]);
+    let h;
+    if (v) {
+      h = `<h2>${esc(nomeVista(m, v, secs))}</h2><p class="sub">Vista na prancha ${esc(f.numero)} · arraste para mover</p>` +
+        (v.tipo !== 'quadro' ? campoSel('Escala', 'vEsc', escOps, String(v.escala)) : '') +
+        leitura('Posição', `${fmt(v.x, 0)} ; ${fmt(v.y, 0)} mm`) +
+        `<div class="linha-acoes">${v.tipo === 'planta' ? '<button class="botao" data-fa="abrirVista">Abrir a planta</button>' : v.tipo === 'corte' ? '<button class="botao" data-fa="abrirVista">Abrir o corte</button>' : ''}<button class="botao perigo" data-fa="tirarVista">Tirar da prancha</button></div>`;
+    } else {
+      const ops = [...m.niveisOrdenados().map((l) => [`planta|${l.id}`, `Planta ${l.name}`]), ...secs.map((s) => [`corte|${s.id}`, s.name]),
+        ['quadro|areas', 'Quadro de áreas'], ['quadro|esquadrias', 'Quadro de esquadrias'], ['quadro|legal', 'Estatísticas do projeto']];
+      h = `<h2>${esc(f.numero)} · ${esc(f.nome)}</h2><p class="sub">${f.vistas.length} vista${f.vistas.length === 1 ? '' : 's'} · o carimbo mostra "Indicada" quando as escalas são diferentes</p>` +
+        campo('Número', 'fNum', f.numero) + campo('Nome', 'fNome', f.nome) + campoSel('Formato', 'fFmt', Object.keys(FORMATOS).map((k) => [k, k]), f.formato) +
+        '<div class="grupo"><div class="grupo-tit">PÔR UMA VISTA</div>' + campoSel('Vista', 'fAddV', ops, ops[0][0]) + campoSel('Escala', 'fAddE', escOps, '50') +
+        '<div class="linha-acoes"><button class="botao primario" data-fa="addVista">Pôr na prancha</button></div></div>' +
+        '<div class="linha-acoes"><button class="botao" data-fa="arrumar">Arrumar as vistas</button><button class="botao" data-fa="publicarFolha">PDF desta prancha</button></div>' +
+        '<div class="linha-acoes"><button class="botao perigo" data-fa="apagarFolha">Apagar a prancha</button></div>';
+    }
+    box.hidden = false;
+    box.innerHTML = h;
+    const mudarF = (nome, fn) => m.operar(nome, (d) => fn(d.sheets.find((x) => x.id === f.id)));
+    const ao = (id, fn) => { const x = box.querySelector('#' + id); if (x) x.onchange = () => fn(x.value); };
+    ao('vEsc', (x) => mudarF('Escala da vista', (ff) => { ff.vistas.find((y) => y.id === v.id).escala = parseInt(x, 10); }));
+    ao('fNum', (x) => mudarF('Número da prancha', (ff) => { ff.numero = x.trim() || ff.numero; }));
+    ao('fNome', (x) => mudarF('Nome da prancha', (ff) => { ff.nome = x.trim() || ff.nome; }));
+    ao('fFmt', (x) => mudarF('Formato da prancha', (ff) => { ff.formato = x; }));
+    box.querySelectorAll('[data-fa]').forEach((b) => (b.onclick = () => {
+      const a = b.dataset.fa;
+      if (a === 'tirarVista') { mudarF('Tirar vista', (ff) => { ff.vistas = ff.vistas.filter((y) => y.id !== v.id); }); app.vistaFolhaSel = null; this.inspetor(); }
+      if (a === 'abrirVista') { if (v.tipo === 'planta') { app.nivelAtualId = v.ref; app.modo('planta'); } else app.abrirCorte(v.ref); }
+      if (a === 'addVista') {
+        const [tipo, ref] = box.querySelector('#fAddV').value.split('|');
+        let escala = tipo === 'quadro' ? 0 : parseInt(box.querySelector('#fAddE').value, 10);
+        const u = areaUtil(f.formato);
+        const nv = novaVista(tipo, ref, escala, tipo === 'quadro' ? u.x0 : (u.x0 + u.x1) / 2, tipo === 'quadro' ? u.y1 : (u.y0 + u.y1) / 2);
+        mudarF('Pôr vista', (ff) => { ff.vistas.push(nv); });
+        app.vistaFolhaSel = nv.id; this.inspetor();
+      }
+      if (a === 'arrumar') { const fal = app.imagensFalsas([f]); mudarF('Arrumar vistas', (ff) => { arrumar(m, app.geos, ff, fal); }); }
+      if (a === 'publicarFolha') app.publicarCaderno([f.id]);
+      if (a === 'apagarFolha') { m.operar('Apagar prancha', (d) => { d.sheets = d.sheets.filter((x) => x.id !== f.id); }); app.sairFolha(); app.modo('planta'); }
+    }));
   }
 
   painelElemento(e) {
