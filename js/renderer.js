@@ -157,7 +157,7 @@ void main(){}`);
       const pick = [((k >> 16) & 255) / 255, ((k >> 8) & 255) / 255, (k & 255) / 255, 1];
       this.itens.set(it.id, { id: it.id, k: k++, pick, cor: hexRGB(it.cor || '#eeeeee'), nivel: it.nivel, z0: it.z0,
         solid: this._malha(it.geo.solid), frame: this._malha(it.geo.frame), glass: this._malha(it.geo.glass), leaf: this._malha(it.geo.leaf),
-        sel: false, hover: false, oculto: false, dupla: !!it.dupla, poche: it.poche || null });
+        sel: false, hover: false, oculto: false, esmaecido: false, dupla: !!it.dupla, poche: it.poche || null });
     }
     this.precisa = true;
   }
@@ -416,8 +416,17 @@ void main(){}`);
       gl.uniform4f(P.u.uCor, 0.97, 0.965, 0.945, 1);
       gl.bindVertexArray(ch.tri.vao); gl.drawArrays(gl.TRIANGLES, 0, ch.tri.n);
     }
+    const desenharItem = (it, alfa = 1) => {
+      for (const [k, cor] of [['solid', it.cor], ['frame', [0.32, 0.33, 0.35]], ['leaf', [0.80, 0.70, 0.56]]]) {
+        const m = it[k];
+        if (!m || !m.tri || (planta && k === 'leaf')) continue;
+        gl.uniform4f(P.u.uCor, cor[0], cor[1], cor[2], alfa);
+        gl.bindVertexArray(m.tri.vao);
+        gl.drawArrays(gl.TRIANGLES, 0, m.tri.n);
+      }
+    };
     for (const it of this.itens.values()) {
-      if (it.oculto) continue;
+      if (it.oculto || it.esmaecido) continue;
       const tint = it.sel ? 1 : it.hover ? 0.45 : 0;
       gl.uniform1f(P.u.uSel, tint);
       if (P.u.uDupla) gl.uniform1f(P.u.uDupla, it.dupla ? 1 : 0);
@@ -430,6 +439,13 @@ void main(){}`);
         gl.bindVertexArray(m.tri.vao);
         gl.drawArrays(gl.TRIANGLES, 0, m.tri.n);
       }
+    }
+    // fora do grupo em edição: translúcido, como o SketchUp esmaece o resto do modelo
+    const esmaecidos = [...this.itens.values()].filter((it) => it.esmaecido && !it.oculto);
+    if (esmaecidos.length) {
+      gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); // a tela é pré-multiplicada: o alfa acompanha a cor
+      for (const it of esmaecidos) { gl.uniform1f(P.u.uSel, 0); if (P.u.uDupla) gl.uniform1f(P.u.uDupla, 1); gl.uniform3fv(P.u.uPoche, this.poche); desenharItem(it, 0.55); }
+      gl.depthMask(true); gl.disable(gl.BLEND);
     }
     gl.disable(gl.POLYGON_OFFSET_FILL);
 
@@ -444,7 +460,7 @@ void main(){}`);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     for (const it of this.itens.values()) {
       if (it.oculto) continue;
-      const c = it.sel ? [0.45, 0.66, 0.0, 1] : it.hover ? [0.45, 0.66, 0.0, 0.8] : [0.12, 0.12, 0.13, orto ? 0.9 : 0.55];
+      const c = it.sel ? [0.45, 0.66, 0.0, 1] : it.hover ? [0.45, 0.66, 0.0, 0.8] : it.esmaecido ? [0.12, 0.12, 0.13, 0.28] : [0.12, 0.12, 0.13, orto ? 0.9 : 0.55];
       gl.uniform4f(L.u.uCor, ...c);
       for (const k of ['solid', 'frame', 'glass', 'leaf']) {
         const m = it[k];

@@ -80,6 +80,7 @@ export const MVO_PADRAO = [
   { id: 'MV-APR', nome: 'Plantas · Aprovação', op: { poche: 'trama', camadas: false, mobiliario: false, ambientes: 'contorno', cotas: true, eixos: false, anotacoes: true } },
   { id: 'MV-EXE', nome: 'Plantas · Executivo', op: { poche: 'trama', camadas: true, mobiliario: false, ambientes: 'contorno', cotas: true, eixos: true, anotacoes: true } },
   { id: 'MV-LEI', nome: 'Leiaute', op: { poche: 'cheio', camadas: false, mobiliario: true, ambientes: 'cor', cotas: false, eixos: false, anotacoes: false } },
+  { id: 'MV-SIT', nome: 'Situação e implantação', op: { poche: 'cheio', camadas: false, mobiliario: false, ambientes: 'oculto', cotas: false, eixos: false, anotacoes: false, implantacao: true } },
   { id: 'MV-COM', nome: 'Completo (tudo ligado)', op: { poche: 'trama', camadas: true, mobiliario: true, ambientes: 'cor', cotas: true, eixos: true, anotacoes: true } },
 ];
 export const OPCOES_MVO = [
@@ -87,7 +88,7 @@ export const OPCOES_MVO = [
   ['camadas', 'Camadas da parede (composição)', 'bool'],
   ['mobiliario', 'Mobiliário e louças', 'bool'],
   ['ambientes', 'Ambientes', [['cor', 'Fundo colorido'], ['contorno', 'Só o rótulo'], ['oculto', 'Ocultos']]],
-  ['cotas', 'Cotas', 'bool'], ['eixos', 'Eixos da grelha', 'bool'], ['anotacoes', 'Textos e etiquetas', 'bool'],
+  ['cotas', 'Cotas', 'bool'], ['eixos', 'Eixos da grelha', 'bool'], ['anotacoes', 'Textos e etiquetas', 'bool'], ['implantacao', 'Implantação (lote, recuos e projeção do edifício)', 'bool'],
 ];
 
 // ---------- sobreposição gráfica ----------

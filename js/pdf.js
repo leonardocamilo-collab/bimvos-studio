@@ -1,13 +1,15 @@
 // Pranchas em PDF (vetorial), escrito à mão: uma planta por nível, em escala, com poché,
 // esquadrias, mobiliário, norte e carimbo. Sem bibliotecas.
 
-import { caminho } from './geom.js';
+import { caminho, area2d } from './geom.js';
+import { v2 } from './math.js';
 import { pontoRotulo } from './ambientes.js';
 import { resolverCota, desenhoCota, camCorte } from './vistas.js';
 import { desenhoAnotacao } from './anotacoes.js';
 import { desenhoGrelha, R_BOLHA } from './grelha.js';
 import { TEXTO_MARCA } from './licenca.js';
 import { paraGeo, rumoDe, azimute } from './geo.js';
+import { recuar } from './terreno.js';
 import { representacao, linhasTrama, hexRgb, paredesExternas, sobreposicao, faixasCamadas, materialPorNome } from './atributos.js';
 
 export const FORMATOS = { A4: [297, 210], A4V: [210, 297], A3: [420, 297], A2: [594, 420], A1: [841, 594] };
@@ -85,9 +87,16 @@ const mmPt = (v) => n2(v * PT);
 function texto(c, x, y, tam, txt, negrito = false) { c.push(`BT /${negrito ? 'F2' : 'F1'} ${n2(tam * PT)} Tf ${mmPt(x)} ${mmPt(y)} Td ${pdfTexto(txt)} Tj ET`); }
 
 // caixa (em metros) do que aparece na planta do nível
-export function limitesPlanta(modelo, geos, nivelId) {
+export function limitesPlanta(modelo, geos, nivelId, implantacao = false) {
   let mn = [Infinity, Infinity], mx = [-Infinity, -Infinity];
   const amplia = (p) => { mn = [Math.min(mn[0], p[0]), Math.min(mn[1], p[1])]; mx = [Math.max(mx[0], p[0]), Math.max(mx[1], p[1])]; };
+  // implantação: o lote com 6 m de entorno (ou o terreno, se não houver lote)
+  if (implantacao) {
+    const lotes = modelo.elementos.filter((e) => e.cls === 'lote' && modelo.visivel(e));
+    if (lotes.length) { for (const l of lotes) for (const q of l.pts) { amplia([q[0] - 6, q[1] - 6]); amplia([q[0] + 6, q[1] + 6]); } return { mn, mx }; }
+    for (const t of modelo.elementos.filter((e) => e.cls === 'terrain' && e.mostrar !== false)) for (const q of t.pts) amplia(q);
+    if (isFinite(mn[0])) return { mn, mx };
+  }
   for (const e of modelo.elementos) {
     if (e.level !== nivelId || !modelo.visivel(e)) continue;
     const g = geos.get(e.id);
@@ -105,7 +114,7 @@ export function limitesPlanta(modelo, geos, nivelId) {
 function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc, repr = null) {
   const R = representacao(modelo, repr), op = R.op;
   const els = modelo.elementos.filter((e) => e.level === nivel.id && e.cls !== 'opening' && modelo.visivel(e));
-  const { mn, mx } = limitesPlanta(modelo, geos, nivel.id);
+  const { mn, mx } = limitesPlanta(modelo, geos, nivel.id, !!op.implantacao);
   const k = 1000 / esc; // mm de papel por metro
   const cx = (mn[0] + mx[0]) / 2, cy = (mn[1] + mx[1]) / 2;
   const X = (p) => n2((ox + (p[0] - cx) * k) * PT), Y = (p) => n2((oy + (p[1] - cy) * k) * PT);
@@ -140,6 +149,21 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc, repr = null) {
     c.push('Q');
   }
   for (const e of els.filter((x) => x.cls === 'pad' || x.cls === 'subdiv')) { const g = geos.get(e.id); if (!g) continue; pena('projecao'); if (e.cls === 'subdiv') c.push('[0.8 0.6] 0 d'); for (const [a, b] of g.plan) linha(a, b); c.push('[] 0 d'); }
+  // implantação: projeção do edifício (contorno de todos os pavimentos e da cobertura) e os recuos do lote
+  if (op.implantacao) {
+    pena('projecao'); lw(0.25); c.push('[2 1] 0 d');
+    for (const e of modelo.elementos.filter((x) => x.level !== nivel.id && modelo.visivel(x) && (x.cls === 'roof' || x.cls === 'slab'))) { const g = geos.get(e.id); const pts = g?.pegada || e.pts; if (pts?.length > 2) poli(pts, 'S'); }
+    c.push('[] 0 d');
+    for (const l of els.filter((x) => x.cls === 'lote')) {
+      const r = recuar(l.pts, l.recuos || [5, 1.5, 3, 1.5]);
+      if (!r) continue;
+      pena('cota'); lw(0.13); c.push('[0.8 0.8] 0 d'); poli(r, 'S'); c.push('[] 0 d');
+      c.push(`${rgb(R.caneta('cota').cor)} rg`);
+      const P = l.pts, sg = area2d(P) < 0 ? -1 : 1;
+      P.forEach((a, i) => { const b = P[(i + 1) % P.length], u = v2.norm(v2.sub(b, a)), nl = [-u[1] * sg, u[0] * sg], rr = (l.recuos || [5, 1.5, 3, 1.5])[i] ?? 0, m0 = v2.lerp(a, b, 0.5), q = v2.add(m0, v2.mul(nl, rr / 2)); if (rr > 0) texto(c, ox + (q[0] - cx) * k - 5, oy + (q[1] - cy) * k - 0.6, 1.7, `recuo ${rr.toFixed(2).replace('.', ',')}`); });
+      c.push('0 g');
+    }
+  }
   // lote: linha de divisa traço-ponto, com rumo e distância de cada lado
   for (const l of els.filter((x) => x.cls === 'lote')) {
     pena('simbolo', '#8a2b1f'); lw(0.35); c.push('[4 1 0.6 1] 0 d'); poli(l.pts, 'S'); c.push('[] 0 d');

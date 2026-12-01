@@ -2,7 +2,7 @@
 // paredes com camadas de material, vãos, portas e janelas, lajes, objetos (brep), pavimentos,
 // localização do terreno, norte, ponto de levantamento, camadas, propriedades e quantidades.
 
-export const VERSAO = '0.9.0';
+export const VERSAO = '0.9.1';
 
 const CLASSES_IFC = {
   roof: { nome: 'Cobertura', tipo: (x) => `Cobertura ${x.kind} ${x.slope ?? 30}%` },

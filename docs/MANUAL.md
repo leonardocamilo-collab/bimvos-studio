@@ -230,10 +230,16 @@ Na prancha, selecione uma planta para dar a ela a sua vista do modelo, sobreposi
 
 **Massa:** desenhe uma Forma e puxe (U) até cruzar os níveis. Em Informações aparecem os **pavimentos de massa** (área por andar). Em "Modelar pela face": paredes, lajes, cobertura, pele de vidro ou o edifício inteiro.
 
+**Sobre a face:** no 3D, com a Forma, passe o mouse no topo de uma forma, laje ou plataforma: a dica mostra a cota. Desenhe e tecle U para puxar a partir dali.
+
+**Transição e revolução:** selecione a forma e escolha "Forma da massa". Transição: escala, giro e deslocamento do topo. Revolução: cúpula, cone, torre com cúpula, hiperboloide ou um perfil digitado (raio ; altura).
+
+**Situação e implantação:** na barra de baixo, Vista do modelo → Situação e implantação; ou monte o Projeto legal com um lote no modelo, que a prancha A01 já sai assim.
+
 ## 4b2f. GRUPOS E COMPONENTES (SketchUp)
 
 - Selecione e tecle **Ctrl+G** (grupo) ou **Ctrl+Shift+G** (componente).
-- Clicar num membro seleciona o grupo todo. **Duplo clique** entra para editar; **Esc** sai.
+- Clicar num membro seleciona o grupo todo. **Duplo clique** entra para editar (o resto fica translúcido); **Esc** sai.
 - Copie um componente (C) para ter outras instâncias. Ao sair da edição de uma, todas mudam. Para separar uma, **Tornar único**.
 - **Explodir** solta os elementos. Tudo também está em Edição.
 - **Empurrar/Puxar (U)** pega o topo ou qualquer face lateral da forma.

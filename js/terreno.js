@@ -152,10 +152,10 @@ export function geometriaLote(modelo, l) {
 
 // polígono deslocado para dentro com recuo por lado (frente = lado 1, depois os demais em ordem)
 export function recuar(pol, recuos) {
-  let P = pol; if (area2d(P) < 0) P = [...P].reverse(); // anti-horário: dentro fica à esquerda
+  const P = pol, sg = area2d(P) < 0 ? -1 : 1; // o recuo i vale para o lado i na ordem do lote, em qualquer sentido
   const n = P.length, linhas = [];
   for (let i = 0; i < n; i++) {
-    const a = P[i], b = P[(i + 1) % n], u = v2.norm(v2.sub(b, a)), nl = [-u[1], u[0]], r = recuos[i] ?? recuos[recuos.length - 1] ?? 0;
+    const a = P[i], b = P[(i + 1) % n], u = v2.norm(v2.sub(b, a)), nl = [-u[1] * sg, u[0] * sg], r = recuos[i] ?? recuos[recuos.length - 1] ?? 0;
     linhas.push([v2.add(a, v2.mul(nl, r)), u]);
   }
   const out = [];
@@ -166,5 +166,5 @@ export function recuar(pol, recuos) {
     const t = ((p2[0] - p1[0]) * d2[1] - (p2[1] - p1[1]) * d2[0]) / den;
     out.push([p1[0] + d1[0] * t, p1[1] + d1[1] * t]);
   }
-  return area2d(out) > 1e-6 ? out : null;
+  return area2d(out) * sg > 1e-6 ? out : null;
 }

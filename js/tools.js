@@ -51,7 +51,7 @@ export class Ferramentas {
 // ---------- encaixes ----------
 export function encaixar(app, x, y, base = null, opcoes = {}) {
   const r = app.renderer;
-  const z = app.nivelAtual().elevation;
+  const z = opcoes.z ?? app.nivelAtual().elevation; // desenhar sobre uma face: o plano é o da face
   const p3 = r.noPlano(x, y, z);
   if (!p3) return null;
   let p = [p3[0], p3[1]];
@@ -646,10 +646,25 @@ class Objeto {
 }
 
 // ---------- forma livre (R retângulo, L contorno, C círculo) ----------
+// face horizontal sob o cursor no 3D (topo de forma, laje ou plataforma): desenhar sobre ela, como no SketchUp
+export function faceSob(app, x, y) {
+  if (app.renderer.modo === 'planta') return null;
+  const id = app.renderer.escolher(x, y), el = id && app.modelo.el(id), g = id && app.geos.get(id);
+  if (!el || !g) return null;
+  let z = null, pol = null;
+  if (el.cls === 'mass' && (!el.kind || el.kind === 'extrusao')) { z = app.modelo.nivel(el.level).elevation + (el.z || 0) + Math.max(0, el.h || 0); pol = el.pts; }
+  else if ((el.cls === 'slab' || el.cls === 'pad') && g.z1 != null) { z = g.z1; pol = el.pts; }
+  if (z == null) return null;
+  const p = app.renderer.noPlano(x, y, z);
+  if (!p || !dentroPol([p[0], p[1]], area2d(pol) < 0 ? [...pol].reverse() : pol)) return null;
+  return { id, z, level: el.level, nome: el.cls === 'mass' ? 'forma' : el.cls === 'pad' ? 'plataforma' : 'laje' };
+}
+
 class Forma {
-  constructor(app) { this.app = app; this.modo = 'retangulo'; this.pts = []; }
-  ativar() { this.pts = []; this.dicaModo(); }
-  desativar() { this.pts = []; this.app.temp([]); this.app.vcb('', ''); }
+  constructor(app) { this.app = app; this.modo = 'retangulo'; this.pts = []; this.face = null; }
+  ativar() { this.pts = []; this.face = null; this.dicaModo(); }
+  desativar() { this.pts = []; this.face = null; this.app.temp([]); this.app.vcb('', ''); }
+  plano(ev) { if (!this.pts.length) this.faceHover = faceSob(this.app, ev.x, ev.y); return this.pts.length ? this.face : this.faceHover; }
   dicaModo() {
     const t = { retangulo: 'Retângulo: dois cantos opostos · digite "6;4"', contorno: 'Contorno: clique nos cantos e feche no primeiro (ou Enter)', circulo: 'Círculo: centro e raio · digite o raio' }[this.modo];
     this.app.dica(`Forma · ${t} · R retângulo · L contorno · C círculo · depois U para empurrar/puxar`);
@@ -660,11 +675,12 @@ class Forma {
     return [...this.pts, p];
   }
   mover(ev) {
-    const base = this.pts[this.pts.length - 1] || null;
-    const e = encaixar(this.app, ev.x, ev.y, base, { extra: this.pts });
+    const base = this.pts[this.pts.length - 1] || null, fc = this.plano(ev);
+    const e = encaixar(this.app, ev.x, ev.y, base, { extra: this.pts, z: fc?.z });
     if (!e) return;
     this.ultimo = e;
-    const z = this.app.nivelAtual().elevation;
+    const z = fc?.z ?? this.app.nivelAtual().elevation;
+    if (fc && !this.pts.length) this.app.dica(`Forma sobre a face da ${fc.nome} (cota ${fmt(fc.z)}) · depois U para puxar a partir dela`);
     const segs = marcarEncaixe(this.app, e);
     const poli = this.poligono(e.p), s2 = [];
     for (let i = 0; i < poli.length - 1; i++) s2.push([L3(poli[i], z), L3(poli[i + 1], z)]);
@@ -679,7 +695,8 @@ class Forma {
   }
   baixar(ev) {
     const base = this.pts[this.pts.length - 1] || null;
-    const e = encaixar(this.app, ev.x, ev.y, base, { extra: this.pts });
+    if (!this.pts.length) this.face = faceSob(this.app, ev.x, ev.y);
+    const e = encaixar(this.app, ev.x, ev.y, base, { extra: this.pts, z: this.face?.z });
     if (e) this.clicar(e.p);
   }
   clicar(p) {
@@ -689,9 +706,10 @@ class Forma {
   }
   criar(pts) {
     if (pts.length < 3) return;
-    const m = this.app.modelo;
-    const id = m.operar('Forma', (d) => m.criarForma(d, pts, { level: this.app.nivelAtualId }));
-    this.pts = [];
+    const m = this.app.modelo, fc = this.face, nv = fc ? fc.level : this.app.nivelAtualId;
+    const z = fc ? Math.round((fc.z - m.nivel(nv).elevation) * 1000) / 1000 : 0;
+    const id = m.operar(fc ? 'Forma sobre a face' : 'Forma', (d) => m.criarForma(d, pts, { level: nv, z }));
+    this.pts = []; this.face = null;
     this.app.temp([]);
     this.app.ultimaForma = id;
   }
@@ -791,7 +809,7 @@ class Empurrar {
     const inf = id && this.info(id);
     if (!inf) return;
     // forma com altura: clique fora do topo pega a face lateral mais perto (SketchUp empurra qualquer face)
-    if (inf.el.cls === 'mass' && Math.abs(inf.h) > 1e-3) {
+    if (inf.el.cls === 'mass' && Math.abs(inf.h) > 1e-3 && (!inf.el.kind || inf.el.kind === 'extrusao')) {
       const zt0 = inf.zBase + Math.max(0, inf.h), rTop = app.renderer.noPlano(ev.x, ev.y, zt0);
       const P = area2d(inf.pts) < 0 ? [...inf.pts].reverse() : inf.pts;
       if (!(rTop && dentroPol(rTop, P))) {
@@ -1153,11 +1171,12 @@ class Laje {
   ativar() { this.pts = []; this.app.dica('Clique nos cantos da laje · clique no primeiro (ou Enter) para fechar · R para retângulo'); }
   desativar() { this.pts = []; this.app.temp([]); this.app.vcb('', ''); }
   mover(ev) {
-    const base = this.pts[this.pts.length - 1] || null;
-    const e = encaixar(this.app, ev.x, ev.y, base, { extra: this.pts });
+    const base = this.pts[this.pts.length - 1] || null, fc = this.plano(ev);
+    const e = encaixar(this.app, ev.x, ev.y, base, { extra: this.pts, z: fc?.z });
     if (!e) return;
     this.ultimo = e;
-    const z = this.app.nivelAtual().elevation;
+    const z = fc?.z ?? this.app.nivelAtual().elevation;
+    if (fc && !this.pts.length) this.app.dica(`Forma sobre a face da ${fc.nome} (cota ${fmt(fc.z)}) · depois U para puxar a partir dela`);
     const segs = marcarEncaixe(this.app, e);
     const poli = this.ret && this.pts.length === 1 ? retangulo(this.pts[0], e.p) : [...this.pts, e.p];
     const s2 = [];

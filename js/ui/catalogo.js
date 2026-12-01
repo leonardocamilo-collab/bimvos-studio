@@ -19,7 +19,7 @@ export const GRUPOS = [
 // tecla: atalho; pronta: false → aparece no catálogo e nos menus, desligada, com a versão
 export const FERRAMENTAS = {
   selecionar: { nome: 'Selecionar', curto: 'Seta', tecla: 'V', pronta: true },
-  forma: { nome: 'Forma', tecla: 'R', pronta: true, desc: 'Retângulo (R), contorno (L) e círculo (C)' },
+  forma: { nome: 'Forma', tecla: 'R', pronta: true, desc: 'Retângulo (R), contorno (L) e círculo (C), no chão ou sobre a face de cima de uma forma ou laje no 3D; extrusão, transição e revolução' },
   empurrar: { nome: 'Empurrar/Puxar', curto: 'Puxar', tecla: 'U', pronta: true },
   siga: { nome: 'Siga-me', pronta: true, desc: 'Varre um perfil por um caminho (SketchUp Follow Me)' },
   escala: { nome: 'Escala', pronta: true, desc: 'Com a seleção: base e fator (2 · 0,5 · 150%)' },

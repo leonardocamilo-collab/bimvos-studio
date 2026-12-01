@@ -2,6 +2,17 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.9.1 · 01/12/2026 · Modelagem livre mais a fundo e prancha de situação
+
+- **Desenhar sobre a face** (SketchUp): no 3D, a Forma reconhece a face de cima de uma forma, laje ou plataforma sob o cursor e desenha no plano dela (o encaixe trabalha na cota da face). A forma nova nasce na cota da face; U e a distância a puxam dali.
+- **Massa por transição** (Revit: Blend): o topo é a base escalada, girada e deslocada — torre afunilada, torcida (fatiada em 16) ou inclinada. Volume exato por integração (tronco de pirâmide confere).
+- **Massa por revolução** (Revit: Revolve): perfil girado em volta do centro da base — cúpula, cone, torre com cúpula, hiperboloide ou perfil digitado (r ; z | r ; z…).
+- Pavimentos de massa, paredes e lajes pela face usam a seção da massa em cada nível; cobertura pela face usa o topo (e não cria quando a forma fecha em ponta).
+- **Edição de grupo/componente** com o resto do modelo translúcido e as arestas apagadas (como o SketchUp esmaece).
+- **Situação e implantação**: nova vista do modelo (lote com 6 m de entorno, terreno, recuos tracejados e cotados, projeção dos pavimentos e da cobertura). O Projeto legal começa por essa prancha, com o quadro de índices, quando há lote; a área do terreno vem do lote se não foi informada.
+- Recuos valem para o lado na ordem do lote, em qualquer sentido (o lote por rumos sai no sentido horário).
+- Teste novo `test/massa.test.js` (12).
+
 ## 0.9.0 · 01/12/2026 · Massa e terreno do Revit, grupos e componentes do SketchUp
 
 Por quê: a modelagem livre do SketchUp (puxar, grupo, componente) junto com o terreno e a massa do Revit, que precisam aceitar o levantamento real, georreferenciado.

@@ -39,7 +39,7 @@ import { hexRgb, representacao, sobreposicao, paredesExternas, linhasTrama, faix
 import { TIPOS_LICENCA, lerLicenca, guardarLicenca, ativarLicenca, estadoLicenca, gerarCodigo, marcaEducacional, br as dataBr } from './licenca.js';
 import { paraGeo, rumoDe, azimute } from './geo.js';
 import { membros, criarGrupo, criarComponente, sincronizarComponente, explodir, tornarUnico, contarInstancias, novaInstancia, grupoEmComponente } from './grupos.js';
-import { pavimentosDeMassa, resumoPavimentos, paredesPelaFace, lajesPelosPavimentos, coberturaPelaFace, cortinaPelaFace } from './massa.js';
+import { perfilRevolucao, pavimentosDeMassa, resumoPavimentos, paredesPelaFace, lajesPelosPavimentos, coberturaPelaFace, cortinaPelaFace } from './massa.js';
 import { dialogoImportarTerreno, dialogoLocalizacao, dialogoLotePorRumos } from './ui/sitio.js';
 import { desenhoGrelha, eixosGrelha, lerEspacamentos, cruzamentosGrelha } from './grelha.js';
 const CHAVE_LOCAL = 'bimvos-studio:projeto';
@@ -208,6 +208,7 @@ class App {
       if (planta && !it.oculto && g && g.plan) segs.push(...(el.cls === 'terrain' && el.mostrar === false ? tracejar(g.plan, 0.5, 0.35) : el.cls === 'terrain' && g.grossas ? [...g.plan, ...deslocarSegs(g.grossas, 0.03)] : g.plan));
       if (planta && el.cls === 'terrain') it.oculto = true; // em planta o terreno vale pelas curvas de nível
       if (el.cls === 'terrain' && el.mostrar === false) it.oculto = true; // terreno existente substituído pelo proposto
+      it.esmaecido = !!this.editando && el.grupo !== this.editando; // edição de grupo: o resto fica claro (SketchUp)
     }
     if (planta) {
       // símbolos de corte (em todos os níveis) e cotas do nível
@@ -371,7 +372,7 @@ class App {
   }
   editarGrupo(gid = this.grupoDaSelecao()) {
     if (!gid) { this.aviso('Selecione um grupo ou componente'); return; }
-    this.editando = gid; this.selecao.clear(); this.marcarSelecao();
+    this.editando = gid; this.selecao.clear(); this.marcarSelecao(); this.aplicarVisibilidade(); this.renderer.precisa = true;
     const g = this.modelo.doc.grupos[gid];
     $('#editandoGrupo').hidden = false;
     $('#editandoGrupo').innerHTML = `Editando ${g.tipo === 'componente' ? 'o componente' : 'o grupo'} <b>${esc(g.nome)}</b>${g.def ? ` · ${contarInstancias(this.modelo.doc, g.def)} instâncias` : ''} · Esc sai`;
@@ -379,7 +380,7 @@ class App {
   }
   sairGrupo(limpar = true) {
     const gid = this.editando; if (!gid) return;
-    this.editando = null; $('#editandoGrupo').hidden = true;
+    this.editando = null; $('#editandoGrupo').hidden = true; this.aplicarVisibilidade(); this.renderer.precisa = true;
     const g = this.modelo.doc.grupos?.[gid];
     if (g?.def) { const n = this.modelo.operar('Atualizar componente', (d) => sincronizarComponente(this.modelo, d, gid)); if (n) this.aviso(`Componente atualizado em ${n + 1} instâncias`); }
     if (limpar) { this.selecao = new Set(membros(this.modelo.doc, gid)); this.marcarSelecao(); this.ui.atualizar(); }
@@ -1231,7 +1232,7 @@ class UI {
       };
     });
   }
-  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.9.0<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
+  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.9.1<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
 
   dialogoAtalhos() {
     const linhas = [...GRUPOS.flatMap((g) => g.ferramentas.filter((id) => FERRAMENTAS[id].pronta && FERRAMENTAS[id].tecla).map((id) => [FERRAMENTAS[id].tecla, FERRAMENTAS[id].nome, g.nome])),
@@ -1594,8 +1595,13 @@ class UI {
       return `<h2>Forma</h2><p class="sub"><span class="etiqueta">estudo</span> ${e.id} · ${e.pts.length} cantos</p>` +
         campoSel('Nível', 'nivel', niveis, e.level) + camadas +
         campo('Altura (puxar)', 'fh', fmt(e.h || 0), '0 = só a face') + campo('Base sobre o nível', 'fz', fmt(e.z || 0)) +
+        campoSel('Forma da massa', 'fkind', [['extrusao', 'Extrusão'], ['transicao', 'Transição (afunila, torce, inclina)'], ['revolucao', 'Revolução (gira um perfil)']], e.kind || 'extrusao') +
+        (e.kind === 'transicao' ? campo('Escala do topo', 'ftEsc', fmt(e.topo?.escala ?? 1), '1 = igual à base') + campo('Giro do topo (°)', 'ftGiro', fmt(e.topo?.giro || 0)) + campo('Deslocar o topo x ; y (m)', 'ftDesl', `${fmt(e.topo?.desl?.[0] || 0)} ; ${fmt(e.topo?.desl?.[1] || 0)}`) : '') +
+        (e.kind === 'revolucao' ? campoSel('Perfil', 'frPerf', [['cupula', 'Cúpula'], ['cone', 'Cone'], ['torre', 'Torre com cúpula'], ['hiperboloide', 'Hiperboloide (torre de resfriamento)'], ['livre', 'Perfil digitado']], Array.isArray(e.perfil) ? 'livre' : e.perfilTipo || 'cupula') +
+          (Array.isArray(e.perfil) || e.perfilTipo === 'livre' ? campo('Perfil r ; z (um por linha: | )', 'frLivre', (e.perfil || []).map((p) => `${fmt(p[0])};${fmt(p[1])}`).join(' | '), '6;0 | 6;8 | 3;12 | 0;14') : '') +
+          '<p class="sub">O perfil gira em volta do centro da base; o raio padrão é o do contorno desenhado.</p>' : '') +
         `<label class="campo"><span>Cor</span><input type="color" id="fcor" value="${e.color || '#e6e4de'}"></label>` +
-        '<div class="grupo"><div class="grupo-tit">QUANTIDADES</div>' + leitura('Área', fmt(area) + ' m²') + leitura('Volume', fmt(area * Math.abs(e.h || 0), 3) + ' m³') + '</div>' +
+        '<div class="grupo"><div class="grupo-tit">QUANTIDADES</div>' + leitura('Área da base', fmt(area) + ' m²') + leitura('Volume', fmt(g?.volume ?? area * Math.abs(e.h || 0), 3) + ' m³') + '</div>' +
         (() => { const pv = pavimentosDeMassa(m, e), r = resumoPavimentos(pv); return pv.length ? `<div class="grupo"><div class="grupo-tit">PAVIMENTOS DE MASSA (${pv.length})</div><table class="tabela"><thead><tr><th>Nível</th><th>Área</th><th>Pé</th><th>Volume</th></tr></thead><tbody>${pv.map((p) => `<tr><td>${esc(p.nome)}</td><td>${fmt(p.area)}</td><td>${fmt(p.altura)}</td><td>${fmt(p.volume, 1)}</td></tr>`).join('')}</tbody></table>` + leitura('Área bruta total', fmt(r.area) + ' m²') + leitura('Área de fachada', fmt(r.fachada) + ' m²') + '</div>' : '<p class="sub">Puxe a forma até cruzar os níveis para ter pavimentos de massa (área por andar, como no Revit).</p>'; })() +
         '<div class="grupo"><div class="grupo-tit">MODELAR PELA FACE (REVIT)</div>' +
         campoSel('Paredes do tipo', 'mfParede', m.doc.wallTypes.map((t) => [t.id, t.name]), app.opcoesParede.type) +
@@ -1665,6 +1671,16 @@ class UI {
         if (k === 'instancia') { const nid = m.operar('Nova instância', (d) => novaInstancia(m, d, gSel, [2, 0])); app.selecao = new Set(membros(m.doc, nid)); app.selecionar(null, true); }
         if (k === 'componente') { const nid = m.operar('Grupo em componente', (d) => grupoEmComponente(m, d, gSel)); app.selecao = new Set(membros(m.doc, nid)); app.selecionar(null, true); }
       }));
+    }
+    if (sel.length === 1 && sel[0].cls === 'mass') {
+      const id = sel[0].id, vv = (k) => box.querySelector('#' + k);
+      if (vv('fkind')) vv('fkind').onchange = () => m.operar('Forma da massa', (d) => { const e = d.elements[id]; e.kind = vv('fkind').value; if (e.kind === 'transicao') e.topo ||= { escala: 0.6, giro: 0, desl: [0, 0] }; if (e.kind === 'revolucao') e.perfilTipo ||= 'cupula'; if (Math.abs(e.h || 0) < 1e-3) e.h = 6; });
+      const topo = (k, fn) => { if (vv(k)) vv(k).onchange = () => { const v = vv(k).value; m.operar('Topo da transição', (d) => { const e = d.elements[id]; e.topo ||= { escala: 1, giro: 0, desl: [0, 0] }; fn(e.topo, v); }); }; };
+      topo('ftEsc', (t, v) => { const n = parseNum(v); if (n > 0) t.escala = n; });
+      topo('ftGiro', (t, v) => { const n = parseNum(v); if (!isNaN(n)) t.giro = n; });
+      topo('ftDesl', (t, v) => { const [x, y] = v.split(';').map(parseNum); if (!isNaN(x) && !isNaN(y)) t.desl = [x, y]; });
+      if (vv('frPerf')) vv('frPerf').onchange = () => m.operar('Perfil da revolução', (d) => { const e = d.elements[id], k = vv('frPerf').value; if (k === 'livre') { e.perfil = perfilRevolucao(e).map((p) => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]); e.perfilTipo = 'livre'; } else { delete e.perfil; e.perfilTipo = k; } });
+      if (vv('frLivre')) vv('frLivre').onchange = () => { const pf = vv('frLivre').value.split('|').map((s) => s.split(';').map(parseNum)).filter((p) => p.length === 2 && p.every(isFinite) && p[0] >= 0); if (pf.length >= 2) m.operar('Perfil da revolução', (d) => { const e = d.elements[id]; e.perfil = pf.sort((a2, b2) => a2[1] - b2[1]); e.h = Math.max(...pf.map((p) => p[1])); }); };
     }
     box.querySelectorAll('[data-mf]').forEach((b) => (b.onclick = () => {
       const k = b.dataset.mf, id = sel[0].id, tp = box.querySelector('#mfParede')?.value, tl = box.querySelector('#mfLaje')?.value;

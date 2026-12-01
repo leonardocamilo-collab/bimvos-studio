@@ -3,6 +3,7 @@
 
 import { FORMATOS, ESCALAS, limitesPlanta, desenharPlanta, desenharImagem, desenharQuadro, tamanhoQuadro, tituloVista, norte, carimbo, montarPDF } from './pdf.js';
 import { areaConstruida } from './ambientes.js';
+import { representacao } from './atributos.js';
 
 const MARGEM = 10, CARIMBO_H = 34;
 const br = (v, c = 2) => Number(v || 0).toFixed(c).replace('.', ',');
@@ -48,7 +49,8 @@ export function estatisticasLegal(modelo, geos) {
   const total = porNivel.reduce((s, n) => s + n.area, 0);
   const projecao = porNivel.reduce((s, n) => Math.max(s, n.area), 0);
   const t = modelo.doc.project?.terreno || {};
-  const ter = +t.area || 0, perm = +t.permeavel || 0;
+  const lote = modelo.elementos.find((e) => e.cls === 'lote');
+  const ter = +t.area || (lote ? Math.abs(lote.pts.reduce((s, p, i, a) => s + p[0] * a[(i + 1) % a.length][1] - a[(i + 1) % a.length][0] * p[1], 0)) / 2 : 0), perm = +t.permeavel || 0;
   return { porNivel, total, projecao, terreno: ter, permeavel: perm,
     TO: ter ? projecao / ter : null, CA: ter ? total / ter : null, TP: ter ? perm / ter : null };
 }
@@ -73,7 +75,7 @@ export function quadroDe(modelo, geos, ref) {
 // tamanho do desenho no papel (mm); img: a imagem do corte já feita (largura e altura em metros)
 export function tamanhoVista(modelo, geos, v, img) {
   if (v.tipo === 'planta') {
-    const { mn, mx } = limitesPlanta(modelo, geos, v.ref);
+    const { mn, mx } = limitesPlanta(modelo, geos, v.ref, !!representacao(modelo, v.repr).op.implantacao);
     return { w: ((mx[0] - mn[0]) * 1000) / v.escala, h: ((mx[1] - mn[1]) * 1000) / v.escala };
   }
   if (v.tipo === 'corte') return img ? { w: (img.larguraM * 1000) / v.escala + 26, h: (img.alturaM * 1000) / v.escala } : { w: 150, h: 60 };
@@ -90,7 +92,7 @@ export function caixaVista(modelo, geos, v, img) {
 }
 
 export function nomeVista(modelo, v, secoes = []) {
-  if (v.tipo === 'planta') return `Planta ${modelo.nivel(v.ref).name}`;
+  if (v.tipo === 'planta') return v.repr?.mvo === 'MV-SIT' ? 'Situação e implantação' : `Planta ${modelo.nivel(v.ref).name}`;
   if (v.tipo === 'corte') return secoes.find((s) => s.id === v.ref)?.name || 'Corte';
   return { areas: 'Quadro de áreas', esquadrias: 'Quadro de esquadrias', legal: 'Estatísticas do projeto' }[v.ref] || 'Quadro';
 }
@@ -183,10 +185,19 @@ export function montarProjetoLegal(modelo, geos, secoes, medidas, formato = 'A3'
     const { mn, mx } = limitesPlanta(modelo, geos, l.id);
     escP = Math.max(escP, escalaQueCabe(mx[0] - mn[0] + 1, mx[1] - mn[1] + 2, W - 140, H));
   }
+  // situação e implantação: quando há lote (o lote, os recuos, o terreno e a projeção do edifício)
+  const lote = modelo.elementos.find((e) => e.cls === 'lote');
+  if (lote && niveis.length) {
+    const { mn, mx } = limitesPlanta(modelo, geos, lote.level, true);
+    const esc = Math.max(100, escalaQueCabe(mx[0] - mn[0], mx[1] - mn[1], W - 140, H));
+    const f = nova('Situação e implantação', 'Implantação');
+    const v = novaVista('planta', lote.level, esc); v.repr = { mvo: 'MV-SIT', sobre: 'SG-NADA', canetas: 'CN-ARQ100' };
+    f.vistas.push(v, novaVista('quadro', 'legal', 0));
+  }
   niveis.forEach((l, i) => {
     const f = nova(`Planta ${l.name}`, 'Plantas');
     f.vistas.push(novaVista('planta', l.id, escP));
-    if (i === 0) f.vistas.push(novaVista('quadro', 'areas', 0), novaVista('quadro', 'legal', 0));
+    if (i === 0) f.vistas.push(novaVista('quadro', 'areas', 0), ...(lote ? [] : [novaVista('quadro', 'legal', 0)]));
   });
   // cortes e fachadas: dois por folha, na escala das plantas quando couber
   const cs = secoes.filter((s) => s.kind === 'corte'), fs = secoes.filter((s) => s.kind === 'fachada');

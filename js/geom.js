@@ -7,6 +7,7 @@ import { geometriaObjeto, geometriaMalha } from './objetos.js';
 import { dadosMalha } from './importar.js';
 import { geometriaNurbs } from './nurbs.js';
 import { geometriaVarredura, PERFIS } from './varredura.js';
+import { geometriaFormaLivre } from './massa.js';
 import { geometriaPlataforma, geometriaSubdivisao, geometriaLote, corteAterro } from './terreno.js';
 import { geometriaParam } from './parametrico.js';
 import { geometriaCobertura, geometriaEscada, geometriaGuardaCorpo, geometriaCortina, geometriaTerreno, geometriaClaraboia, cantosClaraboia } from './construcao.js';
@@ -427,6 +428,7 @@ function recortarSemi(pts, a, b, esquerda) {
 // ---------- forma livre (massa) ----------
 export function geometriaForma(modelo, f) {
   if (!f.pts || f.pts.length < 3) return null;
+  if ((f.kind === 'transicao' || f.kind === 'revolucao') && Math.abs(f.h || 0) > 1e-4) return geometriaFormaLivre(modelo, f);
   const z0 = modelo.nivel(f.level).elevation + (f.z || 0);
   const za = Math.min(z0, z0 + (f.h || 0)), zb = Math.max(z0, z0 + (f.h || 0));
   let pts = f.pts;

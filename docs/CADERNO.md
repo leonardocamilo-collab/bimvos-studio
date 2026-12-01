@@ -334,6 +334,16 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 
 ---
 
+## EXERCÍCIO 29 · TORRE TORCIDA E CÚPULA (15 min)
+
+1. Forma 20 × 20, U, 18 m. Em Forma da massa: Transição, escala 0,55, giro 60°.
+2. Leia os pavimentos de massa: a área cai a cada andar. Clique "Paredes pela face".
+3. Desenhe um círculo (C) de raio 6 ao lado, U 12 m, Revolução → Hiperboloide.
+4. No 3D, desenhe um retângulo sobre o topo da primeira forma do exercício 28 e puxe 3 m.
+5. Agrupe as duas massas (Ctrl+Shift+G) e dê duplo clique: o resto fica translúcido. Esc sai.
+
+---
+
 ### Próximos exercícios (com as próximas versões)
 - 0.3: forma livre e empurrar/puxar; pilares, vigas e ambientes; tipos.
 - 0.4: mapa de vistas, cortes, fachadas e cotas.
