@@ -105,6 +105,8 @@ js/
   edicaoParede.js      editar a parede por dentro: relevos (nicho/saliência), classificarFace, empurrarFace, retanguloNaFace
   ui/bibliotecaPerfis.js  janela da biblioteca de perfis (famílias, miniaturas, busca, ficha) e tipoDoPerfil
   nosMais.js           nós de programação visual: matemática (expressão segura), listas, geometria e BIM (assar)
+  encaixes.js          pontos especiais (interseção, meio, perpendicular, centro, arestas, vértices 3D), cursor inteligente
+  pontosModelo.js      pontos do modelo pelo nome (PAR-0001:a), para os nós presos ao modelo
   marcasDetalhe.js     marca do detalhe na vista de origem (recorte, linha, bolha com número e prancha)
   detalhes.js          detalhes construtivos: fundo do corte/planta recortado, componentes de detalhe, PDF
   ui/editorDetalhe.js  editor 2D do detalhe (ferramentas, encaixe, propriedades, recorte, prancha, PDF)

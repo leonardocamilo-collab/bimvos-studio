@@ -2,6 +2,7 @@
 // Paleta à esquerda (Entrada, Lógica, Geometria, Componente); nós com portas; fios de saída → entrada.
 // Arraste o título para mover, arraste de uma saída (●) a uma entrada para ligar, clique numa entrada ligada para soltar.
 
+import { pontoDoModelo } from '../pontosModelo.js';
 import { TIPOS, CATEGORIAS, novoNo, avaliar, resumo, EXEMPLOS, exemplo, assar } from '../parametrico.js';
 import { fmt } from '../math.js';
 
@@ -46,6 +47,8 @@ export function abrirNos(app, elId) {
     if (tipo === 'doc') return `<label class="nos-p"><span>${rot}</span><select data-p="${k}"><option value="">(o primeiro)</option>${(m.doc[extra] || []).map((t) => `<option value="${t.id}"${t.id === v ? ' selected' : ''}>${esc(t.name || t.nome || t.id)}</option>`).join('')}</select></label>`;
     if (tipo === 'nivel') return `<label class="nos-p"><span>${rot}</span><select data-p="${k}"><option value="">(o mais baixo)</option>${m.niveisOrdenados().map((l) => `<option value="${l.id}"${l.id === v ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>`;
     if (tipo === 'contorno') return `<label class="nos-p nos-ref"><select data-p="${k}"><option value="">(escolha)</option>${m.elementos.filter((e) => e.pts && ['mass', 'slab', 'zone', 'lote', 'pad', 'roof'].includes(e.cls)).map((e) => `<option value="${e.id}"${e.id === v ? ' selected' : ''}>${esc(`${e.id} · ${e.name || e.cls}`)}</option>`).join('')}</select></label>`;
+    if (tipo === 'liga') return v ? `<div class="nos-liga">● preso a <b>${esc(v)}</b> <button data-soltar="${k}" title="Soltar: o ponto fica onde está">soltar</button></div>` : `<div class="nos-liga livre">Arraste a alça no modelo · solte num ponto de um elemento para prender</div>`;
+    if (tipo === 'elemento') return `<label class="nos-p nos-ref"><select data-p="${k}"><option value="">(escolha)</option>${m.elementos.filter((e) => e.pts || (e.a && e.b) || e.p).filter((e) => !['anot', 'dim', 'section', 'camera', 'param'].includes(e.cls)).map((e) => `<option value="${e.id}"${e.id === v ? ' selected' : ''}>${esc(`${e.id} · ${e.name || e.cls}`)}</option>`).join('')}</select></label>`;
     if (tipo === 'parede' || tipo === 'nurbs') return `<label class="nos-p nos-ref"><select data-p="${k}">${opcoesRef(tipo, v)}</select></label>`;
     return `<label class="nos-p"><span>${rot}</span><input data-p="${k}" value="${esc(v)}"></label>`;
   };
@@ -132,6 +135,11 @@ export function abrirNos(app, elId) {
         } else inp.onchange = () => { const v = val(); if (typeof v === 'number' && isNaN(v)) return; commit('Parâmetro', (g) => { g.nos.find((n) => n.id === id).p[k] = v; }); desenhar(); };
       });
     });
+    camada.querySelectorAll('[data-soltar]').forEach((bt) => (bt.onclick = () => {
+      const id = bt.closest('.no').dataset.no, k = bt.dataset.soltar;
+      commit('Soltar o ponto', (g, d) => { const no = g.nos.find((n) => n.id === id), q = pontoDoModelo(m, no.p[k]); if (q) { no.p.x = q[0]; no.p.y = q[1]; } no.p[k] = ''; });
+      desenhar();
+    }));
     camada.querySelectorAll('.porta.sai i').forEach((p) => (p.onmousedown = (ev) => {
       ev.preventDefault(); ev.stopPropagation();
       const pt = p.parentElement, a = centroPorta(pt.dataset.no, pt.dataset.porta, 'sai');
@@ -227,6 +235,6 @@ export function abrirNos(app, elId) {
     window.removeEventListener('mousemove', mover); window.removeEventListener('mouseup', soltar);
     app.ui.editorNos = null; app.ui.atualizar();
   };
-  app.ui.editorNos = { fechar, desenhar, elId, ocupado: () => antes != null || !!st.arrasto || !!st.fio || !m.el(elId) };
+  app.ui.editorNos = { fechar, desenhar, elId, ocupado: () => antes != null || !!st.arrasto || !!st.fio || !!app.arrastoAlca || !m.el(elId) };
   desenhar();
 }

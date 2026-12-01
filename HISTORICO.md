@@ -2,6 +2,15 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.15.0 · 01/12/2026 · Pontos especiais de encaixe, cursor inteligente e pontos de controle nos nós
+
+- **Pontos especiais** (`js/encaixes.js`), além das pontas e do meio das paredes: cantos das faces de paredes e pilares, **interseção** de eixos e faces (paredes, vigas, bordas de lajes, formas, coberturas, platôs, ambientes), **meio** de qualquer aresta, **perpendicular** a partir do ponto base, **centro** de arcos e pilares, **na aresta** (bordas, faces) e, no **3D**, os **vértices** e o meio das arestas das malhas no ar (topo da parede, quina da laje, cumeeira) — só os que se veem (o raio confere com a face debaixo do mouse). Os segmentos e interseções ficam em cache pela versão do modelo. Ligar e desligar em Vista → Ajudas.
+- **Cursor inteligente** (como o do ArchiCAD): uma mira fina com o sinal do encaixe — "Mercedes" no vértice, ✓ na aresta, ✓ grosso no elemento, triângulo no meio, X na interseção, ⊥ na perpendicular, círculo no centro, seta na cor do eixo travado. A Seta ganha o ✓ sobre um elemento. Na vista, a marca do encaixe também muda de forma e cor.
+- **Pontos de controle nos nós** (os pontos do Grasshopper e do Dynamo, no modelo): com o editor de nós aberto, cada **Ponto** e cada item dos **Pontos de controle** aparece como uma alça no modelo. Arraste com todos os encaixes (↑ sobe pelo eixo azul); a definição atualiza ao vivo e o soltar vira um passo do Desfazer. Solte num ponto de um elemento (ponta ou meio de parede ou viga, centro de pilar ou objeto, vértice de laje, forma ou cobertura) e o ponto fica **preso** a ele (`liga`, "PAR-0001:a"): quando a parede muda, o ponto acompanha. "soltar" no nó desfaz a ligação.
+- Nós novos: **Pontos de controle** (lista editável, cada ponto podendo estar preso) e **Pontos do elemento** (os pontos e a curva de um elemento do modelo). Exemplo novo: Superfície por pontos de controle (duas curvas NURBS e loft).
+- Correção: malhas grandes do paramétrico (loft fino) estouravam a pilha ao juntar a geometria.
+- Teste novo `test/v015.test.js` (20).
+
 ## 0.14.0 · 01/12/2026 · Marcas de detalhe, detalhe em DXF, plano de desenho no eixo azul, NURBS e loft nos nós, rótulos no corte
 
 - **Marca de detalhe** (`js/marcasDetalhe.js`): na planta ou no corte de onde o detalhe saiu, o recorte tracejado de cantos arredondados, a linha e a bolha com o número do detalhe em cima e a prancha onde ele está embaixo ("—" enquanto não está numa prancha). Aparece na tela, no PDF (planta e corte vetorial) e no DXF. Duplo clique na bolha ou na borda abre o detalhe. No editor (nada selecionado): mostrar ou ocultar a marca e o lado da bolha. A marca precisa do recorte (F).

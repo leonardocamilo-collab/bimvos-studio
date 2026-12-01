@@ -875,3 +875,11 @@ text.ed-cota { stroke: none; }
 .nos-topo { gap: 7px; }
 .nos-topo .botao { padding-left: 9px; padding-right: 9px; }
 .nos-nome { min-width: 90px; }
+.nos-liga { font-size: 11px; color: #3d6b00; padding: 3px 2px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.nos-liga.livre { color: var(--texto-3); }
+.nos-liga button { border: 0; background: rgba(118,118,128,.14); border-radius: 6px; font: inherit; padding: 1px 6px; cursor: pointer; }
+/* alças dos pontos de controle dos nós, no modelo */
+.alca-no { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 3px; background: #bfff03; border: 2px solid #1b1a1a; box-shadow: 0 0 0 2px #fff; pointer-events: none; }
+.alca-no.presa { border-radius: 50%; background: #1b1a1a; border-color: #bfff03; }
+.alca-no.sel { transform: scale(1.35); }
+.alca-no small { position: absolute; left: 14px; top: -4px; font: 600 10px/1 var(--fonte); color: #1b1a1a; background: #fff; padding: 1px 4px; border-radius: 4px; white-space: nowrap; }

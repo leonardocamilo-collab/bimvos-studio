@@ -106,7 +106,7 @@ export const MENUS = [
   { id: 'vista', nome: 'Vista', itens: [
     ['vistaPlanta', 'Planta', 'F2'], ['vista3d', '3D', 'F3'], ['marca:orto', 'Axonometria (projeção paralela)'], ['marca:ocultarResto', 'Ocultar o resto do modelo (na edição de grupo)', 'Ctrl Shift H'], ['marca:ocultarSemelhantes', 'Ocultar os outros componentes iguais'], ['enquadrar', 'Enquadrar tudo', 'Shift Z'], '-',
     ['marca:grade', 'Grade'], ['marca:origem', 'Origem e eixo de trabalho'], ['marca:planoCorte', 'Plano de corte em planta…'], '-',
-    ['marca:pontos', 'Encaixe nos pontos (pontas, cantos, centros)'], ['marca:meio', 'Encaixe no meio'], ['marca:naParede', 'Encaixe na face da parede'],
+    ['marca:pontos', 'Encaixe nos pontos (pontas, cantos, centros)'], ['marca:meio', 'Encaixe no meio'], ['marca:intersecao', 'Encaixe na interseção'], ['marca:perp', 'Encaixe perpendicular'], ['marca:centro', 'Encaixe no centro (arcos, pilares)'], ['marca:naParede', 'Encaixe na face e nas arestas'],
     ['marca:eixos', 'Travar nos eixos'], ['marca:guias', 'Guias de alinhamento'], ['marca:passo', 'Passo de 1 cm'], '-',
     ['apagarGuias', 'Apagar as linhas guia do nível'], '-',
     ['at:mvo', 'Opções de vista do modelo…'], ['at:sobre', 'Sobreposição gráfica…'], ['at:canetas', 'Canetas & cores…'], '-',

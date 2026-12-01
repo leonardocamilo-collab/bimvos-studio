@@ -3,6 +3,7 @@
 // e os nós BIM, que mostram a prévia viva e, ao "assar", viram elementos de verdade (pilares, paredes, lajes,
 // objetos, massas) — que continuam ligados ao nó: assar de novo substitui os anteriores.
 import { MalhaBuilder } from './geom.js';
+import { pontoDoModelo } from './pontosModelo.js';
 import { nos as nosNurbs, base as baseNurbs, ponto as pontoNurbs } from './nurbs.js';
 
 const V = (x, k) => (Array.isArray(x) ? (x.length ? x[k % x.length] : 0) : x);
@@ -26,6 +27,29 @@ export function compilarExpressao(f) {
   }
   const fn = cacheExpr.get(src), args = Object.getOwnPropertyNames(Math).map((k) => Math[k]);
   return (x, y, z, t, i) => fn(x, y, z, t, i, ...args);
+}
+
+// lista de pontos escrita no nó: "x, y, z; x, y, z" (a vírgula decimal também vale com espaço: 1,5 0 3)
+export function lerPontos(txt) {
+  return String(txt || '').split(';').map((t) => t.trim()).filter(Boolean).map((t) => {
+    const ns = t.includes(',') && !/\s/.test(t.replace(/,\s+/g, ',').trim()) ? t.split(',') : t.split(/[\s]+|,\s+/);
+    const v = ns.map((x) => num(x.replace(',', '.'))); return [v[0] || 0, v[1] || 0, v[2] || 0];
+  });
+}
+export const escreverPontos = (P) => P.map((q) => q.map((v) => +(+v).toFixed(3)).join(', ')).join('; ');
+// pontos de controle de uma lista (cada um pode estar preso a um ponto do modelo)
+export function pontosDaLista(modelo, p) {
+  const P = lerPontos(p.pts), ligas = p.ligas || {};
+  return P.map((q, i) => { const r = modelo && pontoDoModelo(modelo, ligas[i]); return r ? [r[0], r[1], q[2]] : q; });
+}
+// pontos de um elemento do modelo (pontas, vértices, centro), na cota do nível
+export function pontosDoElemento(modelo, e) {
+  if (!e) return { p: [], fechada: false };
+  const z = modelo.nivel(e.level)?.elevation ?? 0, Z = (q) => [q[0], q[1], z + (e.z || 0)];
+  if (e.pts) return { p: e.pts.map(Z), fechada: e.cls !== 'railing' };
+  if (e.a && e.b) return { p: [Z(e.a), Z(e.b)], fechada: false };
+  if (e.p) return { p: [Z(e.p)], fechada: false };
+  return { p: [], fechada: false };
 }
 
 // prismas para as prévias BIM
@@ -103,6 +127,11 @@ export const NOS_MAIS = {
     calc: (e, p, ctx) => { const l = ctx.modelo.doc.levels.find((x) => x.id === p.ref) || ctx.modelo.niveisOrdenados()[0]; return { z: l.elevation, h: ctx.modelo.topoNivel(l.id) - l.elevation }; } },
   contorno: { nome: 'Contorno do modelo', cat: 'Entrada', entradas: [], saidas: [['c', 'curva']], params: [['ref', 'Elemento', 'contorno', '']],
     calc: (e, p, ctx) => { const el = ctx.modelo.el(p.ref); if (!el?.pts) return { c: null }; const z = ctx.modelo.nivel(el.level).elevation; return { c: { pts: el.pts.map((q) => [q[0], q[1], z]), fechada: true } }; } },
+
+  pontosControle: { nome: 'Pontos de controle', cat: 'Entrada', entradas: [], saidas: [['p', 'pontos']], params: [['pts', 'Pontos (x, y, z; …) · arraste as alças no modelo', 'txt', '0, 0, 0; 6, 0, 4; 12, 0, 0']],
+    calc: (e, p, ctx) => ({ p: pontosDaLista(ctx?.modelo, p) }) },
+  pontosElemento: { nome: 'Pontos do elemento', cat: 'Entrada', entradas: [], saidas: [['p', 'pontos'], ['c', 'curva']], params: [['ref', 'Elemento', 'elemento', '']],
+    calc: (e, p, ctx) => { const r = pontosDoElemento(ctx.modelo, ctx.modelo.el(p.ref)); return { p: r.p, c: r.p.length > 1 ? { pts: r.p, fechada: r.fechada } : null }; } },
 
   // ---------- matemática ----------
   expressao: { nome: 'Expressão', cat: 'Matemática', entradas: [['x', 'x'], ['y', 'y'], ['z', 'z']], saidas: [['r', 'resultado']], params: [['f', 'Fórmula (x, y, z, i, t; sin, cos, sqrt, PI…)', 'txt', 'sin(x)*2']],

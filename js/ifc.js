@@ -5,7 +5,7 @@
 import { secaoPerfil, FAMILIAS } from './perfis.js';
 import { v2 } from './math.js';
 import { area2d } from './geom.js';
-export const VERSAO = '0.14.0';
+export const VERSAO = '0.15.0';
 
 const CLASSES_IFC = {
   roof: { nome: 'Cobertura', tipo: (x) => `Cobertura ${x.kind} ${x.slope ?? 30}%` },

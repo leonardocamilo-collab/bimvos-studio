@@ -39,6 +39,9 @@ import { desenhoAnotacao } from './anotacoes.js';
 import { simboloCamera } from './ferramentasDocumentacao.js';
 import { simboloInterna, segmentosGuia } from './ferramentasAuxiliares.js';
 import { marcasDaVista, marcaNoPonto } from './marcasDetalhe.js';
+import { cursorDoEncaixe } from './encaixes.js';
+import { pontoDoModelo } from './pontosModelo.js';
+import { lerPontos, escreverPontos, pontosDaLista } from './nosMais.js';
 import { desenharAbas, fecharOutras } from './ui/abas.js';
 import { abrirInicio, CHAVE_MINI } from './ui/inicio.js';
 import { cotarPlanta, ambientesAutomaticos, cotasAltura } from './documentar.js';
@@ -100,7 +103,7 @@ class App {
         // plano de desenho levantado pelo eixo azul: o que as ferramentas de desenho criam nasce nessa altura
         if (this.alturaDesenho && novos.length && FERR_DESENHO.has(this.ferramentas?.nomeAtual)) moverVertical(d, novos, this.alturaDesenho);
         return r; }); }
-    this.ajudas = { grade: true, origem: true, pontos: true, meio: true, naParede: true, eixos: true, guias: true, passo: true };
+    this.ajudas = { grade: true, origem: true, pontos: true, meio: true, intersecao: true, perp: true, centro: true, naParede: true, eixos: true, guias: true, passo: true };
     try { Object.assign(this.ajudas, JSON.parse(localStorage.getItem('bimvos-studio:ajudas')) || {}); } catch { /* padrão */ }
     this.opcoesViga = { type: 'VIG-14x30', offset: 0 };
     this.opcoesAmbiente = { cat: 'social', nome: '' };
@@ -577,6 +580,12 @@ class App {
       r.style.top = this.ultimoMouse[1] + 'px';
       r.style.display = 'block';
     } else r.style.display = 'none';
+    // cursor inteligente (ArchiCAD): a forma mostra o encaixe — vértice, aresta, meio, interseção, perpendicular, centro
+    if (this.ferramentas?.nomeAtual !== 'selecionar' || this.arrastoAlca) {
+      const tipo = encaixe ? (encaixe.eixo && encaixe.tipo === 'eixo' ? 'eixo' : encaixe.tipo) : null;
+      const cor = encaixe?.eixo === 'x' ? '#d9342b' : encaixe?.eixo === 'y' ? '#2a9a3a' : encaixe?.eixo === 'z' ? '#1f5ae6' : '#1b1a1a';
+      this.canvas.style.cursor = tipo && tipo !== 'livre' ? cursorDoEncaixe(tipo, cor) : cursorDoEncaixe('livre');
+    }
     this.pedirDesenho();
   }
 
@@ -673,6 +682,7 @@ class App {
         if (t) h.push(`<div class="rot-nivel" style="left:${t[0]}px;top:${t[1]}px"><b>${esc(l.nome)}</b><span>${l.cota >= 0 ? '+' : ''}${fmt(l.cota)}</span></div>`);
       }
     }
+    if (this.ui?.editorNos) for (const al of this.alcasNos()) { const t = this.renderer.naTela(al.p); if (t && t[2] < 1) h.push(`<div class="alca-no${al.presa ? ' presa' : ''}${this.arrastoAlca && this.arrastoAlca.no === al.no && this.arrastoAlca.i === al.i ? ' sel' : ''}" style="left:${t[0]}px;top:${t[1]}px">${al.i >= 0 || al.presa ? `<small>${esc(al.nome)}</small>` : ''}</div>`); }
     box.innerHTML = h.join('');
   }
 
@@ -688,6 +698,30 @@ class App {
     return [(q[0] - c3.o[0]) * u3[0] + (q[1] - c3.o[1]) * u3[1], q[2]];
   }
   corteP3(p) { const c3 = this.renderer.cam3, u3 = [c3.n[1], -c3.n[0]]; return [c3.o[0] + u3[0] * p[0] - c3.n[0] * 0.06, c3.o[1] + u3[1] * p[0] - c3.n[1] * 0.06, p[1]]; }
+
+  // ---------- alças dos pontos de controle dos nós (Ponto e Pontos de controle), no modelo ----------
+  alcasNos() {
+    const ed = this.ui?.editorNos, el = ed && this.modelo.el(ed.elId), g = el && this.modelo.doc.grafos?.[el.grafo];
+    if (!g) return [];
+    const out = [];
+    for (const no of g.nos) {
+      if (no.tipo === 'ponto') { const q = pontoDoModelo(this.modelo, no.p.liga); out.push({ gid: el.grafo, no: no.id, i: -1, p: [q ? q[0] : +no.p.x, q ? q[1] : +no.p.y, +no.p.z], presa: !!q, nome: no.p.liga || '' }); }
+      if (no.tipo === 'pontosControle') pontosDaLista(this.modelo, no.p).forEach((q, i) => out.push({ gid: el.grafo, no: no.id, i, p: q, presa: !!no.p.ligas?.[i], nome: `P${i}` }));
+    }
+    return out;
+  }
+  alcaNaTela(x, y) {
+    let m = null;
+    for (const h of this.alcasNos()) { const t = this.renderer.naTela(h.p); if (!t) continue; const d = Math.hypot(t[0] - x, t[1] - y); if (d < 11 && (!m || d < m.d)) m = { ...h, d }; }
+    return m;
+  }
+  // grava o ponto da alça no nó (direto no documento, sem passo de desfazer: o passo vem ao soltar)
+  gravarAlca(d, h, q, ref) {
+    const no = d.grafos[h.gid].nos.find((n) => n.id === h.no); if (!no) return;
+    const r = (v) => Math.round(v * 1000) / 1000;
+    if (h.i < 0) { no.p.x = r(q[0]); no.p.y = r(q[1]); no.p.z = r(q[2]); no.p.liga = ref || ''; }
+    else { const P = lerPontos(no.p.pts); if (!P[h.i]) return; P[h.i] = q.map(r); no.p.pts = escreverPontos(P); no.p.ligas = { ...(no.p.ligas || {}) }; if (ref) no.p.ligas[h.i] = ref; else delete no.p.ligas[h.i]; }
+  }
 
   // textos da marca de detalhe (número e prancha) sobre a vista; P leva o ponto da vista para o 3D
   textosMarca(mk, P) {
@@ -812,6 +846,9 @@ class App {
       }
       if (e.button === 0) {
         const ferr = this.ferramentas.atual;
+        // alça de um ponto de controle dos nós: arrasta com os encaixes (↑ sobe pelo eixo azul)
+        const al = this.ui?.editorNos && this.alcaNaTela(p.x, p.y);
+        if (al) { this.arrastoAlca = { ...al, orig: JSON.parse(JSON.stringify(this.modelo.doc.grafos[al.gid].nos.find((n) => n.id === al.no).p)) }; return; }
         if (this.subirPlano) { if (this.subirPlano.z != null) this.definirAlturaDesenho(this.subirPlano.z - this.nivelAtual().elevation); return; }
         if (ferr.baixar) ferr.baixar(p);
       }
@@ -825,10 +862,22 @@ class App {
         if (nav.tipo === 'orbita') this.renderer.orbitar(dx, dy); else this.renderer.arrastar(dx, dy);
         return;
       }
+      if (this.arrastoAlca) {
+        const h = this.arrastoAlca, e = encaixar(this, p.x, p.y, h.p, { vertical: true, z: h.p[2] });
+        if (e) { const q = [e.p[0], e.p[1], e.z]; h.atual = { q, ref: e.ref || null }; this.gravarAlca(this.modelo.doc, h, q, e.ref); this.modeloMudou(); this.temp(marcarEncaixe(this, e), e); this.vcb('Ponto', `${fmt(q[0])}; ${fmt(q[1])}; ${fmt(q[2])}`); }
+        return;
+      }
+      if (this.ui?.editorNos && this.ferramentas.nomeAtual === 'selecionar') { const al = this.alcaNaTela(p.x, p.y); if (al) { this.canvas.style.cursor = 'grab'; this.temp([], { rotulo: al.presa ? `Ponto preso a ${al.nome}` : 'Ponto de controle: arraste' }); return; } }
       this.moverFerramenta(p);
     });
     const fim = (e) => {
       if (nav) { nav = null; cv.style.cursor = ''; return; }
+      if (this.arrastoAlca) {
+        const h = this.arrastoAlca; this.arrastoAlca = null;
+        const no = this.modelo.doc.grafos[h.gid].nos.find((n) => n.id === h.no); if (no) no.p = h.orig; // volta e grava com desfazer
+        if (h.atual) { this.modelo.operar('Mover ponto de controle', (d) => this.gravarAlca(d, h, h.atual.q, h.atual.ref)); if (h.atual.ref) this.aviso(`Ponto preso a ${h.atual.ref}: acompanha o elemento quando ele mudar`); }
+        this.temp([]); this.ui.editorNos?.desenhar(); return;
+      }
       this.ferramentas.atual.soltar?.(pos(e));
     };
     cv.addEventListener('pointerup', fim);
@@ -1220,7 +1269,7 @@ class UI {
     document.querySelectorAll('#dock button[data-f], #barraEdicao button').forEach((b) => b.classList.toggle('ativo', b.dataset.f === nome));
     $('#status').textContent = FERRAMENTAS[nome]?.nome || EDICAO.find((e) => e[0] === nome)?.[1] || '';
     this.barra();
-    this.app.canvas.style.cursor = nome === 'selecionar' ? '' : 'crosshair';
+    this.app.canvas.style.cursor = nome === 'selecionar' ? '' : cursorDoEncaixe('livre');
     this.inspetor();
   }
 
@@ -1434,7 +1483,7 @@ class UI {
       };
     });
   }
-  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.14<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
+  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.15<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
 
   // editor de atalhos: qualquer comando, gravar a tecla pressionando-a; exportar e importar
   dialogoAtalhos(filtro = '') {

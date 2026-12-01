@@ -425,6 +425,19 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 2. Shift + clique em Ponto e Pontos em círculo, Agrupar, e chame o grupo de BASE.
 3. Abra o Corte AA, ferramenta Etiqueta: clique numa parede cortada e ao lado. Em Informações, conteúdo Composição. Publique o PDF do corte.
 
+## EXERCÍCIO 42 · OS PONTOS ESPECIAIS (10 min)
+
+1. Ferramenta Parede, na planta: passe o mouse pelo cruzamento de duas paredes (X), pelo meio de uma borda de laje (triângulo) e pelo canto da face (Mercedes).
+2. Clique um ponto e passe perto de outra parede: o ⊥ mostra a perpendicular. Desenhe a parede até lá.
+3. No 3D, ferramenta Medir: meça do topo de uma parede (Vértice) até a quina da laje.
+
+## EXERCÍCIO 43 · SUPERFÍCIE PELOS PONTOS DE CONTROLE (15 min)
+
+1. Nós paramétricos → Exemplo: Superfície por pontos de controle.
+2. No 3D, arraste a alça P1 para cima (↑ e digite a altura): a casca sobe.
+3. Arraste a alça P0 da segunda curva até a ponta de uma parede: ela fica preta (presa). Mova a parede com a Seta e veja a casca acompanhar.
+4. Assar no modelo e exportar o IFC.
+
 ---
 
 ### Próximos exercícios (com as próximas versões)

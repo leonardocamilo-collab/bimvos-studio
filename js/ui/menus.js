@@ -30,7 +30,7 @@ function alternar(app, ui, k) {
   if (DESLIGADOS.has(k)) { app.ajudas[k] = !app.ajudas[k]; app.aplicarAjudas?.(); app.aplicarVisibilidade(); app.renderer.precisa = true; app.aviso(`${app.ajudas[k] ? 'Ligado' : 'Desligado'}: ${k === 'ocultarResto' ? 'ocultar o resto do modelo na edição de grupo' : 'ocultar os outros componentes iguais'}`); return; }
   app.ajudas[k] = app.ajudas[k] === false;
   app.aplicarAjudas();
-  app.aviso(`${app.ajudas[k] ? 'Ligado' : 'Desligado'}: ${{ grade: 'grade', origem: 'origem e eixos', pontos: 'encaixe nos pontos', meio: 'encaixe no meio', naParede: 'encaixe na face da parede', eixos: 'trava nos eixos', guias: 'guias de alinhamento', passo: 'passo de 1 cm' }[k]}`);
+  app.aviso(`${app.ajudas[k] ? 'Ligado' : 'Desligado'}: ${{ grade: 'grade', origem: 'origem e eixos', pontos: 'encaixe nos pontos', meio: 'encaixe no meio', intersecao: 'encaixe na interseção', perp: 'encaixe perpendicular', centro: 'encaixe no centro', naParede: 'encaixe na face e nas arestas', eixos: 'trava nos eixos', guias: 'guias de alinhamento', passo: 'passo de 1 cm' }[k]}`);
 }
 
 const $ = (s) => document.querySelector(s);

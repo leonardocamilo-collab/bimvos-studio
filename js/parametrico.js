@@ -7,6 +7,7 @@ import { MalhaBuilder, caminho } from './geom.js';
 import { v2 } from './math.js';
 import { superficie } from './nurbs.js';
 import { NOS_MAIS } from './nosMais.js';
+import { pontoDoModelo } from './pontosModelo.js';
 
 const V = (x, k) => (Array.isArray(x) ? (x.length ? x[k % x.length] : 0) : x);
 const N3 = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
@@ -32,7 +33,9 @@ export const TIPOS = {
     params: [['valor', 'Valor', 'deslizar', 10], ['min', 'Mín.', 'num', 0], ['max', 'Máx.', 'num', 100], ['passo', 'Passo', 'num', 1]],
     calc: (e, p) => ({ n: +p.valor }) },
   ponto: { nome: 'Ponto', cat: 'Entrada', entradas: [], saidas: [['p', 'ponto']],
-    params: [['x', 'x', 'num', 0], ['y', 'y', 'num', 0], ['z', 'z', 'num', 1.5]], calc: (e, p) => ({ p: [+p.x, +p.y, +p.z] }) },
+    params: [['x', 'x', 'num', 0], ['y', 'y', 'num', 0], ['z', 'z', 'num', 1.5], ['liga', 'Preso a', 'liga', '']],
+    // a alça do ponto aparece no modelo (arraste com os encaixes); solta num ponto de um elemento, fica presa a ele e o segue
+    calc: (e, p, ctx) => { const q = ctx?.modelo && pontoDoModelo(ctx.modelo, p.liga); return { p: q ? [q[0], q[1], +p.z] : [+p.x, +p.y, +p.z] }; } },
   parede: { nome: 'Parede', cat: 'Entrada', entradas: [], saidas: [['w', 'parede']], params: [['ref', 'Parede', 'parede', '']],
     calc: (e, p, ctx) => { const w = ctx.modelo.el(p.ref); return { w: w && w.cls === 'wall' ? w : null }; } },
   superficie: { nome: 'Superfície', cat: 'Entrada', entradas: [], saidas: [['s', 'superfície']], params: [['ref', 'NURBS', 'nurbs', '']],
@@ -170,7 +173,7 @@ export function geometriaParam(modelo, e) {
     if (TIPOS[n.tipo].bim && e.previaBIM === false) continue; // já assado: os elementos de verdade estão no modelo
     const r = saidas.get(n.id)?.g;
     if (!r) continue;
-    mb.pos.push(...r.malha.pos); mb.nor.push(...r.malha.nor); mb.faces.push(...r.malha.faces);
+    for (const k of ['pos', 'nor', 'faces']) { const de = r.malha[k] || [], para = mb[k]; for (let i = 0; i < de.length; i++) para.push(de[i]); } // sem spread: malhas grandes estouram a pilha
     pecas += r.n; tipo ||= r.tipo; material ||= r.material;
   }
   if (!mb.pos.length) return { solid: mb.finalizar(30), plan: [], pegada: [], pecas: 0, tipo, material, z0: 0, z1: 0 };
@@ -254,6 +257,16 @@ export function exemplo(nome, ref) {
       n('caixas', 720, 230, 'cx', { w: 0.08, d: 7, h: 0.2, cor: 'M-MAD' }),
     ], fios: [f('gr', 'p', 'pil', 'p'), f('int', 'l', 'xyz', 'x'), f('ex', 'r', 'xyz', 'z'), f('int', 'l', 'ex', 'x'), f('y3', 'n', 'xyz', 'y'), f('xyz', 'p', 'cx', 'p')] };
   }
+  if (nome === 'cascaPontos') {
+    return { nome: 'Superfície por pontos de controle', nos: [
+      n('pontosControle', 20, 40, 'pa', { pts: '0, 0, 3; 4, 0, 5; 8, 0, 5.5; 12, 0, 3' }),
+      n('pontosControle', 20, 260, 'pb', { pts: '0, 8, 3; 4, 8, 2; 8, 8, 2.5; 12, 8, 4' }),
+      n('curvaNurbs', 280, 40, 'ca', { grau: 3, n: 30 }),
+      n('curvaNurbs', 280, 260, 'cb', { grau: 3, n: 30 }),
+      n('juntar', 520, 150, 'jt', {}),
+      n('loft', 740, 120, 'lf', { tipo: 'reto', m: 20, res: 24, esp: 0.08, cor: 'M-MAD' }),
+    ], fios: [f('pa', 'p', 'ca', 'p'), f('pb', 'p', 'cb', 'p'), f('ca', 'c', 'jt', 'a'), f('cb', 'c', 'jt', 'b'), f('jt', 'l', 'lf', 'c')] };
+  }
   if (nome === 'torreLoft') {
     return { nome: 'Torre torcida (loft NURBS)', nos: [
       n('ponto', 20, 40, 'c', { x: ref.ponto?.[0] ?? 0, y: ref.ponto?.[1] ?? 0, z: 0 }),
@@ -275,7 +288,7 @@ export function exemplo(nome, ref) {
   }
   return { nome: 'Definição vazia', nos: [], fios: [] };
 }
-export const EXEMPLOS = [['colunata', 'Colunata em arco (pilares)'], ['torresAtrator', 'Torres com atrator (massas)'], ['muroOnda', 'Muro em onda (paredes)'], ['pergolado', 'Pergolado com ripas em onda'], ['brisesAtrator', 'Brises com atrator (parede)'], ['paineisOnda', 'Painéis perfurados em onda (parede)'], ['brisesSuperficie', 'Brises na superfície NURBS'], ['torreLoft', 'Torre torcida (loft NURBS)'], ['cascaLoft', 'Cobertura em casca (curva NURBS + loft)']];
+export const EXEMPLOS = [['colunata', 'Colunata em arco (pilares)'], ['torresAtrator', 'Torres com atrator (massas)'], ['muroOnda', 'Muro em onda (paredes)'], ['pergolado', 'Pergolado com ripas em onda'], ['brisesAtrator', 'Brises com atrator (parede)'], ['paineisOnda', 'Painéis perfurados em onda (parede)'], ['brisesSuperficie', 'Brises na superfície NURBS'], ['cascaPontos', 'Superfície por pontos de controle (arraste as alças)'], ['torreLoft', 'Torre torcida (loft NURBS)'], ['cascaLoft', 'Cobertura em casca (curva NURBS + loft)']];
 
 
 // ASSAR (bake): os nós BIM viram elementos do modelo, no nível do elemento paramétrico.

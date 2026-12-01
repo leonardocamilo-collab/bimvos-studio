@@ -13,6 +13,7 @@ import { Cobertura, Escada, GuardaCorpo, Cortina, Terreno, Plataforma, Subdivisa
 import { CotaNivel, Texto, Etiqueta, CotaRaio, CotaAngulo, Camera } from './ferramentasDocumentacao.js';
 import { VistaInterna, Claraboia, LinhaGuia, Escala, SuperficieNurbs, Nos, segmentosGuia, Grelha, SigaMe } from './ferramentasAuxiliares.js';
 import { cruzamentosGrelha } from './grelha.js';
+import { segmentosDoNivel, pontos3D, marcaDoEncaixe, COR_ENCAIXE, cursorSeta } from './encaixes.js';
 import { ladoMaisPerto } from './massa.js';
 import { copiar, moverElementos, moverVertical, girar, espelhar, paralela, estender, aparar, dividir, cortesNaParede, rotacao, reflexao } from './edicao.js';
 
@@ -213,32 +214,34 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
     const k = v2.dot(v2.sub(p, base), u), q = v2.add(base, v2.mul(u, Math.round(k * 100) / 100));
     return { p: q, z, tipo: 'eixo', rotulo: NOME_EIXO[trava] + ' · travado', eixo: trava, base, travado: true };
   }
-  const tela = (q) => r.naTela([q[0], q[1], z]);
-  const dpx = (q) => { const t = tela(q); return Math.hypot(t[0] - x, t[1] - y); };
+  const tela = (q, zz = z) => r.naTela([q[0], q[1], zz]);
+  const dpx = (q, zz = z) => { const t = tela(q, zz); return Math.hypot(t[0] - x, t[1] - y); };
+  const zNivel = app.nivelAtual().elevation;
   let melhor = null;
-  const prop = (q, tipo, rotulo, prio) => {
-    const d = dpx(q);
-    if (d < TOL_PX && (!melhor || prio > melhor.prio || (prio === melhor.prio && d < melhor.d))) melhor = { p: q, tipo, rotulo, d, prio };
+  const prop = (q, tipo, rotulo, prio, ref = null) => {
+    // no 3D, os pontos do modelo (com nome) ficam na cota do nível, mesmo desenhando noutro plano
+    const zz = ref && r.modo === '3d' && Math.abs(z - zNivel) > 1e-6 ? zNivel : null, d = dpx(q, zz ?? z);
+    if (d < TOL_PX && (!melhor || prio > melhor.prio || (prio === melhor.prio && d < melhor.d))) melhor = { p: q, tipo, rotulo, d, prio, ref, z3: zz ?? undefined };
   };
   const aj = app.ajudas || {};
   const nivel = app.nivelAtualId;
   const propOrig = prop;
-  const prop2 = (q, tipo, rotulo, prio) => { if (tipo === 'meio' ? aj.meio !== false : aj.pontos !== false) propOrig(q, tipo, rotulo, prio); };
+  const prop2 = (q, tipo, rotulo, prio, ref) => { if (tipo === 'meio' ? aj.meio !== false : tipo === 'intersecao' ? aj.intersecao !== false : tipo === 'perp' ? aj.perp !== false : tipo === 'centro' ? aj.centro !== false : aj.pontos !== false) propOrig(q, tipo, rotulo, prio, ref); };
   const paredes = app.modelo.paredes(nivel).filter((w) => !(opcoes.ignorar || []).includes(w.id) && app.modelo.visivel(w));
   for (const w of paredes) {
-    prop2(w.a, 'ponta', 'Ponta', 3);
-    prop2(w.b, 'ponta', 'Ponta', 3);
+    prop2(w.a, 'ponta', 'Ponta da parede', 3, `${w.id}:a`);
+    prop2(w.b, 'ponta', 'Ponta da parede', 3, `${w.id}:b`);
     const cm = caminho(w);
-    prop2(cm.P(cm.L / 2), 'meio', 'Meio', 2);
+    prop2(cm.P(cm.L / 2), 'meio', 'Meio da parede', 2, `${w.id}:m`);
   }
-  for (const s of app.modelo.elementos.filter((e) => e.cls === 'slab' && e.level === nivel && app.modelo.visivel(e))) s.pts.forEach((q) => prop2(q, 'ponta', 'Canto da laje', 3));
+  for (const s of app.modelo.elementos.filter((e) => e.cls === 'slab' && e.level === nivel && app.modelo.visivel(e))) s.pts.forEach((q, i) => prop2(q, 'ponta', 'Canto da laje', 3, `${s.id}:v${i}`));
   for (const o of app.modelo.elementos.filter((e) => e.cls === 'object' && e.level === nivel && app.modelo.visivel(e) && !(opcoes.ignorar || []).includes(e.id))) {
     const g = app.geos.get(o.id);
     if (g && g.pegada) g.pegada.forEach((q) => prop2(q, 'ponta', 'Canto do objeto', 2));
   }
-  for (const f of app.modelo.elementos.filter((e) => e.cls === 'mass' && e.level === nivel && app.modelo.visivel(e))) f.pts.forEach((q) => prop2(q, 'ponta', 'Canto da forma', 3));
-  for (const c of app.modelo.elementos.filter((e) => e.cls === 'column' && e.level === nivel && app.modelo.visivel(e) && !(opcoes.ignorar || []).includes(e.id))) prop2(c.p, 'ponta', 'Centro do pilar', 3);
-  for (const b of app.modelo.elementos.filter((e) => e.cls === 'beam' && e.level === nivel && app.modelo.visivel(e))) { prop2(b.a, 'ponta', 'Ponta da viga', 3); prop2(b.b, 'ponta', 'Ponta da viga', 3); }
+  for (const f of app.modelo.elementos.filter((e) => e.cls === 'mass' && e.level === nivel && app.modelo.visivel(e))) f.pts.forEach((q, i) => prop2(q, 'ponta', 'Canto da forma', 3, `${f.id}:v${i}`));
+  for (const c of app.modelo.elementos.filter((e) => e.cls === 'column' && e.level === nivel && app.modelo.visivel(e) && !(opcoes.ignorar || []).includes(e.id))) prop2(c.p, 'centro', 'Centro do pilar', 3, `${c.id}:p`);
+  for (const b of app.modelo.elementos.filter((e) => e.cls === 'beam' && e.level === nivel && app.modelo.visivel(e))) { prop2(b.a, 'ponta', 'Ponta da viga', 3, `${b.id}:a`); prop2(b.b, 'ponta', 'Ponta da viga', 3, `${b.id}:b`); }
   for (const o of app.modelo.elementos.filter((e) => e.cls === 'opening')) {
     const w = app.modelo.el(o.wall);
     if (!w || w.level !== nivel || !app.modelo.visivel(w)) continue;
@@ -262,11 +265,43 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
   const ucs = app.modelo.doc.workAxes || { origin: [0, 0], angle: 0 };
   prop2(ucs.origin, 'ponta', 'Origem do eixo', 2);
   if (opcoes.extra) opcoes.extra.forEach((q) => prop2(q, 'ponta', 'Ponto', 3));
+  // pontos especiais (0.15): cantos das faces, interseções, centros, meio de toda aresta, perpendicular ao ponto base
+  const ign = new Set(opcoes.ignorar || []), S = segmentosDoNivel(app.modelo, app.geos, nivel);
+  for (const c of S.cantos) prop2(c.p, 'ponta', c.nome, 3);
+  for (const c of S.inter) prop2(c.p, 'intersecao', 'Interseção', 3);
+  for (const c of S.centros) prop2(c.p, 'centro', c.nome, 2);
+  for (const s of S.segs) {
+    if (ign.has(s.id)) continue;
+    if (!s.arco && !s.eixo) prop2(v2.lerp(s.a, s.b, 0.5), 'meio', `Meio da ${s.nome}`, 2);
+    if (base && !s.arco) { const ab = v2.sub(s.b, s.a), l2 = v2.dot(ab, ab), tt = l2 > 1e-9 ? v2.dot(v2.sub(base, s.a), ab) / l2 : -1; if (tt > 0.002 && tt < 0.998 && v2.dist(base, v2.add(s.a, v2.mul(ab, tt))) > 0.02) prop2(v2.add(s.a, v2.mul(ab, tt)), 'perp', `Perpendicular à ${s.nome}`, 2); }
+  }
+  // no 3D: vértices e meio das arestas das malhas, no ar (topo da parede, quina da laje, cumeeira), só os que se veem
+  if (r.modo === '3d' && aj.pontos !== false && !opcoes.semAr) {
+    const P3 = pontos3D(app.modelo, app.geos), { VP } = r.matrizes(), W = r.W, H = r.H, cands = [];
+    const tela3 = (v) => { const w = VP[3] * v[0] + VP[7] * v[1] + VP[11] * v[2] + VP[15]; if (w <= 1e-6) return null; return [((VP[0] * v[0] + VP[4] * v[1] + VP[8] * v[2] + VP[12]) / w + 1) / 2 * W, (1 - (VP[1] * v[0] + VP[5] * v[1] + VP[9] * v[2] + VP[13]) / w) / 2 * H]; };
+    for (const [lista, tipo, prio] of [[P3.v, 'vertice', 3], [aj.meio !== false ? P3.m : [], 'meio', 2]]) for (const v of lista) { const s = tela3(v); if (!s) continue; const d = Math.hypot(s[0] - x, s[1] - y); if (d < TOL_PX) cands.push({ v, d, tipo, prio }); }
+    cands.sort((a, b) => b.prio - a.prio || a.d - b.d);
+    if (cands.length && (!melhor || cands[0].prio > melhor.prio || (cands[0].prio === melhor.prio && cands[0].d < melhor.d - 2))) {
+      const R = r.raio(x, y), id = r.escolher(x, y), malha = id && app.geos.get(id)?.solid, hit = malha && acertarMalha(app, x, y, malha);
+      for (const c of cands.slice(0, 4)) {
+        const tv = (c.v[0] - R.o[0]) * R.d[0] + (c.v[1] - R.o[1]) * R.d[1] + (c.v[2] - R.o[2]) * R.d[2];
+        if (hit && tv > hit.t + 0.25) continue; // atrás da face que o mouse vê
+        melhor = { p: [c.v[0], c.v[1]], z3: c.v[2], tipo: c.tipo, rotulo: c.tipo === 'vertice' ? 'Vértice' : 'Meio da aresta', d: c.d, prio: c.prio }; break;
+      }
+    }
+  }
   if (!melhor && aj.naParede !== false) {
     for (const w of paredes) {
       const pr = projetar(w, p);
       const d = dpx(pr.ponto);
       if (d < TOL_PX * 0.8 && (!melhor || d < melhor.d)) melhor = { p: pr.ponto, tipo: 'naParede', rotulo: 'Na parede', d, prio: 1, parede: w.id };
+    }
+  }
+  if (!melhor && aj.naParede !== false) {
+    for (const s of S.segs) {
+      if (s.nome === 'eixo da parede' || ign.has(s.id)) continue;
+      const q = closestOnSegment(p, s.a, s.b).p, d = dpx(q);
+      if (d < TOL_PX * 0.7 && (!melhor || d < melhor.d)) melhor = { p: q, tipo: 'aresta', rotulo: `Na ${s.nome}`, d, prio: 1 };
     }
   }
   if (!melhor && aj.naParede !== false) {
@@ -306,7 +341,7 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
     const rx = Math.round(lx * 100) / 100, ry = Math.round(ly * 100) / 100;
     p = [o[0] + rx * c - ry * sn, o[1] + rx * sn + ry * c];
   }
-  return { p, z, tipo: melhor?.tipo || (eixo ? 'eixo' : 'livre'), rotulo: melhor?.rotulo || (eixo ? NOME_EIXO[eixo] : ''), eixo, base, parede: melhor?.parede, guia: melhor?.guia };
+  return { p, z: melhor?.z3 ?? z, tipo: melhor?.tipo || (eixo ? 'eixo' : 'livre'), rotulo: melhor?.rotulo || (eixo ? NOME_EIXO[eixo] : ''), eixo, base, parede: melhor?.parede, guia: melhor?.guia, ref: melhor?.ref || null, noAr: melhor?.z3 != null };
 }
 
 export const L3 = (p, z) => [p[0], p[1], z + 0.01];
@@ -317,7 +352,7 @@ export function marcarEncaixe(app, e) {
   if (!e) return segs;
   app.ultimoEncaixe = e;
   const k = tamanhoCruz(app);
-  segs.push({ segs: cruz(e.p, e.z, k), cor: e.tipo === 'ponta' ? [0.1, 0.55, 0.15, 1] : e.tipo === 'meio' ? [0.1, 0.45, 0.85, 1] : e.tipo === 'naParede' ? [0.85, 0.35, 0.1, 1] : [0.2, 0.2, 0.22, 0.8] });
+  segs.push({ segs: COR_ENCAIXE[e.tipo] ? marcaDoEncaixe(e.tipo, e.p, e.z, k * 0.75) : cruz(e.p, e.z, k), cor: COR_ENCAIXE[e.tipo] || [0.2, 0.2, 0.22, 0.8] });
   if (e.guia) segs.push({ segs: [[L3(e.guia, e.z), L3(e.p, e.z)]], cor: COR.guia });
   // eixo inferido ou travado: a reta inteira, fininha, na cor do eixo
   if (e.eixo && e.base) {
@@ -364,8 +399,9 @@ class Selecionar {
     }
     const al = this.alcas().find((h) => { const t = app.renderer.naTela([h.p[0], h.p[1], app.nivelAtual().elevation]); return Math.hypot(t[0] - ev.x, t[1] - ev.y) < 10; });
     this.alca = al || null;
-    app.canvas.style.cursor = al ? 'grab' : '';
-    if (!al) app.hover(app.renderer.escolher(ev.x, ev.y));
+    let sob = null;
+    if (!al) { sob = app.renderer.escolher(ev.x, ev.y); app.hover(sob); }
+    if (!app.arrastoAlca) app.canvas.style.cursor = al ? 'grab' : cursorSeta(!!sob); // seta com ✓ sobre um elemento (ArchiCAD)
     this.mostrarAlcas();
   }
   mostrarAlcas() {

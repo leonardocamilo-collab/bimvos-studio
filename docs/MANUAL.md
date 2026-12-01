@@ -600,6 +600,32 @@ Em Informações: **Conteúdo** (automático, tipo, **composição da parede** �
 
 Com um corte aberto, as ferramentas **Etiqueta** e **Texto** desenham no corte. O rótulo lê o elemento clicado (composição da parede, material, tipo) e a ponta fica no ponto clicado. Vão para o PDF e o DXF do corte e não aparecem na planta.
 
+## 24. PONTOS DE ENCAIXE E CURSOR INTELIGENTE (0.15)
+
+O cursor mostra o que está debaixo dele, como no ArchiCAD, e um rótulo diz o nome:
+
+| Cursor | Encaixe |
+|---|---|
+| "Mercedes" (três traços) | ponta, canto da face, vértice no 3D |
+| ✓ | na aresta (borda da laje, face da parede) |
+| ✓ grosso | no elemento (na parede) |
+| triângulo | meio de qualquer aresta |
+| X | interseção de eixos e arestas |
+| ⊥ | perpendicular a partir do ponto anterior |
+| círculo | centro do arco ou do pilar |
+| seta colorida | travado num eixo (vermelho, verde, azul) |
+
+- No **3D**, os vértices das peças encaixam no ar: o topo da parede, a quina da laje, a cumeeira. Só os que se veem.
+- **Vista → Ajudas** liga e desliga cada tipo (interseção, perpendicular, centro, meio, arestas).
+- A **Seta** ganha o ✓ quando está sobre um elemento: clicar seleciona.
+
+## 25. PONTOS DE CONTROLE NA PROGRAMAÇÃO VISUAL (0.15)
+
+- Com o editor de nós aberto, os nós **Ponto** e **Pontos de controle** mostram **alças** verdes no modelo. Arraste uma alça: os encaixes valem (ponta, meio, interseção, vértice no ar), ↑ sobe pelo eixo azul, e tudo o que depende do ponto (curvas, loft, pilares, brises) muda ao vivo. Ctrl Z desfaz.
+- Solte a alça num ponto de um elemento (ponta ou meio de parede, centro de pilar, vértice de laje) e o ponto fica **preso** (alça preta e redonda): mudou a parede, a superfície acompanha. No nó, "soltar" desfaz a ligação.
+- **Pontos do elemento**: os pontos e o contorno de um elemento do modelo, para usar nos fios.
+- Exemplo **Superfície por pontos de controle**: oito alças controlam duas curvas NURBS e o loft entre elas.
+
 ## LICENÇAS EDUCACIONAIS
 
 Ajuda → Licenças educacionais.
