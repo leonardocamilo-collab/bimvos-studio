@@ -112,7 +112,7 @@ export const MENUS = [
     ['at:mvo', 'Opções de vista do modelo…'], ['at:sobre', 'Sobreposição gráfica…'], ['at:canetas', 'Canetas & cores…'], '-',
     ['estilo:cores', 'Estilo do 3D: sombreado com cores'], ['estilo:branco', 'Estilo do 3D: maquete branca'], ['estilo:linhas', 'Estilo do 3D: linhas ocultas'], ['campoVisao', 'Campo de visão (distância focal)…', 'Shift rolagem'], '-',
     ['fundo:branco', 'Fundo do 3D: branco'], ['fundo:ceu', 'Fundo do 3D: céu suave'], ['fundo:cinza', 'Fundo do 3D: cinza claro'], ['fundo:escuro', 'Fundo do 3D: escuro'], ['fundo:cor', 'Fundo do 3D: outra cor…'], '-',
-    ['sol', 'Estudo de sol e sombras'], ['aberturas', 'Abrir e fechar portas e janelas…'], ['analiseSolar', 'Análise solar: radiação, carta solar e ventos…', 'Alt R'], ['salvarVista', 'Salvar a vista atual', 'Alt F7'],
+    ['sol', 'Sombras (sol pela data e hora)', 'Shift S'], ['aberturas', 'Abrir e fechar portas e janelas…'], ['analiseSolar', 'Análise solar: radiação, carta solar e ventos…', 'Alt R'], ['salvarVista', 'Salvar a vista atual', 'Alt F7'],
   ] },
   { id: 'modelagem', nome: 'Modelagem', itens: [
     ...ferramentasDe('modelagem'), '-', ...ferramentasDe('livre'), '-', ...ferramentasDe('sitio'), ['importarTerreno', 'Importar terreno (CSV, TXT, DXF)…'], ['loteRumos', 'Lote por rumos e distâncias…'], '-',

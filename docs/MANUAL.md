@@ -691,6 +691,15 @@ Depois de conectado, peça em português: "crie uma casa de 8 × 10 m com laje e
   - "padrão" volta a cor ao normal.
 - **Fundo do 3D:** Vista → Fundo do 3D (branco, céu, cinza, escuro ou outra cor).
 
+## 31. FACES E SOMBRAS (0.18.1)
+
+- **Selecionar uma face:**
+  - Dentro da parede (duplo clique nela) ou de um grupo em edição, clique na face.
+  - Fora deles, clique no elemento e clique de novo para pegar a face.
+  - A face fica em azul pontilhado. O painel mostra a área, a orientação e a cota. Shift soma; Esc limpa.
+- **Empurrar/Puxar:** a face que vai ser puxada aparece em azul claro sob o cursor.
+- **Sombras:** Vista → Sombras (Shift S), ou o sol na barra de baixo. Escolha a data e a hora; o ▶ anima o dia.
+
 ## LICENÇAS EDUCACIONAIS
 
 Ajuda → Licenças educacionais.

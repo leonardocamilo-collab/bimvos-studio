@@ -36,6 +36,7 @@ import { montarBandeja, desenharBandeja } from './ui/bandeja.js';
 import { OPCOES06, FERR06, painelFerramenta06, painelElemento06, ligar06 } from './ui/paineis06.js';
 import { desenharInfobox } from './ui/infobox.js';
 import { desenhoAnotacao, FAMILIA_FONTE } from './anotacoes.js';
+import { orientacao } from './faces.js';
 // estilo CSS do texto das anotações (fonte, negrito, itálico, cor e máscara)
 const cssTexto = (s) => !s ? '' : `${s.fonte ? `font-family:${FAMILIA_FONTE[s.fonte]};` : ''}${s.negrito ? 'font-weight:700;' : ''}${s.italico ? 'font-style:italic;' : ''}${s.cor ? `color:${s.cor};` : ''}${s.mascara ? 'background:#fff;padding:0 .15em;text-shadow:none;' : ''}`;
 import { simboloCamera } from './ferramentasDocumentacao.js';
@@ -148,6 +149,7 @@ class App {
     for (const id of [...this.selecao]) if (!ids.has(id)) this.selecao.delete(id);
     if (!this.modelo.doc.levels.some((l) => l.id === this.nivelAtualId)) this.nivelAtualId = this.modelo.doc.levels[0].id;
     this.geos = construirTudo(this.modelo);
+    if (this._facesSel?.length || this.faceHover) { this._facesSel = []; this.faceHover = null; this.renderer.faces = []; this.renderer.linhasFace = []; } // a geometria mudou: as faces antigas não valem mais
     this.renderer.definirCena(this.itensCena());
     this.renderer.ucs = this.modelo.doc.workAxes;
     if (this.renderer.sol.ativo) this.atualizarSol();
@@ -305,6 +307,7 @@ class App {
   // ---------- estudo de sol ----------
   ligarSol(ligar) {
     this.renderer.sol.ativo = ligar;
+    try { localStorage.setItem('bimvos-studio:sombras', ligar ? '1' : ''); } catch { /* sem armazenamento */ }
     $('#painelSol').hidden = !ligar;
     $('#bSol').classList.toggle('ativo', ligar);
     if (ligar && this.renderer.modo !== '3d') this.modo('3d');
@@ -564,7 +567,7 @@ class App {
   editarParede(id) {
     const w = this.modelo.el(id); if (!w || w.cls !== 'wall') return;
     if (this.editando) this.sairGrupo(false);
-    this.paredeEdicao = id; this.selecao.clear(); this.marcarSelecao(); this.aplicarVisibilidade(); this.renderer.precisa = true;
+    this.paredeEdicao = id; this.facesSel = []; this.faceHover = null; this.mostrarFaces(); this.selecao.clear(); this.marcarSelecao(); this.aplicarVisibilidade(); this.renderer.precisa = true;
     if (this.renderer.modo !== '3d') this.modo('3d');
     const b = $('#editandoGrupo'); b.hidden = false;
     b.innerHTML = `Editando a parede <b>${esc(w.name || w.id)}</b> · <button data-ep="retFace">Retângulo na face <kbd>R</kbd></button><button data-ep="empurrar">Empurrar/Puxar <kbd>U</kbd></button><button data-ep="chanfro">Chanfrar quina</button><button data-ep="sair">Sair <kbd>Esc</kbd></button>`;
@@ -575,7 +578,7 @@ class App {
   }
   sairParede() {
     const id = this.paredeEdicao; if (!id) return;
-    this.paredeEdicao = null; $('#editandoGrupo').hidden = true; this.aplicarVisibilidade(); this.renderer.precisa = true;
+    this.paredeEdicao = null; this.facesSel = []; this.faceHover = null; this.mostrarFaces(); $('#editandoGrupo').hidden = true; this.aplicarVisibilidade(); this.renderer.precisa = true;
     if (this.ferramentas.nomeAtual !== 'selecionar') this.ferramentas.usar('selecionar');
     this.selecao = new Set([id]); this.marcarSelecao(); this.ui.atualizar();
   }
@@ -592,7 +595,7 @@ class App {
   // paredes e lajes ganham cor; porta/janela selecionada ganha um contorno próprio
   marcarSelecao() {
     const ids = new Set([...this.selecao].filter((id) => this.modelo.el(id)?.cls !== 'opening'));
-    this.renderer.marcar(ids, this.hoverId);
+    this.renderer.marcar(ids, this.hoverId === this.paredeEdicao ? null : this.hoverId); // na parede em edição o realce é da face, não do elemento
     const segs = [];
     for (const a of this.aberturasNaTela || []) {
       if (!this.selecao.has(a.id)) continue;
@@ -607,6 +610,34 @@ class App {
     }
     this.renderer.destaque = segs.length ? [{ segs, cor: [0.42, 0.66, 0.0, 1] }] : [];
     this.pedirDesenho();
+  }
+
+  // ---------- faces (SketchUp): selecionadas em azul pontilhado; a face sob o cursor, azul claro ----------
+  get facesSel() { return (this._facesSel ||= []); }
+  set facesSel(v) { this._facesSel = v; }
+  mostrarFaces() {
+    const r = this.renderer, fs = [], ls = [];
+    for (const f of this.facesSel) { fs.push({ pos: f.tris, cor: [0.16, 0.42, 0.95, 0.20], pont: true }); ls.push(...f.bordas); }
+    const h = this.faceHover;
+    if (h && !this.facesSel.some((f) => f.id === h.id && f.chave === h.chave)) { fs.push({ pos: h.tris, cor: [0.16, 0.42, 0.95, 0.12], pont: false }); r.linhasFace = [{ segs: ls, cor: [0.10, 0.36, 0.92, 1] }, { segs: h.bordas, cor: [0.16, 0.45, 0.95, 0.85] }]; }
+    else r.linhasFace = ls.length ? [{ segs: ls, cor: [0.10, 0.36, 0.92, 1] }] : [];
+    r.faces = fs; this.pedirDesenho();
+  }
+  definirFaceHover(f) { const k = f ? f.id + f.chave : null; if (k === (this.faceHover ? this.faceHover.id + this.faceHover.chave : null)) return; this.faceHover = f; this.mostrarFaces(); }
+  selecionarFace(f, somar = false) {
+    if (!f) { if (this.facesSel.length) { this.facesSel = []; this.mostrarFaces(); this.ui.atualizar(); } return; }
+    const i = this.facesSel.findIndex((x) => x.id === f.id && x.chave === f.chave);
+    if (somar) { if (i >= 0) this.facesSel.splice(i, 1); else this.facesSel.push(f); } else this.facesSel = [f];
+    this.mostrarFaces(); this.ui.atualizar();
+  }
+  painelFaces() {
+    const fs = this.facesSel, m = this.modelo, el = m.el(fs[0].id), area = fs.reduce((s, f) => s + f.area, 0);
+    const nome = el ? (CLASSES[el.cls]?.nome || el.cls) + ' ' + (el.name || el.id) : '';
+    return `<h2>${fs.length === 1 ? 'Face' : fs.length + ' faces'}</h2><p class="sub">${esc(nome)}</p>` +
+      leitura('Área', `${fmt(area)} m²`) +
+      (fs.length === 1 ? leitura('Orientação', orientacao(fs[0].n, m.doc.project?.norte || 0)) + leitura('Cota do ponto', `${fmt(fs[0].p[2])} m`) : '') +
+      '<p class="sub">Clique em outra face para trocar · Shift soma · Esc ou clique no vazio limpa</p>' +
+      '<div class="linha-acoes"><button class="botao primario" data-face="empurrar">Empurrar/Puxar <kbd>U</kbd></button>' + (el?.cls === 'wall' && !this.paredeEdicao ? '<button class="botao" data-face="editar">Entrar na parede</button>' : '') + '<button class="botao" data-face="limpar">Limpar</button></div>';
   }
 
   hover(id) {
@@ -934,6 +965,7 @@ class App {
     };
     cv.addEventListener('pointerup', fim);
     cv.addEventListener('pointercancel', fim);
+    cv.addEventListener('pointerleave', () => this.definirFaceHover(null)); // a face sob o cursor some quando o mouse sai da vista
     cv.addEventListener('dblclick', (ev) => {
       const f = this.ferramentas.atual;
       if (this.ferramentas.nomeAtual === 'selecionar' && f.laco) { f.laco.pop(); f.fecharLaco(); return; } // fecha o polígono de seleção
@@ -1538,7 +1570,7 @@ class UI {
       };
     });
   }
-  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.18<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
+  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.18.1<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
 
   // editor de atalhos: qualquer comando, gravar a tecla pressionando-a; exportar e importar
   dialogoAtalhos(filtro = '') {
@@ -1748,7 +1780,8 @@ class UI {
     const f = app.ferramentas?.nomeAtual;
     let h = '';
     const gSel = app.grupoDaSelecao();
-    if (gSel) h = this.painelGrupo(gSel);
+    if (app.facesSel.length) h = app.painelFaces();
+    else if (gSel) h = this.painelGrupo(gSel);
     else if (sel.length === 1) h = this.painelElemento(sel[0]);
     else if (sel.length > 1) {
       h = `<h2>${sel.length} elementos</h2><p class="sub">${[...new Set(sel.map((e) => CLASSES[e.cls].nome))].join(', ')}</p>`;
@@ -1806,6 +1839,7 @@ class UI {
     if (!h) h = '<p class="nada-sel">Nada selecionado.<br>Escolha uma ferramenta ou clique num elemento para ver as informações dele.</p>';
     if (sel.length === 1) h += htmlPropriedades(m, sel[0]);
     box.innerHTML = h;
+    if (app.facesSel.length) { box.querySelectorAll('[data-face]').forEach((b) => (b.onclick = () => { const k = b.dataset.face, f0 = app.facesSel[0]; if (k === 'limpar') app.selecionarFace(null); else if (k === 'editar') { app.selecionarFace(null); app.editarParede(f0.id); } else app.ferramentas.usar('empurrar'); })); return; }
     if (h.startsWith('<p class="nada-sel"')) return;
     this.ligarInspetor(sel, f);
     if (sel.length === 1) ligarPropriedades(app, box, sel[0]);

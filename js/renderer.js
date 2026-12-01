@@ -20,9 +20,9 @@ float sombra(vec3 n){
   vec4 lp = uLuzVP * vec4(vPos + n * 0.02, 1.0);
   vec3 q = lp.xyz / lp.w * 0.5 + 0.5;
   if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0 || q.z > 1.0) return 1.0;
-  float b = 0.0015, s = 0.0;
-  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) s += texture(uSombra, vec3(q.xy + vec2(i, j) * uTexel, q.z - b));
-  return s / 9.0;
+  float b = 0.0012, s = 0.0;
+  for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) s += texture(uSombra, vec3(q.xy + vec2(i, j) * uTexel * 0.9, q.z - b));
+  return s / 25.0;
 }
 void main(){
   if (dot(uPlano.xyz, vPos) > uPlano.w) discard;
@@ -32,13 +32,16 @@ void main(){
   // luz de estúdio (como o sombreado do ArchiCAD e do Revit): céu e chão no ambiente, uma luz principal
   // quente e uma de preenchimento fria — as fachadas ficam com tons diferentes e as quinas se leem
   vec3 l1 = normalize(vec3(-0.45, -0.6, 0.85)), l2 = normalize(vec3(0.6, 0.35, 0.45));
-  vec3 ceu = vec3(0.80, 0.85, 0.93), chao = vec3(0.66, 0.62, 0.56);
+  // as cores do material ficam fiéis (o branco continua branco, como no SketchUp): a face de costas para a luz
+  // cai para ~0,82, a de frente chega a ~1,04 — as fachadas se distinguem sem acinzentar
+  vec3 ceu = vec3(1.0, 1.0, 1.03), chao = vec3(0.93, 0.91, 0.88);
   vec3 amb = mix(chao, ceu, n.z * 0.5 + 0.5);
-  vec3 luz = amb * 0.56 + vec3(1.0, 0.97, 0.90) * 0.56 * max(dot(n, l1), 0.0) + vec3(0.84, 0.90, 1.0) * 0.17 * max(dot(n, l2), 0.0);
+  vec3 luz = amb * 0.82 + vec3(1.0, 0.98, 0.94) * 0.22 * max(dot(n, l1), 0.0) + vec3(0.90, 0.94, 1.0) * 0.06 * max(dot(n, l2), 0.0);
   if (uSol > 0.5) {
+    // sombras do sol: a parte na sombra fica com a luz do céu (azulada, ~0,70); ao sol, até ~1,08
     float lam = max(dot(n, uSolDir), 0.0);
     float s = lam > 0.0 ? sombra(n) : 0.0;
-    luz = amb * 0.62 + vec3(1.0, 0.96, 0.88) * 0.62 * pow(lam, 0.7) * s;
+    luz = amb * vec3(0.68, 0.70, 0.75) + vec3(1.0, 0.95, 0.86) * 0.40 * pow(lam, 0.8) * s;
   }
   vec3 base = uCor.rgb;
   if (uEstilo > 1.5) { base = vec3(0.985); luz = mix(vec3(1.0), luz, 0.18); } // linhas ocultas: papel branco, quase sem sombra
@@ -46,7 +49,7 @@ void main(){
   vec3 c = base * luz;
   // névoa leve da distância (profundidade aérea), só no 3D
   if (uNevoa > 0.0) { float f = clamp((length(vPos - uOlho) - uNevoa) / (uNevoa * 5.0), 0.0, 0.35); c = mix(c, uNevoaCor, f); }
-  c = mix(c, uSelCor, uSel * 0.35);
+  c = mix(c, uSelCor, uSel * 0.22);
   cor = vec4(c, uCor.a);
 }`;
 
@@ -64,6 +67,18 @@ void main(){
   float a = uCor.a;
   if (uFadeR > 0.0) { float r = length(vPos.xy - uFade.xy); a *= clamp(1.0 - r / uFadeR, 0.0, 1.0); }
   cor = vec4(uCor.rgb, a);
+}`;
+
+// faces selecionadas (SketchUp): pontilhado azul por cima da face
+const FSFACE = `#version 300 es
+precision highp float;
+in vec3 vPos; uniform vec4 uCor; uniform vec4 uPlano; uniform float uPont;
+out vec4 cor;
+void main(){
+  if (dot(uPlano.xyz, vPos) > uPlano.w + 0.0005) discard;
+  vec2 f = mod(floor(gl_FragCoord.xy), 4.0);
+  if (uPont > 0.5 && f.x < 1.0 && f.y < 1.0) { cor = vec4(uCor.rgb * 0.75, 0.95); return; }
+  cor = uCor;
 }`;
 
 const FSPICK = `#version 300 es
@@ -99,6 +114,9 @@ export class Renderer {
     this.gl = gl;
     this.prog = compilar(gl, VS, FS);
     this.progL = compilar(gl, VSL, FSL);
+    this.progF = compilar(gl, VSL, FSFACE);
+    this.faces = []; // faces selecionadas e a face sob o cursor: { pos, cor, pont }
+    this.linhasFace = [];
     this.progP = compilar(gl, VS, FSPICK);
     // análise solar: cor por vértice (vai no atributo da normal), sem luz, como as legendas do Ladybug
     this.progA = compilar(gl, `#version 300 es
@@ -521,6 +539,22 @@ void main(){}`);
     }
     gl.depthMask(true);
 
+    // faces selecionadas / sob o cursor
+    if (this.faces.length && !planta) {
+      const F = this.progF; gl.useProgram(F.p);
+      gl.uniformMatrix4fv(F.u.uVP, false, VP); gl.uniform4fv(F.u.uPlano, pl.v);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -2);
+      gl.bindVertexArray(this.vaoLinhas);
+      for (const f of this.faces) {
+        gl.uniform4f(F.u.uCor, ...f.cor); gl.uniform1f(F.u.uPont, f.pont ? 1 : 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.bufTemp); gl.bufferData(gl.ARRAY_BUFFER, f.pos, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, f.pos.length / 3);
+      }
+      gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.depthFunc(gl.LESS);
+    }
+
     // planta: símbolos (giro das portas) e prévia das ferramentas
     gl.useProgram(L.p);
     gl.uniform4fv(L.u.uPlano, [0, 0, 1, 1e9]);
@@ -596,7 +630,7 @@ void main(){}`);
   _temporarios(VP) {
     const gl = this.gl;
     const L = this.progL;
-    const t = { linhas: [...(this.modo === 'planta' ? this.fixasPlanta : []), ...this.temp.linhas, ...this.destaque, ...(this.modo === 'corte' ? this.fixas3d : [])] };
+    const t = { linhas: [...(this.modo === 'planta' ? this.fixasPlanta : []), ...(this.modo !== 'planta' ? this.linhasFace : []), ...this.temp.linhas, ...this.destaque, ...(this.modo === 'corte' ? this.fixas3d : [])] };
     if (!t.linhas.length) return;
     gl.disable(gl.DEPTH_TEST);
     gl.uniformMatrix4fv(L.u.uVP, false, VP);

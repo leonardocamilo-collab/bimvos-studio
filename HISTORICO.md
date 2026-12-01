@@ -2,6 +2,23 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.18.1 · 01/12/2026 · Faces como no SketchUp, cores mais fiéis e sombras
+
+Pedido do Leonardo: não conseguia selecionar faces; a parede em edição ficava acinzentada e esverdeada; pediu sombras como nos outros programas.
+
+- **Faces (SketchUp):**
+  - A face é o triângulo clicado mais os triângulos coplanares ligados a ele. Duas faces separadas no mesmo plano continuam separadas. Código: `js/faces.js`.
+  - Selecionada, a face fica em azul pontilhado, com a borda azul. Sob o cursor, fica em azul claro.
+  - O painel mostra a área, a orientação (norte, sul…, topo, base, inclinação) e a cota, com os botões Empurrar/Puxar e Entrar na parede.
+  - Dentro da parede (duplo clique) ou de um grupo em edição, o clique da Seta pega a face. Fora deles, o primeiro clique pega o elemento e o segundo, a face. Shift soma faces; Esc limpa.
+  - No Empurrar/Puxar, a face que vai ser puxada aparece sob o cursor: a face clicada nas formas e na parede em edição, o topo nas paredes e lajes.
+- **Cores:**
+  - A parede em edição não ganha mais o tom verde da seleção: só a face fica realçada.
+  - A luz deixa o branco branco: a face de costas cai para cerca de 0,82, a de frente chega a cerca de 1,04.
+  - O tom da seleção ficou mais leve.
+- **Sombras:** Vista → Sombras (Shift S) liga o sol pela data e pela hora do local do projeto (o estudo de sol). A sombra ficou mais macia (PCF 5 × 5). Na sombra, a face fica com a luz azulada do céu; ao sol, fica quente.
+- Teste novo: `test/v018b.test.js`.
+
 ## 0.18.0 · 01/12/2026 · Empurrar até um ponto, métodos de geometria e de seleção, rótulos editáveis, fundo branco
 
 Pedido do Leonardo, testando a 0.17: o Empurrar/Puxar não pegava o ponto como no SketchUp; faltavam os métodos de geometria e os de seleção (as cotas da vista não se selecionavam); o fundo do 3D estava azulado; os rótulos precisavam de edição (tamanho, fonte, linha de chamada).

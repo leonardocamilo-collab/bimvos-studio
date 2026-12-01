@@ -15,6 +15,7 @@ import { VistaInterna, Claraboia, LinhaGuia, Escala, SuperficieNurbs, Nos, segme
 import { cruzamentosGrelha } from './grelha.js';
 import { segmentosDoNivel, pontos3D, marcaDoEncaixe, COR_ENCAIXE, cursorSeta } from './encaixes.js';
 import { segmentosNaTela, selecionarPorRetangulo, selecionarPorPoligono } from './selecaoArea.js';
+import { faceNoPonto } from './faces.js';
 import { ladoMaisPerto } from './massa.js';
 import { copiar, moverElementos, moverVertical, girar, espelhar, paralela, estender, aparar, dividir, cortesNaParede, rotacao, reflexao } from './edicao.js';
 
@@ -69,9 +70,26 @@ export function acertarMalha(app, x, y, malha) {
     const tt = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) * id;
     if (tt <= 1e-6 || (melhor && tt >= melhor.t)) continue;
     const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], ln = Math.hypot(...n) || 1;
-    melhor = { t: tt, p: [o[0] + d[0] * tt, o[1] + d[1] * tt, o[2] + d[2] * tt], n: n.map((c) => c / ln) };
+    melhor = { t: tt, i, p: [o[0] + d[0] * tt, o[1] + d[1] * tt, o[2] + d[2] * tt], n: n.map((c) => c / ln) };
   }
   return melhor;
+}
+
+// a face do elemento sob o cursor (3D): o triângulo clicado e os coplanares ligados a ele
+export function faceDoCursor(app, ev, id) {
+  if (!id || app.renderer.modo !== '3d') return null;
+  const g = app.geos.get(id), h = g?.solid && acertarMalha(app, ev.x, ev.y, g.solid);
+  const f = h && faceNoPonto(g.solid, h);
+  return f ? { ...f, id } : null;
+}
+// a Seta escolhe faces (como no SketchUp) dentro da parede ou do grupo em edição e num elemento já selecionado
+function modoFace(app, id) {
+  if (!id || app.renderer.modo !== '3d') return false;
+  const el = app.modelo.el(id); if (!el || el.cls === 'opening') return false;
+  if (app.paredeEdicao) return id === app.paredeEdicao;
+  if (app.editando) return el.grupo === app.editando;
+  // fora da edição: o primeiro clique pega o elemento; o segundo, no elemento já selecionado, pega a face
+  return (app.selecao.size === 1 && app.selecao.has(id)) || app.facesSel.some((f) => f.id === id);
 }
 
 // ---------- retângulo na face da parede (dentro da edição da parede) ----------
@@ -370,7 +388,7 @@ class Selecionar {
   ativar() { this.laco = null; this.caixa = null; this.dicaSel(); }
   dicaSel() { this.app.dica(this.metodoSel === 'poligono' ? 'Polígono: clique os cantos do laço · Enter ou duplo clique fecha · seleciona o que fica dentro · Esc cancela' : 'Clique para selecionar · Shift soma · arraste no vazio: para a direita pega o que fica dentro, para a esquerda o que toca · Delete apaga'); }
   metodo(k) { this.metodoSel = k; this.laco = null; this.caixa = null; this.desenharArea(); this.dicaSel(); this.app.ui?.ferramentaMudou?.('selecionar'); }
-  desativar() { this.laco = null; this.caixa = null; this.desenharArea(); }
+  desativar() { this.laco = null; this.caixa = null; this.desenharArea(); this.app.definirFaceHover(null); }
   // retângulo ou laço desenhado sobre a vista
   desenharArea(cursor = null) {
     let s = document.querySelector('#selArea');
@@ -428,7 +446,7 @@ class Selecionar {
     const al = this.alcas().find((h) => { const t = app.renderer.naTela([h.p[0], h.p[1], app.nivelAtual().elevation]); return Math.hypot(t[0] - ev.x, t[1] - ev.y) < 10; });
     this.alca = al || null;
     let sob = null;
-    if (!al) { sob = app.renderer.escolher(ev.x, ev.y); app.hover(sob); }
+    if (!al) { sob = app.renderer.escolher(ev.x, ev.y); const mf = modoFace(app, sob); app.hover(mf && (app.paredeEdicao || app.editando) ? null : sob); app.definirFaceHover(mf ? faceDoCursor(app, ev, sob) : null); }
     if (!app.arrastoAlca) app.canvas.style.cursor = al ? 'grab' : cursorSeta(!!sob); // seta com ✓ sobre um elemento (ArchiCAD)
     this.mostrarAlcas();
   }
@@ -478,6 +496,12 @@ class Selecionar {
     const linha = this.linhaPerto(ev);
     if (linha) { this.app.ultimoClique = null; this.app.selecionar(linha, ev.shiftKey); this.mostrarAlcas(); return false; }
     const id = this.app.renderer.escolher(ev.x, ev.y);
+    // faces (SketchUp): na parede/grupo em edição, nas formas e no elemento já selecionado, o clique pega a face
+    if (modoFace(this.app, id) && !(ev.shiftKey && !this.app.facesSel.length)) {
+      const f = faceDoCursor(this.app, ev, id);
+      if (f) { this.app.selecionarFace(f, ev.shiftKey); return false; }
+    }
+    if (this.app.facesSel.length) this.app.selecionarFace(null);
     // como no ArchiCAD: arrastar desenha o retângulo de seleção mesmo começando sobre um elemento (a laje cobre a planta);
     // um clique sem arrastar seleciona o elemento
     this.caixa = { x0: ev.x, y0: ev.y, x1: ev.x, y1: ev.y, somar: ev.shiftKey, pendente: true, antes: new Set(this.app.selecao) };
@@ -524,6 +548,7 @@ class Selecionar {
     if (this.laco && (e.key === 'Enter')) { this.fecharLaco(); return true; }
     if (this.laco && e.key === 'Escape') { this.laco = null; this.desenharArea(); return true; }
     if (this.laco && e.key === 'Backspace') { this.laco.pop(); this.desenharArea(); return true; }
+    if (e.key === 'Escape' && this.app.facesSel.length) { this.app.selecionarFace(null); return true; }
     if (e.key === 'Delete' || e.key === 'Backspace') { this.app.apagarSelecao(); return true; }
     return false;
   }
@@ -1036,7 +1061,15 @@ class Empurrar {
     if (this.app.renderer.modo === 'planta') { this.app.modo('3d'); this.app.aviso('Empurrar/Puxar trabalha no 3D'); }
     this.app.dica('Empurrar/Puxar: clique numa forma ou parede, suba ou desça o mouse e clique de novo · digite a distância');
   }
-  desativar() { this.alvo = null; this.app.temp([]); this.app.vcb('', ''); }
+  desativar() { this.alvo = null; this.app.temp([]); this.app.vcb('', ''); this.app.definirFaceHover(null); }
+  // o topo de um elemento como face (triângulos do contorno na altura)
+  faceTopo(app, inf) {
+    const P = inf.pts; if (!P?.length) return null;
+    const z = inf.zBase + inf.h, tris = [], bordas = [];
+    for (let i = 1; i + 1 < P.length; i++) tris.push(P[0][0], P[0][1], z, P[i][0], P[i][1], z, P[i + 1][0], P[i + 1][1], z);
+    P.forEach((p, i) => { const q = P[(i + 1) % P.length]; bordas.push([[p[0], p[1], z], [q[0], q[1], z]]); });
+    return { id: inf.el.id, tris: new Float32Array(tris), bordas, n: [0, 0, 1], p: [P[0][0], P[0][1], z], area: 0, chave: 'topo' + z };
+  }
   info(id) {
     const m = this.app.modelo, el = m.el(id);
     if (!el || m.travado(el)) return null;
@@ -1080,18 +1113,23 @@ class Empurrar {
       this.previaFace(s ? s.marcas : [], s?.e); app.vcb('Distância', fmt(this.dNovo));
       return;
     }
-    if (!this.alvo && app.paredeEdicao) { // dentro da parede: realça a face sob o cursor
+    if (!this.alvo && app.paredeEdicao) { // dentro da parede: a face sob o cursor em azul (SketchUp)
       const id = app.renderer.escolher(ev.x, ev.y);
-      app.hover(id === app.paredeEdicao ? id : null);
+      app.hover(null); app.definirFaceHover(id === app.paredeEdicao ? faceDoCursor(app, ev, id) : null);
       return;
     }
     if (!this.alvo) {
       const id = app.renderer.escolher(ev.x, ev.y);
       const inf = id && this.info(id);
-      app.hover(inf ? id : null);
-      if (inf) this.contorno(inf, inf.h, COR.sel); else app.temp([]);
+      app.hover(null);
+      // a face que será puxada: a do cursor nas formas; o topo nas paredes e lajes fora da edição
+      let f = inf ? faceDoCursor(app, ev, id) : null;
+      if (f && inf.el.cls !== 'mass' && f.n[2] < 0.9) f = this.faceTopo(app, inf) || f;
+      app.definirFaceHover(f);
+      if (inf && !f) this.contorno(inf, inf.h, COR.sel); else app.temp([]);
       return;
     }
+    app.definirFaceHover(null);
     const a = this.alvo;
     if (a.lado != null) { // face lateral: empurra o lado ao longo da normal
       const dd = ((ev.x - a.x0) * a.dir[0] + (ev.y - a.y0) * a.dir[1]) / (a.dir[0] ** 2 + a.dir[1] ** 2);
