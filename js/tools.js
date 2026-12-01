@@ -7,10 +7,11 @@ import { caminho, projetar, contornoPilar } from './geom.js';
 import { detectarAmbiente } from './ambientes.js';
 import { dentroPoligono } from './model.js';
 import { pontoRef, resolverCota, desenhoCota, camCorte } from './vistas.js';
+import { Cobertura, Escada, GuardaCorpo, Cortina, Terreno } from './ferramentasConstrucao.js';
 import { copiar, moverElementos, girar, espelhar, paralela, estender, aparar, dividir, cortesNaParede, rotacao, reflexao } from './edicao.js';
 
 const TOL_PX = 12;
-const COR = { prev: [0.1, 0.1, 0.12, 1], eixoX: [0.85, 0.2, 0.15, 1], eixoY: [0.15, 0.6, 0.2, 1], sel: [0.45, 0.68, 0.0, 1], guia: [0.4, 0.4, 0.45, 0.6] };
+export const COR = { prev: [0.1, 0.1, 0.12, 1], eixoX: [0.85, 0.2, 0.15, 1], eixoY: [0.15, 0.6, 0.2, 1], sel: [0.45, 0.68, 0.0, 1], guia: [0.4, 0.4, 0.45, 0.6] };
 
 export class Ferramentas {
   constructor(app) {
@@ -24,6 +25,7 @@ export class Ferramentas {
       forma: new Forma(app), empurrar: new Empurrar(app),
       pilar: new Pilar(app), viga: new Viga(app), ambiente: new Ambiente(app),
       corte: new Corte(app), cota: new Cota(app),
+      cobertura: new Cobertura(app), escada: new Escada(app), guarda: new GuardaCorpo(app), cortina: new Cortina(app), terreno: new Terreno(app),
     };
     this.lista.copiar = this.lista.mover; // copiar = mover com Ctrl
   }
@@ -114,10 +116,10 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
   return { p, z, tipo: melhor?.tipo || (eixo ? 'eixo' : 'livre'), rotulo: melhor?.rotulo || (eixo ? (eixo === 'x' ? 'No eixo vermelho' : 'No eixo verde') : ''), eixo, parede: melhor?.parede, guia: melhor?.guia };
 }
 
-const L3 = (p, z) => [p[0], p[1], z + 0.01];
+export const L3 = (p, z) => [p[0], p[1], z + 0.01];
 function cruz(p, z, k) { return [[L3([p[0] - k, p[1]], z), L3([p[0] + k, p[1]], z)], [L3([p[0], p[1] - k], z), L3([p[0], p[1] + k], z)]]; }
 function tamanhoCruz(app) { return app.renderer.modo === 'planta' ? app.renderer.cam2.escala * 6 : app.renderer.cam.dist * 0.008; }
-function marcarEncaixe(app, e) {
+export function marcarEncaixe(app, e) {
   const segs = [];
   if (!e) return segs;
   const k = tamanhoCruz(app);

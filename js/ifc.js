@@ -2,6 +2,14 @@
 // paredes com camadas de material, vãos, portas e janelas, lajes, objetos (brep), pavimentos,
 // localização do terreno, norte, ponto de levantamento, camadas, propriedades e quantidades.
 
+const CLASSES_IFC = {
+  roof: { nome: 'Cobertura', tipo: (x) => `Cobertura ${x.kind} ${x.slope ?? 30}%` },
+  stair: { nome: 'Escada', tipo: (x) => `Escada ${x.kind}` },
+  railing: { nome: 'Guarda-corpo', tipo: (x) => `Guarda-corpo ${x.kind}` },
+  curtain: { nome: 'Parede cortina', tipo: (x) => x.type },
+  terrain: { nome: 'Terreno', tipo: () => 'Terreno natural' },
+};
+
 export const ESQUEMAS = {
   IFC2X3: { nome: 'IFC 2x3', mvd: 'CoordinationView_V2.0', arquivo: 'IFC2X3' },
   IFC4: { nome: 'IFC 4', mvd: 'ReferenceView_V1.2', arquivo: 'IFC4' },
@@ -66,7 +74,7 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
   const pessoa = e(`IFCPERSON($,${str(doc.author || 'Autor')},$,$,$,$,$,$)`);
   const org = e(`IFCORGANIZATION($,'BIMVOS',$,$,$)`);
   const po = e(`IFCPERSONANDORGANIZATION(${pessoa},${org},$)`);
-  const app = e(`IFCAPPLICATION(${org},'0.5.1','BIMVOS Studio','BIMVOS-STUDIO')`);
+  const app = e(`IFCAPPLICATION(${org},'0.6','BIMVOS Studio','BIMVOS-STUDIO')`);
   const dono = e(`IFCOWNERHISTORY(${po},${app},$,.ADDED.,$,$,$,${agoraS})`);
   const OH = dono;
 
@@ -305,6 +313,48 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     psets(ent, 'BIMVOS_Origem', [['Origem', 'IFCLABEL', str('SketchUp')], ['Componente', 'IFCLABEL', str(o.def || '')], ['Caminho', 'IFCLABEL', str((o.path || '').slice(0, 250))]]);
   }
 
+  // 0.6: cobertura, escada, guarda-corpo, parede cortina (brep) e terreno (no terreno do IfcSite)
+  const trisDe = (g, z) => {
+    const t = [];
+    for (const k of ['solid', 'frame', 'glass']) {
+      const p = g[k]?.pos;
+      if (!p) continue;
+      for (let i = 0; i < p.length; i += 9) t.push([[p[i], p[i + 1], p[i + 2] - z], [p[i + 3], p[i + 4], p[i + 5] - z], [p[i + 6], p[i + 7], p[i + 8] - z]]);
+    }
+    return t;
+  };
+  const noTerreno = [];
+  const ENUM_COB = { quatro: '.HIP_ROOF.', duas: '.GABLE_ROOF.', uma: '.SHED_ROOF.', plana: '.FLAT_ROOF.' };
+  const ENUM_ESC = { reta: '.STRAIGHT_RUN_STAIR.', L: '.QUARTER_TURN_STAIR.', U: '.HALF_TURN_STAIR.' };
+  for (const x of modelo.elementos.filter((y) => ['roof', 'stair', 'railing', 'curtain', 'terrain'].includes(y.cls))) {
+    const g = geos.get(x.id);
+    if (!g) continue;
+    const terreno = x.cls === 'terrain';
+    const P = pav[x.level], z = terreno ? 0 : modelo.nivel(x.level).elevation;
+    const tris = trisDe(g, z);
+    if (!tris.length) continue;
+    const fo = forma(brep(tris), 'Brep');
+    naCamada(x, ultimaRep);
+    const lp = terreno ? lugar(lpSite) : lugar(P.lp);
+    const base = `${G(x.id)},${OH},${str(x.name || CLASSES_IFC[x.cls].nome)},$,${str(CLASSES_IFC[x.cls].tipo(x))},${lp},${fo},${str(x.id)}`;
+    let ent;
+    if (x.cls === 'roof') ent = e(`IFCROOF(${base},${ENUM_COB[x.kind] || '.NOTDEFINED.'})`);
+    if (x.cls === 'stair') ent = e(`IFCSTAIR(${base},${ENUM_ESC[x.kind] || '.NOTDEFINED.'})`);
+    if (x.cls === 'railing') ent = e(`IFCRAILING(${base},.GUARDRAIL.)`);
+    if (x.cls === 'curtain') ent = e(`IFCCURTAINWALL(${base}${x3 ? '' : ',.NOTDEFINED.'})`);
+    if (terreno) ent = x3 ? e(`IFCBUILDINGELEMENTPROXY(${base},$)`) : e(`IFCGEOGRAPHICELEMENT(${base},.TERRAIN.)`);
+    if (terreno) noTerreno.push(ent); else P.itens.push(ent);
+    const mid = x.cls === 'curtain' ? modelo.tipoCortina(x.type).material : x.cls === 'terrain' ? 'M-TER' : x.cls === 'railing' ? 'M-ALU' : x.material;
+    const mt = mid && modelo.material(mid);
+    if (mt) e(`IFCRELASSOCIATESMATERIAL(${G('mat-' + x.id)},${OH},$,$,(${ent}),${material(mt.name)})`);
+    if (x.cls === 'roof') qtos(ent, 'Qto_RoofBaseQuantities', [['GrossArea', 'AREA', g.area], ['ProjectedArea', 'AREA', g.areaProjecao]]);
+    if (x.cls === 'stair') { psets(ent, 'Pset_StairCommon', [['NumberOfRiser', 'IFCCOUNTMEASURE', String(g.degraus)], ['NumberOfTreads', 'IFCCOUNTMEASURE', String(g.degraus - g.lances)], ['RiserHeight', 'IFCPOSITIVELENGTHMEASURE', R(g.espelho)], ['TreadLength', 'IFCPOSITIVELENGTHMEASURE', R(g.piso)]]); }
+    if (x.cls === 'railing') { psets(ent, 'Pset_RailingCommon', [['Height', 'IFCPOSITIVELENGTHMEASURE', R(g.H)]]); qtos(ent, 'Qto_RailingBaseQuantities', [['Length', 'LENGTH', g.L]]); }
+    if (x.cls === 'curtain') qtos(ent, 'Qto_CurtainWallQuantities', [['Length', 'LENGTH', g.L], ['Height', 'LENGTH', g.H], ['GrossSideArea', 'AREA', g.area]]);
+    if (terreno) qtos(ent, 'BIMVOS_Terreno', [['GrossArea', 'AREA', g.area]]);
+  }
+  if (noTerreno.length) e(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${G('cont-site')},${OH},$,$,(${noTerreno.join(',')}),${site})`);
+
   for (const [id, P] of Object.entries(pav)) {
     if (P.itens.length) e(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${G('cont-' + id)},${OH},$,$,(${P.itens.join(',')}),${P.ent})`);
   }
@@ -317,6 +367,6 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
   const nomeArq = (doc.name || 'projeto').replace(/[^\w\-]+/g, '_') + '.ifc';
   return ['ISO-10303-21;', 'HEADER;',
     `FILE_DESCRIPTION(('ViewDefinition [${ESQUEMAS[esquema].mvd}]'),'2;1');`,
-    `FILE_NAME(${str(nomeArq)},'${agora}',(${str(doc.author || '')}),('BIMVOS'),'BIMVOS Studio 0.5','BIMVOS Studio','');`,
+    `FILE_NAME(${str(nomeArq)},'${agora}',(${str(doc.author || '')}),('BIMVOS'),'BIMVOS Studio 0.6','BIMVOS Studio','');`,
     `FILE_SCHEMA(('${ESQUEMAS[esquema].arquivo}'));`, 'ENDSEC;', 'DATA;', ...linhas, 'ENDSEC;', 'END-ISO-10303-21;', ''].join('\n');
 }

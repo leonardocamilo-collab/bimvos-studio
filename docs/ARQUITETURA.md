@@ -46,10 +46,10 @@ Os grupos seguem a ordem do trabalho: desenhar livre, construir, abrir vãos, mo
 |---|---|---|---|
 | Seleção | todos | Selecionar (V) | — |
 | Desenho livre | SketchUp | Forma (R/L/C), Empurrar/Puxar (U) | Escala 0.6, Siga-me 0.7 |
-| Construção | ArchiCAD, Revit | Parede (W), Pilar (I), Viga (G), Laje (S) | Cobertura, Escada, Guarda-corpo, Parede cortina, Terreno: 0.6 |
+| Construção | ArchiCAD, Revit | Parede (W), Pilar (I), Viga (G), Laje (S), Cobertura (A), Escada, Guarda-corpo, Parede cortina, Terreno | — |
 | Aberturas | ArchiCAD | Porta (D), Janela (J) | Claraboia 0.6 |
 | Interiores | ArchiCAD, SketchUp | Objeto (O), Ambiente (Z) | — |
-| Documentação | ArchiCAD | Cota (H), Corte (N) | Cota de nível, Texto, Etiqueta: 0.5.1; Vista interna 0.6 |
+| Documentação | ArchiCAD | Cota (H), Corte (N) | Cota de nível, Texto, Etiqueta: 0.6.1; Vista interna 0.6 |
 | Medição e eixos | SketchUp | Medir (T), Eixo de trabalho (Y) | Linha guia 0.6 |
 | Paramétrico | Grasshopper, Rhino | — | Nós paramétricos, Superfície NURBS: 0.7 |
 
@@ -75,6 +75,9 @@ js/
     bandeja.js         painéis recolhíveis da Bandeja
   app.js               App (estado, vistas, sol, pranchas, exportação) e UI (diálogos e Informações)
   tools.js             as ferramentas (uma classe por ferramenta)
+  ferramentasConstrucao.js  Cobertura, Escada, Guarda-corpo, Parede cortina, Terreno
+  construcao.js        geometria desses cinco (águas, lances e Blondel, grade, Delaunay e curvas de nível)
+  ui/paineis06.js      os painéis de Informações deles, descritos por campos
   model.js             documento, classes, tipos, camadas, materiais
   geom.js · objetos.js · edicao.js · ambientes.js · vistas.js · sol.js
   renderer.js          WebGL2: 3D, planta, corte, sombras

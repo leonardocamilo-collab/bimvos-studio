@@ -16,7 +16,7 @@ export function montarCaixa(app) {
       return `<button data-f="${id}"${f.pronta ? '' : ' disabled'} title="${f.desc || f.nome}">${ico(id)}<span>${f.nome}</span>${f.pronta ? (f.tecla ? `<kbd>${f.tecla}</kbd>` : '') : `<em>${f.versao}</em>`}</button>`;
     }).join('');
     return `<div class="grupo-caixa" data-g="${g.id}">
-      <button class="rotulo-grupo" title="${g.nome}${g.ref ? ' · como no ' + g.ref : ''}">${g.nome}<i>▾</i></button>
+      <button class="rotulo-grupo" title="${g.nome}${g.ref ? ' · como no ' + g.ref : ''}">${g.curto || g.nome}<i>▾</i></button>
       <div class="itens">${prontas.length ? '' : `<button class="previa" data-previa="${g.id}" title="${g.nome}: em breve (${FERRAMENTAS[g.ferramentas[0]].versao})">${ico(g.ferramentas[0])}<span>${g.nome.split(' ')[0]}</span></button>`}${prontas.map((id) => { const f = FERRAMENTAS[id]; return `<button data-f="${id}" title="${f.nome}${f.tecla ? ` (${f.tecla})` : ''}${f.desc ? ' · ' + f.desc : ''}">${ico(id)}<span>${f.curto || f.nome}</span>${f.tecla ? `<kbd>${f.tecla}</kbd>` : ''}</button>`; }).join('')}</div>
       <div class="pop-grupo"><div class="pop-tit">${g.nome.toUpperCase()}${g.ref ? `<small>como no ${g.ref}</small>` : ''}</div>${todas}</div>
     </div>`;

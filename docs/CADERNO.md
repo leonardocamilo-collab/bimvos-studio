@@ -204,9 +204,33 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 
 ---
 
+## EXERCÍCIO 19 · COBERTURA E TERRENO (20 min)
+
+1. Abra o exemplo (Arquivo → Abrir o exemplo).
+2. **Cobertura:** na caixa, Construção → Cobertura (A). Em Informações, escolha quatro águas, 30 % e beiral de 0,60. Clique nos cantos externos da casa (dois cantos opostos).
+3. Selecione a cobertura e troque para duas águas. Confira em Informações a área inclinada e a altura da cumeeira. Teste "Lado da água" = 1.
+4. **Terreno:** Construção → Terreno. Desenhe um lote de 22 × 19 m em volta da casa. Dê as cotas −0,60, −0,20, 0,80 e 0,20 aos cantos.
+5. Clique em **Adicionar pontos cotados**, digite 0,9 e clique perto do fundo do lote. Esc termina.
+6. Vá à Planta do Térreo: as curvas de nível aparecem. Troque "Curvas a cada" para 0,25.
+
+**Confira:** a cobertura de quatro águas e a de duas águas têm a mesma área inclinada (mesma inclinação, mesmo contorno).
+
+## EXERCÍCIO 20 · ESCADA, GUARDA-CORPO E PELE DE VIDRO (20 min)
+
+1. Em um projeto novo, desenhe uma caixa de 8 × 6 m e a laje do Pavimento 1.
+2. **Escada:** Construção → Escada. Clique no pé e na direção da subida. Antes do segundo clique, aperte **U** para ter uma escada em U e **F** para virar o lado.
+3. Selecione a escada: confira em Informações 18 espelhos de 16,7 cm, o piso de 30,2 cm e Blondel ✓. Mude o espelho alvo para 0,18 e veja o que muda.
+4. **Guarda-corpo:** no Pavimento 1, clique ao longo de duas bordas da laje e tecle Enter. Troque para barras verticais.
+5. **Parede cortina:** no Térreo, desenhe um trecho de 6 m numa fachada. Troque o perfil para structural glazing e o módulo para 1,00.
+6. Arquivo → Exportar IFC 4: abra no visualizador e encontre IfcStair, IfcRailing e IfcCurtainWall.
+
+**Confira:** a cortina de 6 × 3 m com módulo de 1,25 m e travessas a cada 1,5 m tem 10 painéis.
+
+---
+
 ### Próximos exercícios (com as próximas versões)
 - 0.3: forma livre e empurrar/puxar; pilares, vigas e ambientes; tipos.
 - 0.4: mapa de vistas, cortes, fachadas e cotas.
 - 0.5: caderno de pranchas e Projeto legal.
-- 0.6: cobertura, escada e parede cortina.
+- 0.6.1: cota de nível, texto e etiqueta.
 - 0.7: fachada paramétrica com nós.

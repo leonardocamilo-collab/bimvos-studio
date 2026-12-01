@@ -1,6 +1,6 @@
 # MANUAL DE USO · BIMVOS STUDIO
 
-> Versão do manual: 0.5.1 · 30/11/2026 · acompanha o BIMVOS Studio 0.5.1 (protótipo)
+> Versão do manual: 0.6 · 30/11/2026 · acompanha o BIMVOS Studio 0.6 (protótipo)
 
 O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você desenha como num croqui, e cada traço já é informação: o tipo da parede, o material, a área, o volume, a porta com sua medida. Dessa informação saem a planta, os quantitativos e o arquivo IFC.
 
@@ -136,6 +136,55 @@ Selecione, tecle M, clique no ponto base e no destino, ou digite a distância.
 
 ### Medir (T)
 Clique em dois pontos: a distância aparece no aviso e na caixa Medida.
+
+## 4b2. CONSTRUÇÃO: COBERTURA, ESCADA, GUARDA-CORPO, PAREDE CORTINA E TERRENO
+
+Ficam no grupo **Construção** da caixa de ferramentas e no menu **Criar**. Antes de desenhar, as opções aparecem em Informações. A prévia mostra o elemento pronto enquanto você desenha.
+
+### Cobertura (A)
+- Desenhe pelo contorno das paredes: dois cantos para um retângulo, ou **R** para contorno livre (feche no primeiro canto ou com Enter).
+- **Tipo:**
+  - quatro águas;
+  - duas águas: as águas saem do lado indicado em "Lado da água" e do oposto; −1 escolhe o lado mais comprido;
+  - uma água;
+  - plana.
+- **Inclinação** em %. Telha cerâmica pede de 30 a 35 %; telha metálica, de 5 a 10 %.
+- **Beiral:** quanto a cobertura avança para fora das paredes.
+- **Base:** a cobertura nasce no topo do nível. Na linha das paredes ela está na base; no beiral, um pouco abaixo.
+- **Em planta:** aparecem o beiral, a cumeeira e os espigões.
+- **Quantidades:** área inclinada (a do telhado), projeção, altura da cumeeira.
+- **Limite desta versão:** contornos em L ou em U pedem uma cobertura para cada braço.
+
+### Escada
+- Clique no pé da escada e depois na direção da subida.
+- Os degraus saem do desnível até o nível de cima. Com 3,00 m de desnível, são 18 espelhos de 16,7 cm e pisos de 30,2 cm, conferidos pela fórmula de Blondel (2e + p entre 63 e 65 cm).
+- **I:** reta. **L:** em L, com patamar. **U:** em U, com patamar. **F:** a volta vira para o outro lado.
+- **Largura:** 1,20 m (NBR 9050). O piso e o desnível podem ser fixados à mão.
+- **Em planta:** pisos, linha de percurso com o círculo de saída e a seta de chegada.
+
+### Guarda-corpo
+- Clique em cada canto. Enter ou Esc termina; a cadeia inteira vira um só guarda-corpo.
+- **Vidro com corrimão**, ou **barras verticais** com vão de até 11 cm. Altura de 1,10 m (NBR 14718) e montantes a cada 1,5 m, no máximo.
+
+### Parede cortina
+- Desenhe como a parede: um elemento por trecho, até o nível de cima.
+- **Perfil:** alumínio 50 × 150, alumínio leve, structural glazing ou aço. Cada perfil já traz a sua modulação, que pode ser trocada em "Módulo" e "Travessas a cada".
+- **Quantidades:** painéis de vidro, metros de montantes e de travessas.
+
+### Terreno
+- Desenhe o contorno do lote. O terreno fica selecionado: dê a cota de cada canto em Informações.
+- **Adicionar pontos cotados:** digite a cota (ex.: 2,5) e clique no lugar. Esc termina.
+- A superfície é triangulada (Delaunay). Em planta, o terreno aparece pelas **curvas de nível**; a equidistância vem de "Curvas a cada".
+- **Quantidades:** área do lote, área da superfície e volume acima da cota 0, que serve de base para o movimento de terra.
+
+### Editar e exportar
+- Mover, Copiar, Girar e Espelhar valem para os cinco elementos. Espelhar uma escada em L ou em U troca o lado da volta.
+- **No IFC:**
+  - IfcRoof (com o tipo: quatro águas, duas águas, uma água, plana);
+  - IfcStair (lance reto, um quarto de volta, meia-volta, com espelho e piso);
+  - IfcRailing;
+  - IfcCurtainWall;
+  - terreno como IfcGeographicElement (IFC 4 e 4.3) ou proxy (2x3), dentro do IfcSite.
 
 ## 4c. VISTAS: MAPA DO PROJETO, CORTES, FACHADAS E COTAS
 

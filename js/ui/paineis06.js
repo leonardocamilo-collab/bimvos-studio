@@ -1,0 +1,150 @@
+// Painéis de Informações dos elementos de Construção da 0.6, descritos por campos.
+// O mesmo descritor serve à ferramenta (opções de desenho) e ao elemento selecionado.
+
+import { fmt, parseNum } from '../math.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const leitura = (rot, val) => `<div class="campo"><span>${rot}</span><span class="leitura">${esc(val)}</span></div>`;
+
+// ferramenta → classe do elemento
+export const FERR06 = { cobertura: 'roof', escada: 'stair', guarda: 'railing', cortina: 'curtain', terreno: 'terrain' };
+
+export const OPCOES06 = () => ({
+  roof: { kind: 'quatro', slope: 30, beiral: 0.5, thickness: 0.12, offset: 0, material: 'M-TEL', lado: -1 },
+  stair: { kind: 'reta', width: 1.2, vira: 1, riser: 0.175, tread: null, height: null },
+  railing: { kind: 'vidro', height: 1.1, offset: 0 },
+  curtain: { type: 'PC-ALU50', height: null, offset: 0, mod: null, trav: null },
+  terrain: { z: 0, zPonto: 0, equidistancia: 1 },
+});
+
+// campos: [chave, rótulo, tipo ('num' | 'numVazio' | 'sel'), opções ou dica]
+function campos(m, cls) {
+  if (cls === 'roof') return [
+    ['kind', 'Tipo', 'sel', [['quatro', 'Quatro águas'], ['duas', 'Duas águas'], ['uma', 'Uma água'], ['plana', 'Plana']]],
+    ['slope', 'Inclinação (%)', 'num', 'telha cerâmica: 30 a 35 %'],
+    ['beiral', 'Beiral (m)', 'num'],
+    ['thickness', 'Espessura (m)', 'num'],
+    ['offset', 'Base (m)', 'num', '0 = no topo do nível'],
+    ['lado', 'Lado da água', 'num', '−1 = o mais comprido'],
+    ['material', 'Material', 'sel', m.doc.materials.map((x) => [x.id, x.name])],
+  ];
+  if (cls === 'stair') return [
+    ['kind', 'Forma', 'sel', [['reta', 'Reta'], ['L', 'Em L (patamar)'], ['U', 'Em U (patamar)']]],
+    ['width', 'Largura (m)', 'num', 'mínimo 1,20 (NBR 9050)'],
+    ['vira', 'Vira para', 'sel', [['1', 'a esquerda'], ['-1', 'a direita']]],
+    ['riser', 'Espelho alvo (m)', 'num', '16 a 18 cm'],
+    ['tread', 'Piso (m)', 'numVazio', 'automático (Blondel)'],
+    ['height', 'Desnível (m)', 'numVazio', 'até o nível de cima'],
+  ];
+  if (cls === 'railing') return [
+    ['kind', 'Tipo', 'sel', [['vidro', 'Vidro com corrimão'], ['barras', 'Barras verticais']]],
+    ['height', 'Altura (m)', 'num', '1,10 (NBR 14718)'],
+    ['offset', 'Base (m)', 'num', '0 = no nível'],
+  ];
+  if (cls === 'curtain') return [
+    ['type', 'Perfil', 'sel', (m.doc.curtainTypes || []).map((t) => [t.id, t.name])],
+    ['mod', 'Módulo (m)', 'numVazio', 'do perfil'],
+    ['trav', 'Travessas a cada (m)', 'numVazio', 'do perfil'],
+    ['height', 'Altura (m)', 'numVazio', 'até o nível de cima'],
+    ['offset', 'Base (m)', 'num'],
+  ];
+  if (cls === 'terrain') return [
+    ['equidistancia', 'Curvas a cada (m)', 'num'],
+  ];
+  return [];
+}
+
+function htmlCampos(lista, obj, pre) {
+  return lista.map(([k, rot, tipo, x]) => {
+    const id = `${pre}${k}`;
+    if (tipo === 'sel') return `<label class="campo"><span>${rot}</span><select id="${id}">${x.map(([v, n]) => `<option value="${esc(v)}"${String(obj[k]) === String(v) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+    const v = obj[k] == null ? '' : fmt(obj[k], k === 'riser' || k === 'tread' ? 3 : 2);
+    return `<label class="campo"><span>${rot}</span><input id="${id}" value="${esc(v)}" placeholder="${esc(x || '')}"></label>`;
+  }).join('');
+}
+function lerCampo(box, pre, [k, , tipo]) {
+  const x = box.querySelector(`#${pre}${k}`);
+  if (!x) return undefined;
+  if (tipo === 'sel') return k === 'vira' ? parseInt(x.value, 10) : x.value;
+  const t = x.value.trim();
+  if (t === '') return tipo === 'numVazio' ? null : undefined;
+  const n = parseNum(t);
+  return isNaN(n) ? undefined : n;
+}
+
+const TITULO = { roof: ['Cobertura', 'IfcRoof'], stair: ['Escada', 'IfcStair'], railing: ['Guarda-corpo', 'IfcRailing'], curtain: ['Parede cortina', 'IfcCurtainWall'], terrain: ['Terreno', 'IfcGeographicElement'] };
+const DICA = {
+  roof: 'Desenhe pelo contorno das paredes (R alterna retângulo/contorno). O beiral sai para fora e as águas sobem a partir da linha das paredes.',
+  stair: 'Clique no pé e na direção da subida. Degraus calculados pelo desnível (Blondel). I reta · L · U · F vira.',
+  railing: 'Clique em cada canto; Enter termina. Barras com vão de até 11 cm.',
+  curtain: 'Clique no começo e em cada canto, como a parede. A grade segue o perfil.',
+  terrain: 'Desenhe o contorno do lote. Depois dê a cota de cada canto e acrescente pontos cotados.',
+};
+
+export function painelFerramenta06(app, f) {
+  const cls = FERR06[f];
+  if (!cls) return null;
+  const [t] = TITULO[cls];
+  return `<h2>${t}</h2><p class="sub">${DICA[cls]}</p>` + htmlCampos(campos(app.modelo, cls), app.opcoes06[cls], 'o6_') +
+    (cls === 'terrain' ? `<label class="campo"><span>Cota dos cantos (m)</span><input id="o6_z" value="${fmt(app.opcoes06.terrain.z || 0)}"></label>` : '');
+}
+
+function quantidades(m, e, g) {
+  if (!g) return '';
+  const q = [];
+  if (e.cls === 'roof') q.push(leitura('Área inclinada', fmt(g.area) + ' m²'), leitura('Projeção', fmt(g.areaProjecao) + ' m²'), leitura('Inclinação', `${fmt(e.kind === 'plana' ? 0 : e.slope, 0)} % · ${fmt(g.inclinacaoGraus, 1)}°`),
+    leitura('Altura da cumeeira', fmt(g.cumeeira) + ' m'), leitura('Águas', String(g.aguas)));
+  if (e.cls === 'stair') q.push(leitura('Degraus', `${g.degraus} espelhos de ${fmt(g.espelho * 100, 1)} cm`), leitura('Piso', fmt(g.piso * 100, 1) + ' cm'),
+    leitura('Blondel (2e + p)', `${fmt(g.blondel * 100, 1)} cm ${g.ok ? '✓' : '· fora de 63–65'}`), leitura('Comprimento', fmt(g.comprimento) + ' m'), leitura('Desnível', fmt(g.H) + ' m'), leitura('Projeção', fmt(g.area) + ' m²'));
+  if (e.cls === 'railing') q.push(leitura('Comprimento', fmt(g.L) + ' m'), leitura('Altura', fmt(g.H) + ' m'));
+  if (e.cls === 'curtain') q.push(leitura('Área', fmt(g.area) + ' m²'), leitura('Painéis de vidro', String(g.paineis)), leitura('Montantes', `${g.montantes} · ${fmt(g.perfilM)} m`), leitura('Travessas', `${g.travessas} · ${fmt(g.perfilT)} m`));
+  if (e.cls === 'terrain') q.push(leitura('Área do lote', fmt(g.area) + ' m²'), leitura('Superfície', fmt(g.areaSuperficie) + ' m²'), leitura('Cotas', `${fmt(g.zMin)} a ${fmt(g.zMax)} m`),
+    leitura('Volume acima de 0', fmt(g.volume, 1) + ' m³'), leitura('Triângulos', String(g.triangulos)));
+  return '<div class="grupo"><div class="grupo-tit">QUANTIDADES</div>' + q.join('') + '</div>';
+}
+
+export function painelElemento06(app, e) {
+  if (!TITULO[e.cls]) return null;
+  const m = app.modelo, g = app.geos.get(e.id), [t, ifc] = TITULO[e.cls];
+  const niveis = m.niveisOrdenados().map((l) => [l.id, l.name]);
+  const sel = (rot, id, ops, val) => `<label class="campo"><span>${rot}</span><select id="${id}">${ops.map(([k, n]) => `<option value="${esc(k)}"${k === val ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+  let extra = '';
+  if (e.cls === 'terrain') {
+    extra = '<div class="grupo"><div class="grupo-tit">CANTOS DO LOTE · COTA (m)</div>' +
+      e.pts.map((p, i) => `<label class="campo"><span>${i + 1} · ${fmt(p[0])} ; ${fmt(p[1])}</span><input data-tz="${i}" value="${fmt(p[2] || 0)}"></label>`).join('') + '</div>' +
+      `<div class="grupo"><div class="grupo-tit">PONTOS COTADOS (${(e.pontos || []).length})</div>` +
+      (e.pontos || []).map((p, i) => `<label class="campo"><span>${fmt(p[0])} ; ${fmt(p[1])} <button class="mini" data-tdel="${i}" title="Tirar o ponto">×</button></span><input data-tp="${i}" value="${fmt(p[2])}"></label>`).join('') +
+      '<div class="linha-acoes"><button class="botao" data-a6="pontos">Adicionar pontos cotados</button></div></div>';
+  }
+  return `<h2>${t}</h2><p class="sub"><span class="etiqueta">${ifc}</span> ${e.id}</p>` +
+    sel('Nível', 'e6_level', niveis, e.level) + sel('Camada', 'e6_layer', m.doc.layers.map((l) => [l.id, l.name]), e.layer) +
+    htmlCampos(campos(m, e.cls), e, 'e6_') + quantidades(m, e, g) + extra +
+    '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
+}
+
+export function ligar06(app, box, sel, f) {
+  const m = app.modelo;
+  if (sel.length === 1 && TITULO[sel[0].cls]) {
+    const e = sel[0], id = e.id;
+    for (const k of ['level', 'layer']) { const x = box.querySelector('#e6_' + k); if (x) x.onchange = () => m.operar(k === 'level' ? 'Nível' : 'Camada', (d) => { d.elements[id][k] = x.value; }); }
+    for (const c of campos(m, e.cls)) {
+      const x = box.querySelector(`#e6_${c[0]}`);
+      if (x) x.onchange = () => { const v = lerCampo(box, 'e6_', c); if (v !== undefined) m.operar(c[1].replace(/ \(.*\)/, ''), (d) => { d.elements[id][c[0]] = v; }); };
+    }
+    box.querySelectorAll('[data-tz]').forEach((x) => (x.onchange = () => { const v = parseNum(x.value); if (!isNaN(v)) m.operar('Cota do canto', (d) => { d.elements[id].pts[+x.dataset.tz][2] = v; }); }));
+    box.querySelectorAll('[data-tp]').forEach((x) => (x.onchange = () => { const v = parseNum(x.value); if (!isNaN(v)) m.operar('Cota do ponto', (d) => { d.elements[id].pontos[+x.dataset.tp][2] = v; }); }));
+    box.querySelectorAll('[data-tdel]').forEach((b) => (b.onclick = (ev) => { ev.preventDefault(); m.operar('Tirar ponto', (d) => { d.elements[id].pontos.splice(+b.dataset.tdel, 1); }); }));
+    box.querySelectorAll('[data-a6=pontos]').forEach((b) => (b.onclick = () => { const t = app.ferramentas.lista.terreno; t.alvo = id; app.ferramentas.usar('terreno'); }));
+    return;
+  }
+  const cls = FERR06[f];
+  if (!sel.length && cls) {
+    const o = app.opcoes06[cls];
+    for (const c of campos(m, cls)) {
+      const x = box.querySelector(`#o6_${c[0]}`);
+      if (x) x.onchange = () => { const v = lerCampo(box, 'o6_', c); if (v !== undefined) o[c[0]] = v; };
+    }
+    const z = box.querySelector('#o6_z');
+    if (z) z.onchange = () => { const v = parseNum(z.value); if (!isNaN(v)) o.z = v; };
+  }
+}

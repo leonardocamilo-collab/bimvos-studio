@@ -21,9 +21,14 @@ export const CLASSES = {
   zone: { nome: 'Ambiente', plural: 'Ambientes', ifc: 'IfcSpace' },
   section: { nome: 'Corte', plural: 'Cortes', ifc: '' },
   dim: { nome: 'Cota', plural: 'Cotas', ifc: '' },
+  roof: { nome: 'Cobertura', plural: 'Coberturas', ifc: 'IfcRoof' },
+  stair: { nome: 'Escada', plural: 'Escadas', ifc: 'IfcStair' },
+  railing: { nome: 'Guarda-corpo', plural: 'Guarda-corpos', ifc: 'IfcRailing' },
+  curtain: { nome: 'Parede cortina', plural: 'Paredes cortina', ifc: 'IfcCurtainWall' },
+  terrain: { nome: 'Terreno', plural: 'Terrenos', ifc: 'IfcGeographicElement' },
 };
 
-export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB', section: 'L-COT', dim: 'L-COT' };
+export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB', section: 'L-COT', dim: 'L-COT', roof: 'L-COB', stair: 'L-CIR', railing: 'L-CIR', curtain: 'L-FAC', terrain: 'L-TER' };
 
 // categorias de ambiente (cor de fundo na planta)
 export const CATEGORIAS_AMBIENTE = [
@@ -45,6 +50,10 @@ export const MATERIAIS_PADRAO = [
   ['M-LOU', 'Louça sanitária', '#fbfbfa', 600, 'Louça'],
   ['M-TEC', 'Tecido', '#a7adb4', 50, 'Acabamento'],
   ['M-ACO', 'Aço inox', '#c4c8cc', 800, 'Metal'],
+  ['M-TEL', 'Telha cerâmica', '#b8674c', 150, 'Cobertura'],
+  ['M-FIB', 'Telha metálica', '#9ea4a8', 150, 'Cobertura'],
+  ['M-ALU', 'Alumínio', '#8e949a', 700, 'Metal'],
+  ['M-TER', 'Terra e grama', '#a8b98a', 10, 'Terreno'],
 ];
 
 // Biblioteca de objetos: medidas em metros (largura x profundidade x altura); a forma é paramétrica
@@ -82,6 +91,8 @@ export function migrar(doc) {
   doc.layers ||= n.layers;
   for (const l of n.layers) if (!doc.layers.some((x) => x.id === l.id)) doc.layers.push(l);
   doc.materials ||= n.materials;
+  for (const m of n.materials) if (!doc.materials.some((x) => x.id === m.id)) doc.materials.push(m);
+  doc.curtainTypes ||= n.curtainTypes;
   doc.objectTypes ||= n.objectTypes;
   doc.columnTypes ||= n.columnTypes;
   doc.views ||= [];
@@ -116,6 +127,10 @@ export function novoDocumento() {
       { id: 'L-EST', name: 'Estrutura', visible: true, locked: false },
       { id: 'L-AMB', name: 'Ambientes', visible: true, locked: false },
       { id: 'L-COT', name: 'Cotas e cortes', visible: true, locked: false },
+      { id: 'L-COB', name: 'Cobertura', visible: true, locked: false },
+      { id: 'L-CIR', name: 'Escadas e guarda-corpos', visible: true, locked: false },
+      { id: 'L-FAC', name: 'Fachada (pele de vidro)', visible: true, locked: false },
+      { id: 'L-TER', name: 'Terreno', visible: true, locked: false },
     ],
     views: [], // vistas salvas (Mapa de Vistas): câmera 3D, nome
     sheets: [], // Caderno de Pranchas: { id, numero, nome, formato, vistas: [{ id, tipo, ref, escala, x, y }] }
@@ -131,6 +146,13 @@ export function novoDocumento() {
       { id: 'VIG-14x40', name: 'Viga 14 × 40', w: 0.14, h: 0.40, material: 'M-CON' },
       { id: 'VIG-20x50', name: 'Viga 20 × 50', w: 0.20, h: 0.50, material: 'M-CON' },
       { id: 'VIG-MET', name: 'Viga metálica W200', w: 0.10, h: 0.20, material: 'M-ACO' },
+    ],
+    // perfis de pele de vidro: montante (mw × md) e travessa (tw × td), modulação padrão
+    curtainTypes: [
+      { id: 'PC-ALU50', name: 'Alumínio 50 × 150 (stick)', mw: 0.05, md: 0.15, tw: 0.05, td: 0.12, mod: 1.25, trav: 1.5, material: 'M-ALU' },
+      { id: 'PC-ALU50L', name: 'Alumínio 50 × 100 (leve)', mw: 0.05, md: 0.10, tw: 0.05, td: 0.08, mod: 1.0, trav: 1.2, material: 'M-ALU' },
+      { id: 'PC-STRUC', name: 'Structural glazing 60 × 180', mw: 0.06, md: 0.18, tw: 0.06, td: 0.14, mod: 1.5, trav: 3.0, material: 'M-ALU' },
+      { id: 'PC-ACO', name: 'Aço 60 × 200', mw: 0.06, md: 0.20, tw: 0.06, td: 0.16, mod: 1.5, trav: 1.5, material: 'M-ACO' },
     ],
     materials: MATERIAIS_PADRAO.map(([id, name, color, priority, category]) => ({ id, name, color, priority, category })),
     objectTypes: OBJETOS_PADRAO.map(([id, cat, name, shape, w, d, h, ifc, material]) => ({ id, cat, name, shape, w, d, h, ifc, material })),
@@ -222,6 +244,7 @@ export class Modelo {
   tipoParede(id) { return this.doc.wallTypes.find((t) => t.id === id) || this.doc.wallTypes[0]; }
   tipoLaje(id) { return this.doc.slabTypes.find((t) => t.id === id) || this.doc.slabTypes[0]; }
   tipoPilar(id) { return this.doc.columnTypes.find((t) => t.id === id) || this.doc.columnTypes[0]; }
+  tipoCortina(id) { return (this.doc.curtainTypes || []).find((t) => t.id === id) || this.doc.curtainTypes[0]; }
   tipoViga(id) { return this.doc.beamTypes.find((t) => t.id === id) || this.doc.beamTypes[0]; }
   // cota do nível de cima (ou a altura do nível, no último)
   topoNivel(id) {
@@ -316,6 +339,43 @@ export class Modelo {
     const id = this.novoId('VIG');
     d.elements[id] = { id, cls: 'beam', level: props.level || d.levels[0].id, type: props.type || d.beamTypes[0].id,
       a: [r4(a[0]), r4(a[1])], b: [r4(b[0]), r4(b[1])], offset: props.offset || 0, name: '', layer: props.layer || CAMADA_PADRAO.beam };
+    return id;
+  }
+
+  // ---------- 0.6: construção ----------
+  criarCobertura(d, pts, props = {}) {
+    const id = this.novoId('COB');
+    d.elements[id] = { id, cls: 'roof', level: props.level || d.levels[0].id, pts: pts.map((p) => [r4(p[0]), r4(p[1])]),
+      kind: props.kind || 'quatro', slope: props.slope ?? 30, beiral: props.beiral ?? 0.5, thickness: props.thickness ?? 0.12,
+      offset: props.offset || 0, lado: props.lado ?? -1, material: props.material || 'M-TEL', name: '', layer: props.layer || CAMADA_PADRAO.roof };
+    return id;
+  }
+  criarEscada(d, a, dir, props = {}) {
+    const id = this.novoId('ESC');
+    const u = Math.hypot(dir[0], dir[1]) || 1;
+    d.elements[id] = { id, cls: 'stair', level: props.level || d.levels[0].id, a: [r4(a[0]), r4(a[1])], dir: [r4(dir[0] / u), r4(dir[1] / u)],
+      kind: props.kind || 'reta', width: props.width ?? 1.2, vira: props.vira || 1, riser: props.riser ?? 0.175, tread: props.tread ?? null,
+      height: props.height ?? null, material: props.material || 'M-CON', name: '', layer: props.layer || CAMADA_PADRAO.stair };
+    return id;
+  }
+  criarGuardaCorpo(d, pts, props = {}) {
+    const id = this.novoId('GCO');
+    d.elements[id] = { id, cls: 'railing', level: props.level || d.levels[0].id, pts: pts.map((p) => [r4(p[0]), r4(p[1])]),
+      kind: props.kind || 'vidro', height: props.height ?? 1.1, offset: props.offset || 0, name: '', layer: props.layer || CAMADA_PADRAO.railing };
+    return id;
+  }
+  criarCortina(d, a, b, props = {}) {
+    const id = this.novoId('PCT');
+    d.elements[id] = { id, cls: 'curtain', level: props.level || d.levels[0].id, type: props.type || d.curtainTypes[0].id,
+      a: [r4(a[0]), r4(a[1])], b: [r4(b[0]), r4(b[1])], height: props.height ?? null, offset: props.offset || 0,
+      mod: props.mod ?? null, trav: props.trav ?? null, name: '', layer: props.layer || CAMADA_PADRAO.curtain };
+    return id;
+  }
+  criarTerreno(d, pts, props = {}) {
+    const id = this.novoId('TER');
+    d.elements[id] = { id, cls: 'terrain', level: props.level || d.levels[0].id, pts: pts.map((p) => [r4(p[0]), r4(p[1]), r4(p[2] ?? props.z ?? 0)]),
+      pontos: (props.pontos || []).map((p) => [r4(p[0]), r4(p[1]), r4(p[2])]), equidistancia: props.equidistancia ?? 1, esp: 1,
+      name: '', layer: props.layer || CAMADA_PADRAO.terrain };
     return id;
   }
 

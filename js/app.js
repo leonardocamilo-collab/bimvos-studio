@@ -26,6 +26,7 @@ import { montarMenus } from './ui/menus.js';
 import { montarCaixa } from './ui/caixa.js';
 import { montarNavegador, desenharNavegador } from './ui/navegador.js';
 import { montarBandeja, desenharBandeja } from './ui/bandeja.js';
+import { OPCOES06, FERR06, painelFerramenta06, painelElemento06, ligar06 } from './ui/paineis06.js';
 const CHAVE_LOCAL = 'bimvos-studio:projeto';
 
 class App {
@@ -42,6 +43,7 @@ class App {
     this.opcoesJanela = { type: 'J-120' };
     this.opcoesObjeto = { type: 'OB-CAMA-C' };
     this.opcoesPilar = { type: 'PIL-14x30' };
+    this.opcoes06 = OPCOES06();
     this.opcoesViga = { type: 'VIG-14x30', offset: 0 };
     this.opcoesAmbiente = { cat: 'social', nome: '' };
     this.ui = new UI(this);
@@ -84,6 +86,10 @@ class App {
         : e.cls === 'mesh' || e.cls === 'mass' ? (e.color || '#e3e1dc')
         : e.cls === 'column' ? (this.modelo.material(this.modelo.tipoPilar(e.type).material)?.color || '#c9c9c4')
         : e.cls === 'beam' ? (this.modelo.material(this.modelo.tipoViga(e.type).material)?.color || '#c9c9c4')
+        : e.cls === 'roof' || e.cls === 'stair' ? (this.modelo.material(e.material)?.color || '#c9c9c4')
+        : e.cls === 'railing' ? '#8e949a'
+        : e.cls === 'curtain' ? (this.modelo.material(this.modelo.tipoCortina(e.type).material)?.color || '#8e949a')
+        : e.cls === 'terrain' ? (this.modelo.material('M-TER')?.color || '#a8b98a')
         : e.cls === 'zone' ? ((CATEGORIAS_AMBIENTE.find((c) => c[0] === e.cat) || CATEGORIAS_AMBIENTE[0])[2])
         : (this.modelo.material(this.modelo.tipoObjeto(e.type).material)?.color || '#e8e6e1');
       itens.push({ id, geo: g, cor, nivel: e.level, dupla: e.cls === 'mesh' || (e.cls === 'mass' && !(Math.abs(e.h || 0) > 1e-4)) });
@@ -132,6 +138,7 @@ class App {
       it.oculto = (planta && it.nivel !== this.nivelAtualId) || !this.modelo.visivel(el) || (!planta && el.cls === 'zone');
       const g = this.geos.get(it.id);
       if (planta && !it.oculto && g && g.plan) segs.push(...g.plan);
+      if (planta && el.cls === 'terrain') it.oculto = true; // em planta o terreno vale pelas curvas de nível
     }
     if (planta) {
       // símbolos de corte (em todos os níveis) e cotas do nível
@@ -1007,6 +1014,8 @@ class UI {
       h = `<h2>Eixo de trabalho</h2><p class="sub">Encaixes, eixos e grade seguem o eixo de trabalho, como os Eixos do SketchUp e o plano de edição do ArchiCAD.</p>` +
         leitura('Origem', `${fmt(ua.origin[0])} ; ${fmt(ua.origin[1])}`) + leitura('Ângulo', fmt(ua.angle, 1) + '°') +
         '<div class="linha-acoes"><button class="botao" data-acao="eixoReset">Voltar ao eixo do projeto</button></div>';
+    } else if (FERR06[f]) {
+      h = painelFerramenta06(app, f);
     } else if (f === 'porta' || f === 'janela') {
       const kind = f === 'porta' ? 'door' : 'window', o = f === 'porta' ? app.opcoesPorta : app.opcoesJanela;
       h = `<h2>${f === 'porta' ? 'Porta' : 'Janela'}</h2><p class="sub">Passe sobre uma parede · F inverte o lado</p>` +
@@ -1069,6 +1078,8 @@ class UI {
   painelElemento(e) {
     const app = this.app, m = app.modelo, g = app.geos.get(e.id);
     const niveis = m.niveisOrdenados().map((l) => [l.id, l.name]);
+    const h6 = painelElemento06(app, e);
+    if (h6) return h6;
     const camadas = campoSel('Camada', 'camada', m.doc.layers.map((l) => [l.id, l.name]), e.layer || '');
     if (e.cls === 'wall') {
       const t = m.tipoParede(e.type);
@@ -1211,6 +1222,7 @@ class UI {
         Object.values(d.elements).forEach((o) => { if (o.cls === 'opening' && o.wall === w.id) o.s = caminho(w).L - o.s; }); });
     }));
     const ao = (id, fn) => { const x = v(id); if (x) x.onchange = () => fn(x.value); };
+    ligar06(app, box, sel, f);
     if (sel.length === 1) {
       const e = sel[0], id = e.id;
       const mudar = (nome, fn) => m.operar(nome, (d) => fn(d.elements[id], d));

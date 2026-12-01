@@ -49,7 +49,7 @@ A API de um programa é o mapa honesto do que ele sabe fazer. Lemos as duas para
 
 | Grupo da API | O que é no ArchiCAD | No BIMVOS Studio |
 |---|---|---|
-| `API_WallType`, `API_SlabType`, `API_ColumnType`, `API_BeamType`, `API_RoofType`, `API_ShellType`, `API_MorphType`, `API_StairType`, `API_RailingType`, `API_CurtainWallType`, `API_ZoneType`, `API_ObjectType` | Os elementos de construção | ✅ parede, laje, porta, janela, objeto · ⏭ 0.3 pilar, viga, zona (ambiente) · ⏭ 0.6 cobertura, escada, guarda-corpo, parede cortina · ⏭ 0.7 forma livre (Morph) e casca |
+| `API_WallType`, `API_SlabType`, `API_ColumnType`, `API_BeamType`, `API_RoofType`, `API_ShellType`, `API_MorphType`, `API_StairType`, `API_RailingType`, `API_CurtainWallType`, `API_ZoneType`, `API_ObjectType` | Os elementos de construção | ✅ parede, laje, porta, janela, objeto · ⏭ 0.3 pilar, viga, zona (ambiente) · ✅ 0.6 cobertura, escada, guarda-corpo, parede cortina · ⏭ 0.7 forma livre (Morph) e casca |
 | `API_DimensionType`, `API_LabelType`, texto, linha, hachura | Os elementos 2D | ⏭ 0.4 cotas, etiquetas, textos, linhas, hachuras |
 | `API_LayerType`, `API_LayerCombType` | Camadas e combinações | ✅ Camadas · ⏭ 0.4 combinações por vista |
 | `API_BuildingMaterialType` | Material de construção com prioridade de interseção | ✅ Materiais com prioridade 0 a 999 (no IFC 4 vai como prioridade da camada) |
@@ -61,7 +61,7 @@ A API de um programa é o mapa honesto do que ele sabe fazer. Lemos as duas para
 | `ACAPI_Property_*`, `ACAPI_Classification_*` | Propriedades e classificações | ⏭ 0.3 |
 | `ACAPI_IFC_*`, `API_IFCProperty` | Tradutores IFC, propriedades IFC | ✅ IFC 2x3, 4 e 4.3, Psets e quantidades |
 | `APIEnv_GetStorySettingsID` | Pavimentos | ✅ Níveis com nome e cota |
-| `APIDo_EditCurtainWallID`, `API_CWallPanelType` | Edição da parede cortina | ⏭ 0.6 (com os perfis reais do plugin) |
+| `APIDo_EditCurtainWallID`, `API_CWallPanelType` | Edição da parede cortina | ✅ 0.6 grade por perfil e modulação · ⏭ painéis e perfis editáveis um a um |
 
 ---
 
@@ -79,8 +79,8 @@ A API de um programa é o mapa honesto do que ele sabe fazer. Lemos as duas para
 | Forma livre: retângulo, contorno, círculo, empurrar/puxar | SketchUp | ✅ 0.3 |
 | Forma livre → parede ou laje; reconhecer peças do SketchUp | ArchiCAD (Morph → elemento), plugin | ✅ 0.3 |
 | Empurrar/puxar faces laterais, seguir-me, arcos na forma, grupos | SketchUp | ⏭ 0.4 |
-| Cobertura, escada, guarda-corpo | ArchiCAD, Revit | ⏭ 0.6 |
-| Parede cortina com perfis reais | ArchiCAD, plugin | ⏭ 0.6 |
+| Cobertura, escada, guarda-corpo | ArchiCAD, Revit | ✅ 0.6 |
+| Parede cortina com perfis | ArchiCAD, plugin | ✅ 0.6 |
 | NURBS e SubD (forma livre precisa) | Rhino | ⏭ 0.7 |
 | Fachada paramétrica por nós | Grasshopper | ⏭ 0.7 |
 
@@ -121,7 +121,7 @@ A API de um programa é o mapa honesto do que ele sabe fazer. Lemos as duas para
 | Ponto de levantamento (E, N, cota, EPSG) | ArchiCAD, Revit | ✅ 0.2 |
 | Eixo de trabalho (ponto zero e ângulo) | SketchUp, ArchiCAD | ✅ 0.2 |
 | Estudo de sol e sombras | SketchUp | ⏭ 0.4 |
-| Terreno (curvas de nível) | ArchiCAD, SketchUp | ⏭ 0.6 |
+| Terreno (curvas de nível) | ArchiCAD, SketchUp | ✅ 0.6 |
 
 ### Documentação
 

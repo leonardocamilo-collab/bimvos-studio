@@ -437,3 +437,7 @@ body.sem-bandeja .dock { left: calc(264px + (100vw - 264px - 12px) / 2); }
 body.sem-navegador .barra-edicao { left: 344px; }
 .grupo-caixa { padding: 0 3px; }
 @media (max-width: 1600px) { .barra-edicao button span { display: none; } .barra-edicao button { padding: 0 8px; } }
+
+.dock .itens button { width: 36px; height: 38px; }
+.dock .itens button svg { width: 20px; height: 20px; }
+.grupo-caixa { padding: 0 2px; }

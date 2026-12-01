@@ -2,6 +2,43 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.6.0 · 30/11/2026 · Construção: cobertura, escada, guarda-corpo, parede cortina e terreno
+
+Pedido do Leonardo: seguir para a 0.6. As cinco ferramentas entraram nos lugares que a 0.5.1 tinha reservado no grupo Construção.
+
+- **Cobertura (A):**
+  - quatro águas, duas águas, uma água ou plana;
+  - inclinação em %, beiral, espessura, base e material (telha cerâmica ou metálica);
+  - geometria: cada água é um plano que sobe da linha das paredes, e o telhado é o envelope de baixo desses planos, recortado no contorno do beiral;
+  - em planta: beiral, cumeeira e espigões;
+  - área inclinada exata (projeção ÷ cos α).
+- **Escada:**
+  - reta, em L ou em U, com patamar;
+  - degraus calculados pelo desnível: espelho alvo de 17,5 cm e piso por Blondel (63 a 65 cm);
+  - laje (waist) de 12 cm sob os degraus;
+  - planta com pisos, linha de percurso, círculo de saída e seta de chegada.
+- **Guarda-corpo:** em cadeia; vidro com corrimão ou barras com vão de até 11 cm; 1,10 m (NBR 14718); montantes a cada 1,5 m, no máximo.
+- **Parede cortina:**
+  - grade de montantes e travessas com vidro;
+  - quatro perfis (alumínio 50 × 150, alumínio leve, structural glazing, aço), cada um com a sua modulação;
+  - quantidades: painéis, metros de montante e de travessa.
+- **Terreno:**
+  - contorno do lote com cotas nos cantos e pontos cotados;
+  - triangulação de Delaunay e curvas de nível na planta;
+  - área, superfície e volume acima da cota 0.
+- **Em todos os cinco:**
+  - prévia do elemento pronto enquanto se desenha;
+  - painel em Informações;
+  - quantitativos;
+  - camadas novas (Cobertura, Escadas e guarda-corpos, Fachada, Terreno);
+  - materiais novos (telhas, alumínio, terra);
+  - Mover, Girar, Espelhar e Copiar funcionam;
+  - IFC nos três esquemas: IfcRoof, IfcStair, IfcRailing, IfcCurtainWall e IfcGeographicElement (proxy no 2x3) no IfcSite.
+- **Arquivos antigos:** ganham as camadas, os materiais e os perfis novos ao abrir.
+- **Caixa de ferramentas:** botões mais compactos e rótulos curtos nos grupos, para caber com as ferramentas novas.
+- **Correção de roteiro:** Cota de nível, Texto e Etiqueta passaram para a 0.6.1.
+- **Testes:** `test/construcao.test.js` (35 verificações), com a cumeeira, a área inclinada, o cálculo da escada, os sólidos fechados, a grade da cortina, Delaunay, as curvas de nível, a edição e o IFC nos três esquemas.
+
 ## 0.5.1 · 30/11/2026 · Estrutura do software
 
 Pedido do Leonardo: antes de mais ferramentas, organizar o software como o ArchiCAD e o SketchUp. Nada de ferramentas soltas: cada uma com o seu lugar.

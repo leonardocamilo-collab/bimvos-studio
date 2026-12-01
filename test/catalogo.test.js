@@ -19,7 +19,7 @@ const deEdicao = EDICAO.filter((e) => e !== '|' && e[0] !== 'apagar').map((e) =>
 ok([...reais].every((id) => prontas.includes(id) || deEdicao.includes(id)), 'toda ferramenta de tools.js aparece no catálogo ou na barra de edição');
 ok(Object.entries(FERRAMENTAS).every(([, f]) => f.pronta || /^\d+\.\d+(\.\d+)?$/.test(f.versao)), 'as previstas têm versão do roteiro');
 ok([...Object.keys(FERRAMENTAS), ...deEdicao, 'apagar'].every((id) => ICONES[id]), 'todas têm ícone');
-const teclas = prontas.map((id) => FERRAMENTAS[id].tecla).concat(deEdicao.map((id) => EDICAO.find((e) => e[0] === id)[2]));
+const teclas = prontas.map((id) => FERRAMENTAS[id].tecla).filter(Boolean).concat(deEdicao.map((id) => EDICAO.find((e) => e[0] === id)[2]));
 ok(teclas.length === new Set(teclas).size, `atalhos sem conflito (${teclas.length})`);
 ok(ATALHOS.w === 'parede' && ATALHOS.m === 'mover' && ATALHOS.l === 'forma' && ATALHOS.n === 'corte', 'atalhos de sempre mantidos (W, M, L, N)');
 ok(MENUS.map((m) => m.nome).join() === 'Arquivo,Editar,Vista,Criar,Documentar,Projeto,Ajuda', 'barra de menus completa');

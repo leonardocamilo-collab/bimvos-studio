@@ -5,6 +5,7 @@
 import { v2, intersectLines, closestOnSegment } from './math.js';
 import { geometriaObjeto, geometriaMalha } from './objetos.js';
 import { dadosMalha } from './importar.js';
+import { geometriaCobertura, geometriaEscada, geometriaGuardaCorpo, geometriaCortina, geometriaTerreno } from './construcao.js';
 
 const EPS = 1e-6;
 
@@ -470,7 +471,7 @@ export function construirTudo(modelo) {
   modelo.elementos.filter((e) => e.cls === 'object').forEach((o) => {
     try { const g = geometriaObjeto(modelo, o); if (g) res.set(o.id, g); } catch (e) { console.warn('objeto', o.id, e); }
   });
-  for (const [cls, fn] of [['column', geometriaPilar], ['beam', geometriaViga], ['zone', geometriaAmbiente]]) {
+  for (const [cls, fn] of [['column', geometriaPilar], ['beam', geometriaViga], ['zone', geometriaAmbiente], ['roof', geometriaCobertura], ['stair', geometriaEscada], ['railing', geometriaGuardaCorpo], ['curtain', geometriaCortina], ['terrain', geometriaTerreno]]) {
     modelo.elementos.filter((e) => e.cls === cls).forEach((x) => {
       try { const g = fn(modelo, x); if (g) res.set(x.id, g); } catch (e) { console.warn(cls, x.id, e); }
     });
@@ -507,6 +508,11 @@ export function quantitativos(modelo, geos) {
     else if (e.cls === 'beam' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'beam', tipo: modelo.tipoViga(e.type).name, nivel: modelo.nivel(e.level).name, volume: g.volume, comprimento: g.L }); }
     else if (e.cls === 'zone' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'zone', tipo: e.name, numero: e.number, cat: e.cat, nivel: modelo.nivel(e.level).name, area: g.area, perimetro: g.perimetro }); }
     else if (e.cls === 'mass' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'mass', tipo: 'Forma', nivel: modelo.nivel(e.level).name, area: g.area, volume: g.volume || 0 }); }
+    else if (e.cls === 'roof' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'roof', tipo: `Cobertura ${e.kind}`, nivel: modelo.nivel(e.level).name, area: g.area, areaProjecao: g.areaProjecao, volume: g.area * (e.thickness ?? 0.12) }); }
+    else if (e.cls === 'stair' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'stair', tipo: `Escada ${e.kind}`, nivel: modelo.nivel(e.level).name, degraus: g.degraus, area: g.area, un: 1 }); }
+    else if (e.cls === 'railing' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'railing', tipo: `Guarda-corpo (${e.kind})`, nivel: modelo.nivel(e.level).name, comprimento: g.L }); }
+    else if (e.cls === 'curtain' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'curtain', tipo: modelo.tipoCortina(e.type).name, nivel: modelo.nivel(e.level).name, area: g.area, comprimento: g.L, paineis: g.paineis }); }
+    else if (e.cls === 'terrain' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'terrain', tipo: 'Terreno', nivel: modelo.nivel(e.level).name, area: g.area, volume: g.volume }); }
     else if (e.cls === 'mesh') linhas.push({ id: e.id, cls: 'mesh', tipo: e.name, nivel: modelo.nivel(e.level).name, un: 1 });
   }
   return linhas;
