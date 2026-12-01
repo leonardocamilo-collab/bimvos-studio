@@ -1,28 +1,55 @@
 // Barra de menus, montada a partir do catálogo. Cada comando aponta para uma ação do app.
 
 import { MENUS, FERRAMENTAS } from './catalogo.js';
+import { abrirInicio } from './inicio.js';
+import { abrirPainel } from './bandeja.js';
+import { fecharOutras } from './abas.js';
+
+// marcas (✓): ajudas de desenho e painéis visíveis
+const PAINEL = { caixa: 'sem-caixa', navegador: 'sem-navegador', bandeja: 'sem-bandeja', infobox: 'sem-infobox', abas: 'sem-abas' };
+function marcado(app, k) {
+  if (PAINEL[k]) return !document.body.classList.contains(PAINEL[k]);
+  if (k === 'planoCorte') return false;
+  return app.ajudas[k] !== false;
+}
+function alternar(app, ui, k) {
+  if (k === 'planoCorte') { ui.dialogoPlanoCorte(); return; }
+  if (PAINEL[k]) { document.body.classList.toggle(PAINEL[k]); return; }
+  app.ajudas[k] = app.ajudas[k] === false;
+  app.aplicarAjudas();
+  app.aviso(`${app.ajudas[k] ? 'Ligado' : 'Desligado'}: ${{ grade: 'grade', origem: 'origem e eixos', pontos: 'encaixe nos pontos', meio: 'encaixe no meio', naParede: 'encaixe na face da parede', eixos: 'trava nos eixos', guias: 'guias de alinhamento', passo: 'passo de 1 cm' }[k]}`);
+}
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function comandos(app, ui) {
   return {
-    novo: () => app.novo(), exemplo: () => app.exemplo(), abrir: () => $('#arquivo').click(), salvar: () => app.salvarArquivo(),
+    novo: () => abrirInicio(app, 'novo'), exemplo: () => app.exemplo(), abrir: () => $('#arquivo').click(), salvar: () => app.salvarArquivo(),
     importarSkp: () => $('#arquivoSkp').click(), ifc: () => ui.dialogoIFC(), pdf: () => ui.dialogoPDF(),
     png: () => { app.renderer.desenhar(); app.canvas.toBlob((b) => app.baixar(app.nomeArquivo('.png'), b, 'image/png')); },
     desfazer: () => { const r = app.modelo.undo(); if (r) app.aviso('Desfeito: ' + r); },
     refazer: () => { const r = app.modelo.redo(); if (r) app.aviso('Refeito: ' + r); },
     selTudo: () => { app.selecao = new Set(app.modelo.elementos.filter((x) => x.cls !== 'opening' && app.modelo.visivel(x) && !app.modelo.travado(x)).map((x) => x.id)); app.selecionar(null, true); },
     apagar: () => app.apagarSelecao(),
-    vista3d: () => app.modo('3d'), vistaPlanta: () => app.modo('planta'),
+    vista3d: () => { app.vistaSalva = null; app.modo('3d'); }, vistaPlanta: () => { app.vistaSalva = null; app.modo('planta'); },
     enquadrar: () => (app.renderer.modo === 'corte' ? app.renderer.enquadrarCorte(app.caixa()) : app.enquadrar()),
     sol: () => app.ligarSol(!app.renderer.sol.ativo), salvarVista: () => app.salvarVista(),
-    painelNavegador: () => document.body.classList.toggle('sem-navegador'), painelBandeja: () => document.body.classList.toggle('sem-bandeja'),
+
     novaFolha: () => app.novaFolha(), projetoLegal: () => app.projetoLegal(), publicar: () => app.publicarCaderno(),
     quadroAreas: () => ui.dialogoQuadro('areas'), quadroEsquadrias: () => ui.dialogoQuadro('esquadrias'), estatisticas: () => ui.dialogoQuadro('legal'),
     local: () => ui.dialogoProjeto(), materiais: () => ui.dialogoMateriais(),
     eixoReset: () => app.modelo.operar('Eixo de trabalho', (d) => { d.workAxes = { origin: [0, 0], angle: 0 }; }),
     atalhos: () => ui.dialogoAtalhos(), catalogo: () => ui.dialogoCatalogo(), sobre: () => $('#dlgLicenca').showModal(),
+    inicio: () => abrirInicio(app), aprendizado: () => abrirInicio(app, 'aprender'), novidades: () => abrirInicio(app, 'novidades'),
+    niveis: () => ui.dialogoNiveis(), planoCorte: () => ui.dialogoPlanoCorte(),
+    atualizarAmbientes: () => app.atualizarAmbientes(),
+    reconhecer: () => { const ids = [...app.selecao].filter((id) => ['mesh', 'mass'].includes(app.modelo.el(id)?.cls)); if (ids.length) app.reconhecerPecas(ids); else app.aviso('Selecione peças importadas ou formas'); },
+    salvarVistaPrancha: () => app.salvarVistaNaPrancha(),
+    camadasComb: () => { abrirPainel(ui, 'camadas'); document.querySelector('#comboCamadas')?.focus(); },
+    caixaCompacta: () => { document.body.classList.toggle('caixa-compacta'); app.renderer.redimensionar?.(); },
+    foco: () => document.body.classList.toggle('foco'),
+    fecharAbas: () => fecharOutras(app),
   };
 }
 
@@ -37,15 +64,16 @@ export function montarMenus(app, ui) {
       rotulo = f.nome; tecla = f.tecla || ''; versao = f.pronta ? '' : f.versao;
     }
     if (id.startsWith('edicao:')) versao = '';
-    const pronto = !versao;
-    return `<button data-cmd="${esc(id)}"${pronto ? '' : ' disabled'}><span>${esc(rotulo)}</span>${pronto ? (tecla ? `<kbd>${esc(tecla)}</kbd>` : '') : `<em>${esc(versao)}</em>`}</button>`;
+    const pronto = !versao, marca = id.startsWith('marca:') && id !== 'marca:planoCorte';
+    return `<button data-cmd="${esc(id)}"${pronto ? '' : ' disabled'}${marca ? ' class="com-marca"' : ''}><span>${marca ? '<b class="marca">✓</b>' : ''}${esc(rotulo)}</span>${pronto ? (tecla ? `<kbd>${esc(tecla)}</kbd>` : '') : `<em>${esc(versao)}</em>`}</button>`;
   };
   barra.innerHTML = MENUS.map((m) => `<div class="menu-wrap"><button class="menu-bt" data-menu="${m.id}">${esc(m.nome)}</button><div class="menu" id="menu-${m.id}">${m.itens.map(item).join('')}</div></div>`).join('');
   const fechar = () => barra.querySelectorAll('.menu').forEach((x) => x.classList.remove('aberto'));
+  const marcar = (menu) => menu.querySelectorAll('[data-cmd^="marca:"]').forEach((b) => b.classList.toggle('marcado', marcado(app, b.dataset.cmd.slice(6))));
   let aberto = false;
   barra.querySelectorAll('.menu-bt').forEach((b) => {
-    b.onclick = (e) => { e.stopPropagation(); const m = $('#menu-' + b.dataset.menu), ja = m.classList.contains('aberto'); fechar(); if (!ja) { m.classList.add('aberto'); aberto = true; } else aberto = false; };
-    b.onmouseenter = () => { if (aberto && !$('#menu-' + b.dataset.menu).classList.contains('aberto')) { fechar(); $('#menu-' + b.dataset.menu).classList.add('aberto'); } };
+    b.onclick = (e) => { e.stopPropagation(); const m = $('#menu-' + b.dataset.menu), ja = m.classList.contains('aberto'); fechar(); if (!ja) { marcar(m); m.classList.add('aberto'); aberto = true; } else aberto = false; };
+    b.onmouseenter = () => { if (aberto && !$('#menu-' + b.dataset.menu).classList.contains('aberto')) { fechar(); marcar($('#menu-' + b.dataset.menu)); $('#menu-' + b.dataset.menu).classList.add('aberto'); } };
   });
   document.addEventListener('click', () => { fechar(); aberto = false; });
   barra.querySelectorAll('[data-cmd]').forEach((b) => (b.onclick = (e) => {
@@ -53,6 +81,7 @@ export function montarMenus(app, ui) {
     const id = b.dataset.cmd;
     if (id.startsWith('ferramenta:')) return app.ferramentas.usar(id.slice(11));
     if (id.startsWith('edicao:')) return app.ferramentas.usar(id.slice(7));
+    if (id.startsWith('marca:')) return alternar(app, ui, id.slice(6));
     cmds[id]?.();
   }));
 }

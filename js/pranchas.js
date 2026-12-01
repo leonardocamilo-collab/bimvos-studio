@@ -169,7 +169,7 @@ export const novaVista = (tipo, ref, escala, x = 0, y = 0) => ({ id: 'VT' + Date
 export function montarProjetoLegal(modelo, geos, secoes, medidas, formato = 'A3') {
   const u = areaUtil(formato), W = u.x1 - u.x0, H = u.y1 - u.y0;
   const folhas = [];
-  const nova = (nome) => { const f = { id: 'F' + (folhas.length + 1) + Date.now().toString(36), numero: '', nome, formato, vistas: [] }; folhas.push(f); return f; };
+  const nova = (nome, pasta) => { const f = { id: 'F' + (folhas.length + 1) + Date.now().toString(36), numero: '', nome, pasta, formato, vistas: [] }; folhas.push(f); return f; };
   const niveis = modelo.niveisOrdenados().filter((l) => modelo.elementos.some((e) => e.level === l.id && (e.cls === 'wall' || e.cls === 'zone')));
   // uma escala comum para as plantas (a que cabe a maior com o quadro ao lado)
   let escP = 50;
@@ -178,15 +178,15 @@ export function montarProjetoLegal(modelo, geos, secoes, medidas, formato = 'A3'
     escP = Math.max(escP, escalaQueCabe(mx[0] - mn[0] + 1, mx[1] - mn[1] + 2, W - 140, H));
   }
   niveis.forEach((l, i) => {
-    const f = nova(`Planta ${l.name}`);
+    const f = nova(`Planta ${l.name}`, 'Plantas');
     f.vistas.push(novaVista('planta', l.id, escP));
     if (i === 0) f.vistas.push(novaVista('quadro', 'areas', 0), novaVista('quadro', 'legal', 0));
   });
   // cortes e fachadas: dois por folha, na escala das plantas quando couber
   const cs = secoes.filter((s) => s.kind === 'corte'), fs = secoes.filter((s) => s.kind === 'fachada');
-  const porFolha = (lista, nome) => {
+  const porFolha = (lista, nome, pasta) => {
     for (let i = 0; i < lista.length; i += 2) {
-      const par = lista.slice(i, i + 2), f = nova(par.map((s) => s.name).join(' e ') || nome);
+      const par = lista.slice(i, i + 2), f = nova(par.map((s) => s.name).join(' e ') || nome, pasta);
       for (const s of par) {
         const md = medidas(s.id);
         const esc = Math.max(escP, escalaQueCabe(md.larguraM + 1.2, md.alturaM + 0.5, W - 40, H / 2 - 20));
@@ -194,9 +194,9 @@ export function montarProjetoLegal(modelo, geos, secoes, medidas, formato = 'A3'
       }
     }
   };
-  porFolha(cs, 'Cortes');
-  porFolha(fs, 'Fachadas');
-  if (modelo.elementos.some((e) => e.cls === 'opening')) nova('Quadro de esquadrias').vistas.push(novaVista('quadro', 'esquadrias', 0));
+  porFolha(cs, 'Cortes', 'Cortes');
+  porFolha(fs, 'Fachadas', 'Fachadas');
+  if (modelo.elementos.some((e) => e.cls === 'opening')) nova('Quadro de esquadrias', 'Quadros').vistas.push(novaVista('quadro', 'esquadrias', 0));
   folhas.forEach((f, i) => { f.numero = `A${String(i + 1).padStart(2, '0')}`; });
   return folhas;
 }

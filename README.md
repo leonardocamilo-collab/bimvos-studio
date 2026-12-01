@@ -32,7 +32,7 @@ Também roda no GitHub Pages (Settings → Pages → branch `main`, pasta `/`).
 - **0.3:** forma livre (R, L, C), empurrar/puxar (U), Forma → Elemento e reconhecer as peças do SketchUp como parede ou laje.
 - **0.2.1:** importar SketchUp (.skp, versões 4 a 2026) com o OpenSKP (MIT). Licenças em `vendor/LICENCAS.md`.
 
-O catálogo completo de ferramentas, e de onde cada uma vem, está em `docs/FERRAMENTAS.md`. O uso está em `docs/MANUAL.md` e os exercícios em `docs/CADERNO.md`. A organização da tela e do código (menus, caixa de ferramentas, Navegador, Bandeja), no modelo do ArchiCAD e do SketchUp, está em `docs/ARQUITETURA.md`.
+O catálogo completo de ferramentas, e de onde cada uma vem, está em `docs/FERRAMENTAS.md`. O uso está em `docs/MANUAL.md` e os exercícios em `docs/CADERNO.md`. A organização da tela e do código (menus, caixa de ferramentas, Navegador, Bandeja), no modelo do ArchiCAD e do SketchUp, está em `docs/ARQUITETURA.md`, e a análise das telas do ArchiCAD que a orientou, em `docs/REFERENCIA_ARCHICAD.md`.
 
 ## O que já faz (0.1)
 

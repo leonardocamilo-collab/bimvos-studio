@@ -3,21 +3,21 @@
 // com o seu lugar, a tecla, a referência (ArchiCAD, SketchUp, Revit, Rhino) e o status:
 // pronta = já funciona; senão, a versão em que entra. A interface é montada a partir deste arquivo.
 
-// ---------- Caixa de ferramentas (como a Toolbox do ArchiCAD e o Large Tool Set do SketchUp) ----------
+// ---------- Caixa de ferramentas (Toolbox do ArchiCAD: seções Modelagem, Ponto de Vista, Documentação) ----------
+// A caixa fica em pé, à esquerda, em duas colunas com nome; cada seção recolhe.
 export const GRUPOS = [
-  { id: 'selecao', nome: 'Seleção', ferramentas: ['selecionar'] },
-  { id: 'livre', nome: 'Desenho livre', curto: 'Livre', ref: 'SketchUp', ferramentas: ['forma', 'empurrar', 'siga', 'escala'] },
-  { id: 'construcao', nome: 'Construção', ref: 'ArchiCAD · Revit', ferramentas: ['parede', 'pilar', 'viga', 'laje', 'cobertura', 'escada', 'guarda', 'cortina', 'terreno'] },
-  { id: 'aberturas', nome: 'Aberturas', ferramentas: ['porta', 'janela', 'claraboia'] },
-  { id: 'interiores', nome: 'Interiores', curto: 'Interior', ferramentas: ['objeto', 'ambiente'] },
-  { id: 'documentacao', nome: 'Documentação', curto: 'Docs', ref: 'ArchiCAD', ferramentas: ['cota', 'cotanivel', 'texto', 'etiqueta', 'corte', 'vistainterna'] },
-  { id: 'auxiliares', nome: 'Medição e eixos', curto: 'Medir', ferramentas: ['medir', 'eixos', 'guia'] },
-  { id: 'parametrico', nome: 'Paramétrico', curto: 'Param.', ref: 'Grasshopper · Rhino', ferramentas: ['nos', 'nurbs'] },
+  { id: 'selecao', nome: 'Seleção', ferramentas: ['selecionar', 'medir'] },
+  { id: 'modelagem', nome: 'Modelagem', ref: 'ArchiCAD · Revit', ferramentas: ['parede', 'laje', 'pilar', 'viga', 'porta', 'janela', 'objeto', 'luminaria', 'cobertura', 'escada', 'guarda', 'cortina', 'claraboia', 'abertura', 'terreno', 'ambiente'] },
+  { id: 'livre', nome: 'Desenho livre', ref: 'SketchUp · Morph', ferramentas: ['forma', 'empurrar', 'siga', 'escala'] },
+  { id: 'vista', nome: 'Ponto de vista', ref: 'ArchiCAD', ferramentas: ['corte', 'elevacao', 'vistainterna', 'detalhe', 'camera'] },
+  { id: 'documentacao', nome: 'Documentação', ref: 'ArchiCAD', ferramentas: ['cota', 'cotanivel', 'cotaraio', 'cotaangulo', 'texto', 'etiqueta'] },
+  { id: 'auxiliares', nome: 'Eixos e guias', ref: 'SketchUp', ferramentas: ['eixos', 'guia', 'grelha'] },
+  { id: 'parametrico', nome: 'Paramétrico', ref: 'Grasshopper · Rhino', ferramentas: ['nos', 'nurbs'] },
 ];
 
 // tecla: atalho; pronta: false → aparece no catálogo e nos menus, desligada, com a versão
 export const FERRAMENTAS = {
-  selecionar: { nome: 'Selecionar', tecla: 'V', pronta: true },
+  selecionar: { nome: 'Selecionar', curto: 'Seta', tecla: 'V', pronta: true },
   forma: { nome: 'Forma', tecla: 'R', pronta: true, desc: 'Retângulo (R), contorno (L) e círculo (C)' },
   empurrar: { nome: 'Empurrar/Puxar', curto: 'Puxar', tecla: 'U', pronta: true },
   siga: { nome: 'Siga-me', versao: '0.7', desc: 'Varre um perfil por um caminho (SketchUp Follow Me)' },
@@ -45,6 +45,14 @@ export const FERRAMENTAS = {
   medir: { nome: 'Medir', tecla: 'T', pronta: true },
   eixos: { nome: 'Eixo de trabalho', curto: 'Eixo', tecla: 'Y', pronta: true },
   guia: { nome: 'Linha guia', curto: 'Guia', versao: '0.6' },
+  luminaria: { nome: 'Luminária', versao: '0.7', desc: 'Objetos de luz para o estudo de iluminação' },
+  abertura: { nome: 'Abertura', versao: '0.6.1', desc: 'Vão sem esquadria em parede ou laje (shaft, passagem, vão de escada)' },
+  elevacao: { nome: 'Elevação', versao: '0.6.1', desc: 'Fachada desenhada à mão, além das quatro automáticas' },
+  detalhe: { nome: 'Detalhe', versao: '0.7', desc: 'Recorte ampliado de uma planta ou corte' },
+  camera: { nome: 'Câmera', versao: '0.6.1', desc: 'Ponto de vista 3D posicionado na planta' },
+  cotaraio: { nome: 'Cota radial', curto: 'Raio', versao: '0.6.1' },
+  cotaangulo: { nome: 'Cota de ângulo', curto: 'Ângulo', versao: '0.6.1' },
+  grelha: { nome: 'Sistema de grelha', curto: 'Grelha', versao: '0.7', desc: 'Eixos estruturais nomeados (A, B, C · 1, 2, 3)' },
   nos: { nome: 'Nós paramétricos', curto: 'Nós', versao: '0.7' },
   nurbs: { nome: 'Superfície NURBS', curto: 'NURBS', versao: '0.7' },
 };
@@ -61,40 +69,51 @@ export const ATALHOS = {
   l: 'forma',
 };
 
-// ---------- Barra de menus ----------
-// cada item: [id do comando, rótulo, atalho] ou '-' (separador); ferramenta:id usa a ferramenta do catálogo
+// ---------- Barra de menus (Arquivo · Edição · Vista · Modelagem · Documentação · Projeto · Janela · Ajuda) ----------
+// item: [comando, rótulo, atalho, versão] · '-' separa · ferramenta:id usa o catálogo · marca:chave mostra ✓ (ajudas e painéis)
+const ferramentasDe = (g) => GRUPOS.find((x) => x.id === g).ferramentas.map((f) => [`ferramenta:${f}`]);
 export const MENUS = [
   { id: 'arquivo', nome: 'Arquivo', itens: [
-    ['novo', 'Novo projeto'], ['exemplo', 'Abrir o exemplo (casa)'], ['abrir', 'Abrir…', 'Ctrl O'], '-',
+    ['inicio', 'Início…'], ['novo', 'Novo projeto…', 'Ctrl N'], ['abrir', 'Abrir…', 'Ctrl O'], ['exemplo', 'Abrir o exemplo (casa)'], '-',
     ['salvar', 'Salvar (.bimvos)', 'Ctrl S'], '-',
     ['importarSkp', 'Importar SketchUp (.skp)…'], ['importarIfc', 'Importar IFC…', '', '0.7'], ['importarDwg', 'Importar DWG/DXF…', '', '0.7'], '-',
     ['ifc', 'Exportar IFC (2x3, 4, 4.3)…'], ['pdf', 'Pranchas em PDF…', 'Ctrl P'], ['png', 'Salvar imagem da vista'],
   ] },
-  { id: 'editar', nome: 'Editar', itens: [
+  { id: 'editar', nome: 'Edição', itens: [
     ['desfazer', 'Desfazer', 'Ctrl Z'], ['refazer', 'Refazer', 'Ctrl Shift Z'], '-',
     ['selTudo', 'Selecionar tudo', 'Ctrl A'], ['apagar', 'Apagar', 'Del'], '-',
     ...EDICAO.filter((e) => e !== '|' && e[0] !== 'apagar').map((e) => [`edicao:${e[0]}`, e[1], e[2]]),
   ] },
   { id: 'vista', nome: 'Vista', itens: [
-    ['vista3d', '3D', 'P'], ['vistaPlanta', 'Planta', 'P'], ['enquadrar', 'Enquadrar tudo', 'Shift Z'], '-',
-    ['sol', 'Estudo de sol e sombras'], ['salvarVista', 'Salvar a vista atual'], '-',
-    ['painelNavegador', 'Mostrar/ocultar o Navegador'], ['painelBandeja', 'Mostrar/ocultar a Bandeja'],
+    ['vistaPlanta', 'Planta', 'F2'], ['vista3d', '3D', 'F3'], ['enquadrar', 'Enquadrar tudo', 'Shift Z'], '-',
+    ['marca:grade', 'Grade'], ['marca:origem', 'Origem e eixo de trabalho'], ['marca:planoCorte', 'Plano de corte em planta…'], '-',
+    ['marca:pontos', 'Encaixe nos pontos (pontas, cantos, centros)'], ['marca:meio', 'Encaixe no meio'], ['marca:naParede', 'Encaixe na face da parede'],
+    ['marca:eixos', 'Travar nos eixos'], ['marca:guias', 'Guias de alinhamento'], ['marca:passo', 'Passo de 1 cm'], '-',
+    ['sol', 'Estudo de sol e sombras'], ['salvarVista', 'Salvar a vista atual', 'Alt F7'],
   ] },
-  { id: 'criar', nome: 'Criar', itens: [
-    ...['livre', 'construcao', 'aberturas', 'interiores', 'parametrico'].flatMap((g, i) => [...(i ? ['-'] : []), ...GRUPOS.find((x) => x.id === g).ferramentas.map((f) => [`ferramenta:${f}`])]),
+  { id: 'modelagem', nome: 'Modelagem', itens: [
+    ...ferramentasDe('modelagem'), '-', ...ferramentasDe('livre'), '-',
+    ['niveis', 'Definições de níveis…', 'Ctrl 7'], ['atualizarAmbientes', 'Atualizar ambientes'], ['reconhecer', 'Reconhecer peças selecionadas'], '-',
+    ['verificar', 'Verificação do modelo (sobreposições)', '', '0.7'], ...ferramentasDe('parametrico'),
   ] },
-  { id: 'documentar', nome: 'Documentar', itens: [
-    ...GRUPOS.find((x) => x.id === 'documentacao').ferramentas.map((f) => [`ferramenta:${f}`]), '-',
-    ['novaFolha', 'Nova prancha'], ['projetoLegal', 'Montar Projeto legal'], ['publicar', 'Publicar caderno (PDF)'], '-',
-    ['quadroAreas', 'Quadro de áreas'], ['quadroEsquadrias', 'Quadro de esquadrias'], ['estatisticas', 'Estatísticas do projeto'],
+  { id: 'documentar', nome: 'Documentação', itens: [
+    ...ferramentasDe('vista'), '-', ...ferramentasDe('documentacao'), '-',
+    ['planoCorte', 'Plano de corte em planta…'], ['novaFolha', 'Nova prancha'], ['salvarVistaPrancha', 'Salvar vista e pôr na prancha'], ['projetoLegal', 'Montar Projeto legal'], '-',
+    ['quadroAreas', 'Quadro de áreas'], ['quadroEsquadrias', 'Quadro de esquadrias'], ['estatisticas', 'Estatísticas do projeto'], '-',
+    ['publicar', 'Publicar…'],
   ] },
   { id: 'projeto', nome: 'Projeto', itens: [
-    ['local', 'Local, norte, levantamento e terreno…'], '-',
-    ['materiais', 'Materiais…'], ['tipos', 'Tipos de parede, laje e esquadria…', '', '0.6'], ['camadasComb', 'Combinações de camadas…', '', '0.6'], '-',
+    ['local', 'Local, norte, levantamento e terreno…'], ['niveis', 'Níveis…'], '-',
+    ['materiais', 'Materiais…'], ['tipos', 'Tipos de parede, laje e esquadria…', '', '0.6.1'], ['camadasComb', 'Combinações de camadas…'], '-',
     ['eixoReset', 'Voltar ao eixo do projeto'],
   ] },
+  { id: 'janela', nome: 'Janela', itens: [
+    ['marca:caixa', 'Caixa de ferramentas'], ['marca:navegador', 'Navegador'], ['marca:bandeja', 'Bandeja'], ['marca:infobox', 'Barra de informações'], ['marca:abas', 'Abas das vistas'], '-',
+    ['caixaCompacta', 'Caixa de ferramentas compacta'], ['foco', 'Tela cheia (esconder painéis)', 'Ctrl \\'], '-',
+    ['fecharAbas', 'Fechar as outras abas'],
+  ] },
   { id: 'ajuda', nome: 'Ajuda', itens: [
-    ['atalhos', 'Atalhos de teclado'], ['catalogo', 'Catálogo de ferramentas'], ['sobre', 'Sobre o BIMVOS Studio'],
+    ['aprendizado', 'Central de aprendizado'], ['atalhos', 'Atalhos de teclado'], ['catalogo', 'Catálogo de ferramentas'], '-', ['novidades', 'Novidades desta versão'], ['sobre', 'Sobre o BIMVOS Studio'],
   ] },
 ];
 

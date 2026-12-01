@@ -26,34 +26,44 @@ export function desenharNavegador(ui) {
   $('#tituloNav').textContent = def.titulo;
   const va = app.vistaAtual, modo = app.renderer.modo;
   let h = '';
+  const breve = (nome, v) => item('data-v="breve"', nome, v, false, ' em-breve');
   if (aba === 'projeto') {
     const secs = app.secoes();
-    h = grupo('Plantas · níveis', '<button class="mini" data-x="novoNivel" title="Novo nível (dois cliques numa planta editam nome e cota)">+</button>') +
+    h = grupo('Plantas · níveis', '<button class="mini" data-x="novoNivel" title="Novo nível (dois cliques numa planta editam nome e cota · Ctrl 7 abre as definições)">+</button>') +
       m.niveisOrdenados().reverse().map((l) => item(`data-v="planta" data-n="${l.id}"`, esc(l.name), `${l.elevation >= 0 ? '+' : ''}${fmt(l.elevation)}`, modo === 'planta' && l.id === app.nivelAtualId && !app.emPrancha)).join('') +
       grupo('Cortes') + (secs.filter((s) => s.kind !== 'fachada').map((s) => item(`data-v="corte" data-s="${s.id}"`, esc(s.name), 'corte', modo === 'corte' && va?.id === s.id)).join('') || '<li class="vazia"><span>Ferramenta Corte (N)</span></li>') +
       grupo('Fachadas') + secs.filter((s) => s.kind === 'fachada').map((s) => item(`data-v="corte" data-s="${s.id}"`, esc(s.name), 'fachada', modo === 'corte' && va?.id === s.id)).join('') +
-      grupo('3D') + item('data-v="3d"', 'Perspectiva', '', modo === '3d' && !app.vistaSalva && !app.emPrancha) +
+      grupo('Elevações interiores') + breve('Pela ferramenta Vista interna', '0.6') +
+      grupo('Detalhes') + breve('Recortes ampliados', '0.7') +
+      grupo('3D') + item('data-v="3d"', 'Perspectiva', '', modo === '3d' && !app.vistaSalva && !app.emPrancha) + breve('Axonometria', '0.6.1') +
       grupo('Listas e quadros') + item('data-v="quadro" data-q="areas"', 'Quadro de áreas', '') + item('data-v="quadro" data-q="esquadrias"', 'Quadro de esquadrias', '') +
       item('data-v="quadro" data-q="legal"', 'Estatísticas do projeto', '');
   }
   if (aba === 'vistas') {
     const vs = d.views || [];
-    h = grupo('Vistas salvas', '<button class="mini" data-x="salvarVista" title="Salvar a vista atual (câmera e camadas)">+</button>') +
-      (vs.length ? vs.map((v) => item(`data-v="salva" data-w="${v.id}"`, esc(v.name), v.layers ? `${Object.values(v.layers).filter(Boolean).length} cam.` : 'vista', modo === '3d' && app.vistaSalva === v.id && !app.emPrancha)).join('')
-        : '<li class="vazia"><span>Enquadre o modelo e use + para guardar a câmera e as camadas visíveis</span></li>');
+    const pastas = [['planta', 'Plantas'], ['corte', 'Cortes e fachadas'], ['3d', '3D']];
+    h = grupo('Mapa de vistas', '<button class="mini" data-x="salvarVista" title="Salvar a vista atual com as camadas (Alt F7)">+</button>') +
+      (vs.length ? pastas.map(([k, nome]) => { const ls = vs.filter((v) => (v.modo || '3d') === k); return ls.length ? grupo(nome) + ls.map((v) => item(`data-v="salva" data-w="${v.id}"`, esc(v.name), v.layers ? `${Object.values(v.layers).filter(Boolean).length} cam.` : 'vista',
+        (k === '3d' ? app.vistaSalva === v.id : false) && modo === '3d' && !app.emPrancha)).join('') : ''; }).join('')
+        : '<li class="vazia"><span>Abra uma planta, um corte ou o 3D, arrume as camadas e use + (Alt F7). A vista guarda o ponto de vista e as camadas.</span></li>');
   }
   if (aba === 'pranchas') {
+    const fs = d.sheets || [];
+    const pastas = [...new Set(fs.map((f) => f.pasta || 'Pranchas'))];
     h = grupo('Caderno de pranchas', '<button class="mini" data-x="novaFolha" title="Nova prancha">+</button>') +
-      ((d.sheets || []).map((f) => item(`data-v="folha" data-f="${f.id}"`, `${esc(f.numero)} · ${esc(f.nome)}`, f.formato, app.emPrancha && app.folhaAtual === f.id)).join('') || '<li class="vazia"><span>Nenhuma prancha ainda</span></li>') +
+      (fs.length ? pastas.map((p) => `<li class="pasta-nav"><span>${esc(p)}</span><span class="meta">${fs.filter((f) => (f.pasta || 'Pranchas') === p).length}</span></li>` +
+        fs.filter((f) => (f.pasta || 'Pranchas') === p).map((f) => item(`data-v="folha" data-f="${f.id}"`, `${esc(f.numero)} · ${esc(f.nome)}`, f.formato, app.emPrancha && app.folhaAtual === f.id, ' na-pasta')).join('')).join('')
+        : '<li class="vazia"><span>Nenhuma prancha ainda · use + ou Montar Projeto legal</span></li>') +
       grupo('Montagem automática') + item('data-v="legal"', '⚙︎ Montar Projeto legal', '', false, ' acao-mapa') +
-      grupo('Prancha-modelo') + item('data-v="breve"', 'Carimbo e moldura da BIMVOS', '0.6', false, ' em-breve');
+      grupo('Pranchas-modelo (mestres)') + ['A4 vertical', 'A3 horizontal', 'A2 horizontal', 'A1 horizontal'].map((n) => breve(n, '0.6.1')).join('');
   }
   if (aba === 'publicar') {
     const n = (d.sheets || []).length;
-    h = grupo('Documentação') + item('data-v="publicar"', 'Caderno de pranchas (PDF)', n ? `${n} pr.` : '—', false, n ? '' : ' em-breve') + item('data-v="pdf"', 'Plantas e cortes avulsos (PDF)', '') +
-      grupo('Modelo BIM') + item('data-v="ifc" data-e="IFC2X3"', 'IFC 2x3', 'CV 2.0') + item('data-v="ifc" data-e="IFC4"', 'IFC 4', 'RV 1.2') + item('data-v="ifc" data-e="IFC4X3"', 'IFC 4.3', 'ADD2') +
-      grupo('Projeto') + item('data-v="salvar"', 'Arquivo do projeto (.bimvos)', '') + item('data-v="png"', 'Imagem da vista atual (PNG)', '') +
-      grupo('Em breve') + item('data-v="breve"', 'DWG/DXF das plantas', '0.7', false, ' em-breve') + item('data-v="breve"', 'Enviar ao SketchUp (plugin)', '0.6', false, ' em-breve');
+    h = grupo('Conjunto 1 · Caderno de pranchas') + ((d.sheets || []).map((f) => item(`data-v="folha" data-f="${f.id}"`, `${esc(f.numero)} · ${esc(f.nome)}`, 'PDF', false, ' na-pasta')).join('') || '<li class="vazia"><span>Monte o caderno em Pranchas</span></li>') +
+      (n ? `<li class="publicar-linha"><button class="botao primario" data-x="publicar">Publicar ${n} prancha${n > 1 ? 's' : ''}</button></li>` : '') +
+      grupo('Conjunto 2 · Modelo BIM') + item('data-v="ifc" data-e="IFC2X3"', 'IFC 2x3', 'CV 2.0') + item('data-v="ifc" data-e="IFC4"', 'IFC 4', 'RV 1.2') + item('data-v="ifc" data-e="IFC4X3"', 'IFC 4.3', 'ADD2') +
+      grupo('Conjunto 3 · Avulsos') + item('data-v="pdf"', 'Plantas e cortes (PDF)', '') + item('data-v="salvar"', 'Arquivo do projeto (.bimvos)', '') + item('data-v="png"', 'Imagem da vista atual (PNG)', '') +
+      grupo('Em breve') + breve('DWG/DXF das plantas', '0.7') + breve('Enviar ao SketchUp (plugin)', '0.7');
   }
   const ul = $('#mapaProjeto');
   ul.innerHTML = h;
@@ -61,6 +71,7 @@ export function desenharNavegador(ui) {
     ev.stopPropagation();
     if (b.dataset.x === 'novaFolha') app.novaFolha();
     if (b.dataset.x === 'salvarVista') app.salvarVista();
+    if (b.dataset.x === 'publicar') app.publicarCaderno();
     if (b.dataset.x === 'novoNivel') m.operar('Novo nível', (dd) => {
       const top = [...dd.levels].sort((a, c) => c.elevation - a.elevation)[0];
       dd.levels.push({ id: 'N' + dd.seq++, name: `Nível ${dd.levels.length}`, elevation: Math.round((top.elevation + 3) * 100) / 100, height: 2.8 });

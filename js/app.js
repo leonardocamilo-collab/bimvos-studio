@@ -20,20 +20,24 @@ import { importarSkp } from './importar.js';
 import { formaEmLaje, formaEmParedes, reconhecer } from './edicao.js';
 
 const $ = (s) => document.querySelector(s);
-import { ICONES } from './ui/icones.js';
+import { ICONES, icone } from './ui/icones.js';
 import { FERRAMENTAS, EDICAO, FERR_EDICAO, ATALHOS, GRUPOS, resumoCatalogo } from './ui/catalogo.js';
 import { montarMenus } from './ui/menus.js';
 import { montarCaixa } from './ui/caixa.js';
 import { montarNavegador, desenharNavegador } from './ui/navegador.js';
 import { montarBandeja, desenharBandeja } from './ui/bandeja.js';
 import { OPCOES06, FERR06, painelFerramenta06, painelElemento06, ligar06 } from './ui/paineis06.js';
+import { desenharInfobox } from './ui/infobox.js';
+import { desenharAbas, fecharOutras } from './ui/abas.js';
+import { abrirInicio, CHAVE_MINI } from './ui/inicio.js';
 const CHAVE_LOCAL = 'bimvos-studio:projeto';
 
 class App {
   constructor() {
     this.canvas = $('#vista');
     this.renderer = new Renderer(this.canvas);
-    this.modelo = new Modelo(carregarLocal() || novoDocumento());
+    const guardado = carregarLocal();
+    this.modelo = new Modelo(guardado || novoDocumento());
     this.nivelAtualId = this.modelo.doc.levels[0].id;
     this.selecao = new Set();
     this.hoverId = null;
@@ -44,6 +48,9 @@ class App {
     this.opcoesObjeto = { type: 'OB-CAMA-C' };
     this.opcoesPilar = { type: 'PIL-14x30' };
     this.opcoes06 = OPCOES06();
+    // ajudas de desenho (Vista): o que encaixa e o que aparece, como Visualização → Vínculos no ArchiCAD
+    this.ajudas = { grade: true, origem: true, pontos: true, meio: true, naParede: true, eixos: true, guias: true, passo: true };
+    try { Object.assign(this.ajudas, JSON.parse(localStorage.getItem('bimvos-studio:ajudas')) || {}); } catch { /* padrão */ }
     this.opcoesViga = { type: 'VIG-14x30', offset: 0 };
     this.opcoesAmbiente = { cat: 'social', nome: '' };
     this.ui = new UI(this);
@@ -53,7 +60,28 @@ class App {
     this.eventos();
     this.ferramentas.usar('selecionar');
     if (this.modelo.elementos.length) this.enquadrar();
+    this.aplicarAjudas();
     this.loop();
+    if (!guardado) abrirInicio(this);
+  }
+
+  aplicarAjudas() {
+    this.renderer.mostrarGrade = this.ajudas.grade;
+    this.renderer.mostrarOrigem = this.ajudas.origem;
+    try { localStorage.setItem('bimvos-studio:ajudas', JSON.stringify(this.ajudas)); } catch { /* sem armazenamento */ }
+    this.pedirDesenho();
+  }
+
+  // miniatura do projeto para o Início
+  guardarMiniatura() {
+    try {
+      if (this.emPrancha || !this.modelo.elementos.length) return;
+      this.renderer.desenhar();
+      const c = document.createElement('canvas'), w = 360, h = Math.round(360 * this.canvas.height / this.canvas.width);
+      c.width = w; c.height = h;
+      const g = c.getContext('2d'); g.fillStyle = '#f5f5f7'; g.fillRect(0, 0, w, h); g.drawImage(this.canvas, 0, 0, w, h);
+      localStorage.setItem(CHAVE_MINI, c.toDataURL('image/jpeg', 0.7));
+    } catch { /* sem armazenamento */ }
   }
 
   nivelAtual() { return this.modelo.nivel(this.nivelAtualId); }
@@ -71,7 +99,7 @@ class App {
     this.aplicarVisibilidade();
     this.marcarSelecao();
     this.ui.atualizar();
-    if (!inicio) salvarLocal(this.modelo.doc);
+    if (!inicio) { salvarLocal(this.modelo.doc); clearTimeout(this.tMini); this.tMini = setTimeout(() => this.guardarMiniatura(), 1500); }
     $('#vazio').style.display = this.modelo.elementos.length && !this.emPrancha ? 'none' : (this.emPrancha ? 'none' : '');
     if (this.emPrancha) { if (this.folha()) this.desenharFolha(); else this.sairFolha(); }
     this.pedirDesenho();
@@ -131,7 +159,8 @@ class App {
     const planta = this.renderer.modo === 'planta';
     const nv = this.nivelAtual();
     this.renderer.nivelZ = nv.elevation;
-    this.renderer.clip = nv.elevation + 1.2;
+    const pc = this.modelo.doc.project?.planoCorte ?? 1.2;
+    this.renderer.clip = nv.elevation + pc;
     const segs = [];
     for (const it of this.renderer.itens.values()) {
       const el = this.modelo.el(it.id) || {};
@@ -148,7 +177,7 @@ class App {
         if (e.cls === 'dim' && e.level === this.nivelAtualId) { const [pa, pb] = resolverCota(this.modelo, e), dc = desenhoCota(pa, pb, e.off); if (dc) segs.push(...dc.segs); }
       }
     }
-    this.renderer.definirPlanta(segs, nv.elevation + 1.21);
+    this.renderer.definirPlanta(segs, nv.elevation + pc + 0.01);
     // no corte: linhas de nível
     if (this.renderer.modo === 'corte') this.linhasNivelCorte();
     this.marcarSelecao?.();
@@ -355,8 +384,10 @@ class App {
         }
       }
     } else if (modo === 'corte') {
+      const col = document.querySelector('#coluna'), lim = col && getComputedStyle(col).display !== 'none' ? col.getBoundingClientRect().left - 135 : Infinity;
       for (const l of this.niveisCorte || []) {
         const t = this.renderer.naTela(l.p);
+        if (t) t[0] = Math.min(t[0], lim);
         if (t) h.push(`<div class="rot-nivel" style="left:${t[0]}px;top:${t[1]}px"><b>${esc(l.nome)}</b><span>${l.cota >= 0 ? '+' : ''}${fmt(l.cota)}</span></div>`);
       }
     }
@@ -378,13 +409,22 @@ class App {
   }
 
   // vistas salvas (Mapa de Vistas): câmera + camadas visíveis
+  // vistas salvas (Mapa de Vistas): o ponto de vista (planta, corte ou 3D) + as camadas visíveis
   salvarVista() {
-    if (this.emPrancha) this.sairFolha();
-    if (this.renderer.modo !== '3d') this.modo('3d');
-    const n = (this.modelo.doc.views || []).length + 1;
-    const camadas = Object.fromEntries(this.modelo.doc.layers.map((l) => [l.id, l.visible !== false]));
-    this.modelo.operar('Salvar vista', (d) => { d.views ||= []; d.views.push({ id: 'V' + d.seq++, name: `Vista ${n}`, cam: JSON.parse(JSON.stringify(this.renderer.cam)), layers: camadas }); });
-    this.aviso(`Vista ${n} salva com a câmera e as camadas`);
+    if (this.emPrancha) { this.aviso('Abra uma planta, um corte ou o 3D para salvar a vista'); return null; }
+    const modo = this.renderer.modo, d0 = this.modelo.doc;
+    const camadas = Object.fromEntries(d0.layers.map((l) => [l.id, l.visible !== false]));
+    const nome = modo === 'planta' ? `Planta ${this.nivelAtual().name}` : modo === 'corte' ? (this.vistaAtual?.name || 'Corte') : `Vista ${(d0.views || []).filter((v) => !v.modo || v.modo === '3d').length + 1}`;
+    const v = { id: '', name: nome, modo, layers: camadas };
+    if (modo === '3d') v.cam = JSON.parse(JSON.stringify(this.renderer.cam));
+    if (modo === 'planta') v.ref = this.nivelAtualId;
+    if (modo === 'corte') v.ref = this.vistaAtual?.id;
+    const id = this.modelo.operar('Salvar vista', (d) => { d.views ||= []; v.id = 'V' + d.seq++; d.views.push(v); return v.id; });
+    if (this.ui) this.ui.abaNav = 'vistas';
+    if (modo === '3d') this.vistaSalva = id;
+    this.ui?.atualizar();
+    this.aviso(`“${nome}” salva no Mapa de Vistas, com as camadas`);
+    return id;
   }
 
   abrirVista(id) {
@@ -393,10 +433,42 @@ class App {
     if (this.emPrancha) this.sairFolha();
     if (w.layers && this.modelo.doc.layers.some((l) => w.layers[l.id] != null && (l.visible !== false) !== w.layers[l.id]))
       this.modelo.operar('Camadas da vista', (d) => { for (const l of d.layers) if (w.layers[l.id] != null) l.visible = w.layers[l.id]; });
+    const modo = w.modo || '3d';
+    if (modo === 'planta') { this.vistaSalva = null; this.nivelAtualId = w.ref; this.modo('planta'); return; }
+    if (modo === 'corte') { this.vistaSalva = null; this.abrirCorte(w.ref); return; }
     Object.assign(this.renderer.cam, JSON.parse(JSON.stringify(w.cam)));
     this.modo('3d');
     this.vistaSalva = w.id;
     this.ui.atualizar();
+  }
+
+  // Salvar vista e pôr na prancha (como Alt+F7 do ArchiCAD): planta ou corte vão para a prancha aberta por último
+  salvarVistaNaPrancha() {
+    const modo = this.renderer.modo;
+    if (this.emPrancha || modo === '3d') { this.aviso('Abra uma planta ou um corte para pôr na prancha'); return; }
+    const tipo = modo === 'planta' ? 'planta' : 'corte', ref = modo === 'planta' ? this.nivelAtualId : this.vistaAtual?.id;
+    const d = this.modelo.doc;
+    let f = (d.sheets || []).find((x) => x.id === this.ultimaFolha) || (d.sheets || [])[d.sheets.length - 1];
+    if (!f) { this.novaFolha(); f = d.sheets[d.sheets.length - 1]; }
+    const u = areaUtil(f.formato);
+    const nv = novaVista(tipo, ref, 50, (u.x0 + u.x1) / 2, (u.y0 + u.y1) / 2);
+    const fal = this.imagensFalsas([f]);
+    this.modelo.operar('Pôr vista na prancha', (dd) => { const ff = dd.sheets.find((x) => x.id === f.id); ff.vistas.push(nv); arrumar(this.modelo, this.geos, ff, fal); });
+    this.abrirFolha(f.id);
+    this.aviso(`Vista posta na prancha ${f.numero}`);
+  }
+
+  // Atualizar ambientes: refaz o contorno de cada ambiente pelas paredes atuais
+  atualizarAmbientes() {
+    const amb = this.ferramentas.lista.ambiente, zs = this.modelo.elementos.filter((e) => e.cls === 'zone');
+    let n = 0;
+    this.modelo.operar('Atualizar ambientes', (d) => {
+      for (const z of zs) {
+        const r = detectarAmbienteApp(amb.obstaculos(z.level), pontoRotulo(z.pts));
+        if (r && r.pts.length >= 3) { d.elements[z.id].pts = r.pts; n++; }
+      }
+    });
+    this.aviso(`${n} de ${zs.length} ambientes atualizados pelas paredes`);
   }
 
   enquadrar() { this.renderer.enquadrar(this.caixa() || [[-5, -5, 0], [5, 5, 3]]); }
@@ -468,6 +540,14 @@ class App {
       if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); this.salvarArquivo(); return; }
       if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); this.selecao = new Set(this.modelo.elementos.filter((x) => x.cls !== 'opening' && this.modelo.visivel(x) && !this.modelo.travado(x)).map((x) => x.id)); this.selecionar(null, true); return; }
       if (mod && e.key.toLowerCase() === 'p') { e.preventDefault(); this.ui.dialogoPDF(); return; }
+      if (!$('#inicio').hidden) return;
+      if (e.key === 'F2') { e.preventDefault(); this.vistaSalva = null; this.modo('planta'); return; }
+      if (e.key === 'F3') { e.preventDefault(); this.vistaSalva = null; this.modo('3d'); return; }
+      if (e.altKey && e.key === 'F7') { e.preventDefault(); this.salvarVista(); return; }
+      if (mod && e.key === '\\') { e.preventDefault(); document.body.classList.toggle('foco'); return; }
+      if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); abrirInicio(this, 'novo'); return; }
+      if (mod && e.key === '7') { e.preventDefault(); this.ui.dialogoNiveis(); return; }
+      if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); $('#arquivo').click(); return; }
       if (alvo.id === 'vcb') {
         if (e.key === 'Enter') { e.preventDefault(); const t = alvo.value; alvo.value = ''; alvo.blur(); this.ferramentas.atual.valor?.(t); }
         if (e.key === 'Escape') { alvo.value = ''; alvo.blur(); }
@@ -562,6 +642,7 @@ class App {
 
   abrirFolha(id) {
     if (this.ui) this.ui.abaNav = 'pranchas';
+    this.ultimaFolha = id;
     if (this.renderer.sol?.ativo) this.ligarSol(false);
     this.folhaAtual = id;
     this.vistaFolhaSel = null;
@@ -762,13 +843,13 @@ class UI {
     $('#arquivo').onchange = (e) => { const f = e.target.files[0]; if (f) f.text().then((t) => app.abrirArquivo(t)); e.target.value = ''; };
     $('#arquivoSkp').onchange = (e) => { const f = e.target.files[0]; if (f) app.importarSketchUp(f); e.target.value = ''; };
     $('#bLicenca').onclick = () => $('#dlgLicenca').showModal();
+    $('#bInicio').onclick = () => abrirInicio(app);
     $('#bComecar').onclick = () => app.ferramentas.usar('parede');
     $('#bExemplo').onclick = () => app.exemplo();
   }
 
   ferramentaMudou(nome) {
     document.querySelectorAll('#dock button[data-f], #barraEdicao button').forEach((b) => b.classList.toggle('ativo', b.dataset.f === nome));
-    document.querySelectorAll('#dock .grupo-caixa').forEach((g) => g.classList.toggle('tem-ativa', !!g.querySelector(`.itens button[data-f="${nome}"]`)));
     $('#status').textContent = FERRAMENTAS[nome]?.nome || EDICAO.find((e) => e[0] === nome)?.[1] || '';
     this.barra();
     this.app.canvas.style.cursor = nome === 'selecionar' ? '' : 'crosshair';
@@ -783,9 +864,12 @@ class UI {
     $('#bRefazer').disabled = !m.refazer.length;
     desenharNavegador(this);
     desenharBandeja(this);
+    desenharAbas(this.app);
     this.inspetor();
     this.barra();
   }
+
+  infobox() { desenharInfobox(this.app); }
 
   renomearVista(id) {
     const m = this.app.modelo, v = (m.doc.views || []).find((x) => x.id === id);
@@ -812,10 +896,57 @@ class UI {
       <div class="tabela-rolar">${tab}</div><div class="linha-acoes"><button class="botao primario" data-fechar>Fechar</button></div>`);
   }
 
+  // Definições de níveis (Ctrl+7), como as Definições de Pisos do ArchiCAD
+  dialogoNiveis() {
+    const m = this.app.modelo;
+    const linhas = () => m.niveisOrdenados().reverse().map((l) => `<tr data-n="${l.id}"><td><input value="${esc(l.name)}" data-k="name"></td>
+      <td><input class="num" value="${fmt(l.elevation)}" data-k="elevation"></td><td><input class="num" value="${fmt(l.height ?? 2.8)}" data-k="height"></td>
+      <td class="num">${m.elementos.filter((e) => e.level === l.id).length}</td><td><button class="mini" data-del="${l.id}" title="Apagar o nível (só vazio)">×</button></td></tr>`).join('');
+    this.abrirDialogo(`<h2>DEFINIÇÕES DE NÍVEIS</h2><p class="sub">Cota de cada nível em relação ao zero do projeto. A altura de piso a piso vem do nível de cima; o pé-direito vale para o último nível.</p>
+      <div class="tabela-rolar"><table class="tabela"><thead><tr><th>Nome</th><th class="num">Cota (m)</th><th class="num">Pé-direito (m)</th><th class="num">Elementos</th><th></th></tr></thead><tbody id="tNiv">${linhas()}</tbody></table></div>
+      <div class="linha-acoes"><button class="botao" id="nAcima">Novo nível acima</button><button class="botao" id="nAbaixo">Novo nível abaixo</button><button class="botao primario" data-fechar>Pronto</button></div>`, (dlg) => {
+      const ligar = () => {
+        dlg.querySelectorAll('#tNiv input').forEach((inp) => (inp.onchange = () => {
+          const id = inp.closest('tr').dataset.n, k = inp.dataset.k;
+          const v = k === 'name' ? inp.value.trim() : parseNum(inp.value);
+          if (k !== 'name' && isNaN(v)) return;
+          m.operar('Editar nível', (d) => { const l = d.levels.find((x) => x.id === id); if (k === 'name') l.name = v || l.name; else l[k] = v; });
+          dlg.querySelector('#tNiv').innerHTML = linhas(); ligar();
+        }));
+        dlg.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
+          const id = b.dataset.del;
+          if (m.elementos.some((e) => e.level === id) || m.doc.levels.length < 2) { this.app.aviso('Só dá para apagar um nível vazio'); return; }
+          m.operar('Apagar nível', (d) => { d.levels = d.levels.filter((x) => x.id !== id); });
+          if (this.app.nivelAtualId === id) this.app.nivelAtualId = m.doc.levels[0].id;
+          dlg.querySelector('#tNiv').innerHTML = linhas(); ligar();
+        }));
+      };
+      ligar();
+      const novo = (acima) => { m.operar('Novo nível', (d) => {
+        const ord = [...d.levels].sort((a, c) => a.elevation - c.elevation), ref = acima ? ord[ord.length - 1] : ord[0];
+        d.levels.push({ id: 'N' + d.seq++, name: acima ? `Nível ${d.levels.length}` : `Subsolo ${d.levels.filter((l) => l.elevation < 0).length + 1}`, elevation: Math.round((ref.elevation + (acima ? 3 : -3)) * 100) / 100, height: 2.8 });
+      }); dlg.querySelector('#tNiv').innerHTML = linhas(); ligar(); };
+      dlg.querySelector('#nAcima').onclick = () => novo(true);
+      dlg.querySelector('#nAbaixo').onclick = () => novo(false);
+    });
+  }
+
+  // Plano de corte em planta (Documentação → Plano de corte), como no ArchiCAD
+  dialogoPlanoCorte() {
+    const m = this.app.modelo, atual = m.doc.project.planoCorte ?? 1.2;
+    this.abrirDialogo(`<h2>PLANO DE CORTE EM PLANTA</h2><p class="sub">Altura, acima de cada nível, em que a planta corta o modelo. O que está acima aparece só pelas linhas de projeção (beiral, cumeeira).</p>
+      <label class="campo"><span>Altura do corte (m)</span><input id="pcAlt" value="${fmt(atual)}"></label>
+      <div class="linha-acoes"><button class="botao" data-pc="1.2">1,20 (padrão)</button><button class="botao" data-pc="1.5">1,50</button><button class="botao primario" id="pcOk">Aplicar</button></div>`, (dlg) => {
+      const aplicar = (v) => { if (!(v > 0.05 && v < 10)) return; m.operar('Plano de corte', (d) => { d.project.planoCorte = v; }); dlg.close(); this.app.aviso(`Plano de corte a ${fmt(v)} m`); };
+      dlg.querySelectorAll('[data-pc]').forEach((b) => (b.onclick = () => aplicar(parseFloat(b.dataset.pc))));
+      dlg.querySelector('#pcOk').onclick = () => aplicar(parseNum(dlg.querySelector('#pcAlt').value));
+    });
+  }
+
   dialogoAtalhos() {
     const linhas = [...GRUPOS.flatMap((g) => g.ferramentas.filter((id) => FERRAMENTAS[id].pronta && FERRAMENTAS[id].tecla).map((id) => [FERRAMENTAS[id].tecla, FERRAMENTAS[id].nome, g.nome])),
       ...EDICAO.filter((e) => e !== '|').map((e) => [e[2], e[1], 'Edição']),
-      ['Ctrl Z / Ctrl Shift Z', 'Desfazer / refazer', 'Geral'], ['P', 'Alternar 3D e planta', 'Vista'], ['Shift Z', 'Enquadrar tudo', 'Vista'], ['Esc', 'Cancelar / voltar a Selecionar', 'Geral'], ['Ctrl P', 'Pranchas em PDF', 'Arquivo']];
+      ['Ctrl Z / Ctrl Shift Z', 'Desfazer / refazer', 'Geral'], ['F2 / F3', 'Planta / 3D (como no ArchiCAD)', 'Vista'], ['P', 'Alternar 3D e planta', 'Vista'], ['Alt F7', 'Salvar a vista atual', 'Vista'], ['Ctrl 7', 'Definições de níveis', 'Modelagem'], ['Ctrl \\', 'Tela cheia (esconder painéis)', 'Janela'], ['Ctrl N', 'Novo projeto (Início)', 'Arquivo'], ['Shift Z', 'Enquadrar tudo', 'Vista'], ['Esc', 'Cancelar / voltar a Selecionar', 'Geral'], ['Ctrl P', 'Pranchas em PDF', 'Arquivo']];
     this.abrirDialogo(`<h2>ATALHOS DE TECLADO</h2><p class="sub">Digite a medida a qualquer momento: ela vai para a caixa Medida, como no SketchUp.</p>
       <div class="tabela-rolar"><table class="tabela"><thead><tr><th>Tecla</th><th>Comando</th><th>Grupo</th></tr></thead><tbody>${linhas.map((l) => `<tr><td><kbd>${esc(l[0])}</kbd></td><td>${esc(l[1])}</td><td>${esc(l[2])}</td></tr>`).join('')}</tbody></table></div>
       <div class="linha-acoes"><button class="botao primario" data-fechar>Fechar</button></div>`);
@@ -823,7 +954,7 @@ class UI {
 
   dialogoCatalogo() {
     const h = resumoCatalogo().map((g) => `<div class="grupo-tit">${esc(g.grupo.toUpperCase())}${g.ref ? ` <small>· ${esc(g.ref)}</small>` : ''}</div>
-      <div class="cat-grade">${g.ferramentas.map((f) => `<div class="cat-item${f.pronta ? '' : ' em-breve'}"><svg viewBox="0 0 24 24">${ICONES[f.id] || ''}</svg><span>${esc(f.nome)}</span><em>${f.pronta ? (f.tecla || '✓') : esc(f.versao)}</em></div>`).join('')}</div>`).join('');
+      <div class="cat-grade">${g.ferramentas.map((f) => `<div class="cat-item${f.pronta ? '' : ' em-breve'}">${icone(f.id)}<span>${esc(f.nome)}</span><em>${f.pronta ? (f.tecla || '✓') : esc(f.versao)}</em></div>`).join('')}</div>`).join('');
     this.abrirDialogo(`<h2>CATÁLOGO DE FERRAMENTAS</h2><p class="sub">Toda ferramenta tem o seu lugar na caixa. As que estão em cinza já têm grupo e versão marcados no roteiro.</p>${h}
       <div class="linha-acoes"><button class="botao primario" data-fechar>Fechar</button></div>`);
   }
@@ -832,6 +963,7 @@ class UI {
     const f = this.app.ferramentas?.nomeAtual;
     const mostrar = this.app.selecao.size > 0 || FERR_EDICAO.has(f);
     $('#barraEdicao').classList.toggle('visivel', mostrar);
+    void FERRAMENTAS; void ICONES;
   }
 
   renomearCamada(id) {
@@ -967,6 +1099,7 @@ class UI {
   // ---------- inspetor ----------
   inspetor() {
     const app = this.app, m = app.modelo, box = $('#inspetor');
+    desenharInfobox(app);
     if (app.emPrancha) { this.inspetorFolha(); return; }
     const sel = [...app.selecao].map((id) => m.el(id)).filter(Boolean);
     const f = app.ferramentas?.nomeAtual;

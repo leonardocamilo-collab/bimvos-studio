@@ -1,0 +1,102 @@
+// INÍCIO (como a tela "Iniciar o Archicad"): novo projeto a partir de um modelo, abrir, continuar,
+// aprendizado (os exercícios do Caderno) e as novidades. Abre sozinho quando não há projeto guardado.
+
+import { novoDocumento } from '../model.js';
+import { casaExemplo } from '../exemplo.js';
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const DOCS = 'https://github.com/leonardocamilo-collab/bimvos-studio/blob/main/docs/';
+export const CHAVE_MINI = 'bimvos-studio:miniatura';
+
+// modelos de projeto (os "templates")
+export const MODELOS = [
+  { id: 'branco', nome: 'Em branco', desc: 'Térreo, Pavimento 1 e Cobertura · camadas, materiais e tipos do BIMVOS', criar: () => novoDocumento(), ico: '<rect x="5" y="4" width="14" height="16" rx="2.5"/><path d="M12 9v6M9 12h6"/>' },
+  { id: 'casa', nome: 'Casa térrea (exemplo)', desc: 'Paredes, esquadrias, mobiliário e varanda curva, pronta para estudar', criar: () => casaExemplo(), ico: '<path d="M4 11 12 4.5 20 11v8.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M10 20.5v-5h4v5"/>' },
+  { id: 'lote', nome: 'Lote urbano 12 × 30', desc: 'Terreno com cotas nos cantos e área do lote no Projeto legal', criar: () => {
+    const d = novoDocumento(); d.name = 'Lote 12 × 30';
+    d.elements['TER-0001'] = { id: 'TER-0001', cls: 'terrain', level: 'N0', pts: [[-1, -1, -0.5], [11, -1, -0.5], [11, 29, 1.2], [-1, 29, 1.0]], pontos: [], equidistancia: 0.5, esp: 1, name: 'Lote', layer: 'L-TER' };
+    d.seq = Math.max(d.seq || 1, 2); d.project.terreno = { area: 360, permeavel: 0 }; return d; },
+    ico: '<path d="M4 18c3-5 5-7 8-4s5-6 8-6"/><path d="M4 21h16"/>' },
+  { id: 'edificio', nome: 'Edifício de 4 pavimentos', desc: 'Térreo, três tipos e cobertura, pé-direito de 3,06 m', criar: () => {
+    const d = novoDocumento(); d.name = 'Edifício';
+    d.levels = ['Térreo', 'Tipo 1', 'Tipo 2', 'Tipo 3', 'Cobertura'].map((n, i) => ({ id: 'N' + i, name: n, elevation: Math.round(i * 3.06 * 100) / 100, height: 2.8 })); return d; },
+    ico: '<rect x="6" y="3.5" width="12" height="17" rx="1.5"/><path d="M9 7.5h2M13 7.5h2M9 11h2M13 11h2M9 14.5h2M13 14.5h2M11 20.5v-3h2v3"/>' },
+];
+
+const EXERCICIOS = [
+  ['Primeiras paredes', 'Parede, medida digitada e esquadrias', 'CADERNO.md'],
+  ['Cobertura e terreno', 'Exercício 19 · quatro águas, lote com cotas', 'CADERNO.md#exerc%C3%ADcio-19--cobertura-e-terreno-20-min'],
+  ['Escada e pele de vidro', 'Exercício 20 · escada em U, guarda-corpo, cortina', 'CADERNO.md#exerc%C3%ADcio-20--escada-guarda-corpo-e-pele-de-vidro-20-min'],
+  ['Projeto legal em um clique', 'Exercício 17 · caderno de pranchas', 'CADERNO.md#exerc%C3%ADcio-17--projeto-legal-em-um-clique-20-min'],
+];
+
+const ICO = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+
+export function abrirInicio(app, aba = 'inicio') {
+  const el = $('#inicio');
+  const temProjeto = app.modelo.elementos.length > 0;
+  let mini = null;
+  try { mini = localStorage.getItem(CHAVE_MINI); } catch { /* sem armazenamento */ }
+  const lado = [['inicio', 'Início', '<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>'], ['novo', 'Novo', '<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>'],
+    ['aprender', 'Aprendizado', '<path d="M3 9l9-4.5L21 9l-9 4.5z"/><path d="M7 11.2V16c2.8 2 7.2 2 10 0v-4.8"/>'], ['novidades', 'Novidades', '<path d="M4 10v4l3 .5L16 19V5L7 9.5z"/><path d="M19 9.5a3.5 3.5 0 0 1 0 5"/>']];
+  const cartao = (attrs, ico, tit, sub) => `<button class="ini-cartao" ${attrs}><span class="ini-ico">${ICO(ico)}</span><b>${esc(tit)}</b><small>${esc(sub)}</small></button>`;
+  let corpo = '';
+  if (aba === 'inicio' || aba === 'novo') {
+    corpo = `<div class="ini-tit">INICIAR NOVO PROJETO</div><div class="ini-grade">` +
+      MODELOS.map((mo) => cartao(`data-modelo="${mo.id}"`, mo.ico, mo.nome, mo.desc)).join('') + '</div>' +
+      `<div class="ini-tit">ABRIR</div><div class="ini-grade">` +
+      cartao('data-x="abrir"', '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>', 'Abrir projeto…', 'Arquivo .bimvos do seu computador') +
+      cartao('data-x="skp"', '<path d="M12 3.5 20 8v8l-8 4.5L4 16V8z"/><path d="M4 8l8 4.5L20 8M12 12.5v8"/>', 'Importar SketchUp…', 'Modelo .skp de qualquer versão, peças reconhecíveis') + '</div>';
+    if (aba === 'inicio' && temProjeto) corpo = `<div class="ini-tit">CONTINUAR</div><div class="ini-grade"><button class="ini-recente" data-x="continuar">${mini ? `<img src="${mini}" alt="">` : '<span class="ini-sem-mini"></span>'}<b>${esc(app.modelo.doc.name)}</b><small>${app.modelo.elementos.length} elementos · guardado neste navegador</small></button></div>` + corpo;
+  }
+  if (aba === 'aprender') corpo = `<div class="ini-tit">APRENDIZADO</div><p class="ini-p">Exercícios curtos do Caderno, na ordem em que as ferramentas se encaixam no projeto. O manual completo explica cada área da tela.</p><div class="ini-grade">` +
+    EXERCICIOS.map(([t, s, u]) => `<a class="ini-cartao" href="${DOCS}${u}" target="_blank" rel="noopener"><span class="ini-ico">${ICO('<path d="M6 4.5h9l3 3v12H6z"/><path d="M9 11h6M9 14.5h6"/>')}</span><b>${esc(t)}</b><small>${esc(s)}</small></a>`).join('') +
+    `<a class="ini-cartao" href="${DOCS}MANUAL.md" target="_blank" rel="noopener"><span class="ini-ico">${ICO('<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z"/><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H19"/>')}</span><b>Manual de uso</b><small>A tela, as ferramentas e os atalhos</small></a></div>`;
+  if (aba === 'novidades') corpo = `<div class="ini-tit">NOVIDADES · 0.6.1</div><ul class="ini-lista">
+    <li><b>Organização do ArchiCAD:</b> caixa de ferramentas em pé com seções, barra de informações, abas das vistas, Navegador e Bandeja à direita.</li>
+    <li><b>Vara mágica</b> na Laje e na Cobertura: um clique dentro das paredes.</li>
+    <li><b>Ajudas de desenho</b> no menu Vista: ligue e desligue cada encaixe, a grade e o passo de 1 cm.</li>
+    <li><b>Camadas em pastas</b> e <b>combinações de camadas</b>.</li>
+    <li><b>Ícones novos</b>, no traço das SF Symbols.</li>
+    <li>0.6: cobertura, escada, guarda-corpo, parede cortina e terreno.</li></ul>
+    <a class="botao" href="https://github.com/leonardocamilo-collab/bimvos-studio/blob/main/HISTORICO.md" target="_blank" rel="noopener">Histórico completo</a>`;
+  el.innerHTML = `<div class="ini-janela" role="dialog" aria-label="Início">
+    <nav class="ini-lado">${lado.map(([k, n, p]) => `<button data-aba="${k}" class="${k === aba ? 'ativo' : ''}">${ICO(p)}${n}</button>`).join('')}
+      <div class="ini-rodape">BIMVOS Studio 0.6.1<br>Licença educacional</div></nav>
+    <section class="ini-corpo"><div class="ini-cab"><h1>${aba === 'aprender' ? 'Aprender' : aba === 'novidades' ? 'Novidades' : 'BIMVOS Studio'}</h1>${temProjeto ? '<button class="mini ini-fechar" data-x="fechar" title="Fechar (Esc)">×</button>' : ''}</div>${corpo}</section></div>`;
+  el.hidden = false;
+  document.body.classList.add('no-inicio');
+  const fechar = () => { el.hidden = true; document.body.classList.remove('no-inicio'); };
+  el.onclick = (ev) => {
+    if (ev.target === el && temProjeto) { fechar(); return; }
+    const b = ev.target.closest('button');
+    if (!b) return;
+    if (b.dataset.aba) { abrirInicio(app, b.dataset.aba); return; }
+    if (b.dataset.modelo) {
+      const mo = MODELOS.find((x) => x.id === b.dataset.modelo);
+      if (temProjeto && !confirmarTroca(app)) return;
+      app.selecao.clear(); app.abas = [];
+      app.modelo.substituir(mo.criar());
+      app.nivelAtualId = app.modelo.doc.levels[0].id;
+      fechar();
+      if (app.modelo.elementos.length) app.enquadrar(); else app.renderer.enquadrar([[-5, -5, 0], [5, 5, 3]]);
+      app.aviso(`Novo projeto: ${mo.nome}`);
+      return;
+    }
+    const x = b.dataset.x;
+    if (x === 'fechar' || x === 'continuar') fechar();
+    if (x === 'abrir') { fechar(); $('#arquivo').click(); }
+    if (x === 'skp') { fechar(); $('#arquivoSkp').click(); }
+  };
+  el.onkeydown = (ev) => { if (ev.key === 'Escape' && temProjeto) fechar(); };
+}
+
+// o projeto em aberto fica guardado no navegador; ainda assim, trocar pede confirmação (o desfazer não volta de um projeto novo)
+function confirmarTroca(app) {
+  // a confirmação é feita no próprio cartão: o primeiro clique arma, o segundo confirma
+  if (app._armado && Date.now() - app._armado < 4000) { app._armado = 0; return true; }
+  app._armado = Date.now();
+  app.aviso('Clique de novo para trocar de projeto. Salve antes (Ctrl S) se quiser guardar o atual.');
+  return false;
+}

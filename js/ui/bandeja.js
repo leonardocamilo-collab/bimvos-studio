@@ -17,7 +17,7 @@ const ICO_TRAVA = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height
 // conteúdo fixo de cada painel (o corpo é preenchido em desenharBandeja)
 const CORPO = {
   info: '<div id="inspetor" class="inspetor"></div>',
-  camadas: '<div class="barra-painel"><button class="mini" id="bNovaCamada" title="Nova camada">+</button></div><ul id="listaCamadas" class="lista camadas"></ul>',
+  camadas: '<div class="barra-painel combo"><select id="comboCamadas" aria-label="Combinação de camadas" title="Combinação de camadas"></select><button class="mini" id="bSalvarCombo" title="Guardar as camadas visíveis como combinação">⊕</button><button class="mini" id="bNovaCamada" title="Nova camada">+</button></div><ul id="listaCamadas" class="lista camadas"></ul>',
   estrutura: '<ul id="arvore" class="lista arvore"></ul>',
   materiais: '<div class="barra-painel"><button class="botao pequeno" id="bEditarMat">Editar…</button></div><ul id="listaMateriais" class="lista"></ul>',
   biblioteca: '<div id="listaBiblioteca" class="bib-bandeja"></div>',
@@ -40,7 +40,7 @@ export function montarBandeja(ui) {
     sec.classList.toggle('aberto', ui.paineisAbertos[id]);
     gravarEstado(ui.paineisAbertos);
   }));
-  $('#bNovaCamada').onclick = () => ui.app.modelo.operar('Nova camada', (d) => { d.layers.push({ id: 'L-' + d.seq++, name: `Camada ${d.layers.length + 1}`, visible: true, locked: false }); });
+  $('#bNovaCamada').onclick = () => ui.app.modelo.operar('Nova camada', (d) => { d.layers.push({ id: 'L-' + d.seq++, name: `Camada ${d.layers.length + 1}`, grupo: 'Outras', visible: true, locked: false }); });
   $('#bEditarMat').onclick = () => ui.dialogoMateriais();
 }
 
@@ -55,15 +55,40 @@ export function desenharBandeja(ui) {
   const geos = app.geos || new Map();
   const cont = (id, t) => { const el = $('#cont-' + id); if (el) el.textContent = t; };
 
-  // ---- camadas ----
-  $('#listaCamadas').innerHTML = d.layers.map((l) => {
-    const n = m.elementos.filter((e) => e.layer === l.id).length;
-    return `<li data-l="${l.id}" class="${l.visible === false ? 'apagada' : ''}"><span class="nome-c">${esc(l.name)}</span><span class="meta">${n}</span>
-      <button class="mini olho${l.visible === false ? ' off' : ''}" data-x="vis" title="Mostrar/ocultar">${ICO_OLHO}</button>
-      <button class="mini trava${l.locked ? ' on' : ''}" data-x="trava" title="Travar/destravar">${ICO_TRAVA}</button></li>`;
+  // ---- camadas: em pastas, com combinações (como no ArchiCAD) ----
+  const combos = d.layerCombos || [];
+  const bate = (c) => d.layers.every((l) => (l.visible !== false) === (!c.on || c.on.includes(l.id)));
+  const cAtual = combos.find(bate);
+  $('#comboCamadas').innerHTML = (cAtual ? '' : '<option value="">(personalizada)</option>') + combos.map((c) => `<option value="${c.id}"${c === cAtual ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
+  $('#comboCamadas').onchange = (ev) => { const c = combos.find((x) => x.id === ev.target.value); if (c) m.operar('Combinação de camadas', (dd) => { for (const l of dd.layers) l.visible = !c.on || c.on.includes(l.id); }); };
+  $('#bSalvarCombo').onclick = () => {
+    const nome = `Combinação ${combos.length + 1}`;
+    m.operar('Nova combinação', (dd) => { dd.layerCombos ||= []; dd.layerCombos.push({ id: 'CB-' + dd.seq++, name: nome, on: dd.layers.filter((l) => l.visible !== false).map((l) => l.id) }); });
+    app.aviso(`${nome} guardada · dois cliques no nome da pasta… ou renomeie em Projeto → Combinações`);
+  };
+  const pastas = [...new Set(d.layers.map((l) => l.grupo || 'Outras'))];
+  ui.pastasFechadas ||= new Set();
+  $('#listaCamadas').innerHTML = pastas.map((p) => {
+    const ls = d.layers.filter((l) => (l.grupo || 'Outras') === p), vis = ls.filter((l) => l.visible !== false).length, fech = ui.pastasFechadas.has(p);
+    return `<li class="pasta-cam${fech ? '' : ' aberta'}" data-pasta="${esc(p)}"><span><i>›</i>${esc(p)}</span><span class="meta">${vis}/${ls.length}</span>
+      <button class="mini olho${vis ? '' : ' off'}" data-x="pvis" title="Mostrar/ocultar a pasta">${ICO_OLHO}</button></li>` +
+      (fech ? '' : ls.map((l) => {
+        const n = m.elementos.filter((e) => e.layer === l.id).length;
+        return `<li data-l="${l.id}" class="cam${l.visible === false ? ' apagada' : ''}"><span class="nome-c">${esc(l.name)}</span><span class="meta">${n}</span>
+          <button class="mini olho${l.visible === false ? ' off' : ''}" data-x="vis" title="Mostrar/ocultar">${ICO_OLHO}</button>
+          <button class="mini trava${l.locked ? ' on' : ''}" data-x="trava" title="Travar/destravar">${ICO_TRAVA}</button></li>`;
+      }).join(''));
   }).join('');
-  cont('camadas', d.layers.length);
-  $('#listaCamadas').querySelectorAll('li').forEach((li) => {
+  cont('camadas', `${d.layers.filter((l) => l.visible !== false).length}/${d.layers.length}`);
+  $('#listaCamadas').querySelectorAll('li.pasta-cam').forEach((li) => {
+    const p = li.dataset.pasta;
+    li.onclick = (ev) => {
+      if (ev.target.closest('[data-x=pvis]')) { const ls = d.layers.filter((l) => (l.grupo || 'Outras') === p), ligar = !ls.some((l) => l.visible !== false); m.operar('Mostrar pasta', (dd) => dd.layers.forEach((l) => { if ((l.grupo || 'Outras') === p) l.visible = ligar; })); return; }
+      if (ui.pastasFechadas.has(p)) ui.pastasFechadas.delete(p); else ui.pastasFechadas.add(p);
+      desenharBandeja(ui);
+    };
+  });
+  $('#listaCamadas').querySelectorAll('li.cam').forEach((li) => {
     const id = li.dataset.l;
     li.querySelectorAll('button').forEach((b) => (b.onclick = (ev) => {
       ev.stopPropagation();

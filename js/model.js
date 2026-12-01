@@ -28,6 +28,18 @@ export const CLASSES = {
   terrain: { nome: 'Terreno', plural: 'Terrenos', ifc: 'IfcGeographicElement' },
 };
 
+// pastas das camadas (como as pastas de camadas do ArchiCAD: Design › Arquitetônico, Estrutural…)
+export const PASTA_CAMADA = { 'L-PAR': 'Arquitetura', 'L-LAJ': 'Arquitetura', 'L-COB': 'Arquitetura', 'L-CIR': 'Arquitetura', 'L-FAC': 'Arquitetura',
+  'L-EST': 'Estrutura', 'L-MOB': 'Interiores', 'L-AMB': 'Interiores', 'L-COT': 'Documentação', 'L-REF': 'Documentação', 'L-TER': 'Implantação', 'L-FOR': 'Estudo' };
+// combinações de camadas prontas (o que fica ligado em cada uma)
+export const COMBINACOES_PADRAO = [
+  { id: 'CB-TUDO', name: 'Tudo', on: null },
+  { id: 'CB-ARQ', name: 'Arquitetura', on: ['L-PAR', 'L-LAJ', 'L-COB', 'L-CIR', 'L-FAC', 'L-EST', 'L-MOB', 'L-AMB', 'L-COT'] },
+  { id: 'CB-LEGAL', name: 'Projeto legal', on: ['L-PAR', 'L-LAJ', 'L-COB', 'L-CIR', 'L-FAC', 'L-EST', 'L-AMB', 'L-COT'] },
+  { id: 'CB-EST', name: 'Estrutura', on: ['L-EST', 'L-LAJ', 'L-COT'] },
+  { id: 'CB-IMP', name: 'Implantação', on: ['L-PAR', 'L-LAJ', 'L-COB', 'L-TER', 'L-COT'] },
+];
+
 export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB', section: 'L-COT', dim: 'L-COT', roof: 'L-COB', stair: 'L-CIR', railing: 'L-CIR', curtain: 'L-FAC', terrain: 'L-TER' };
 
 // categorias de ambiente (cor de fundo na planta)
@@ -90,6 +102,9 @@ export function migrar(doc) {
   doc.workAxes ||= { origin: [0, 0], angle: 0 };
   doc.layers ||= n.layers;
   for (const l of n.layers) if (!doc.layers.some((x) => x.id === l.id)) doc.layers.push(l);
+  for (const l of doc.layers) l.grupo ||= PASTA_CAMADA[l.id] || 'Outras';
+  doc.layerCombos ||= n.layerCombos;
+  doc.project.planoCorte ??= 1.2;
   doc.materials ||= n.materials;
   for (const m of n.materials) if (!doc.materials.some((x) => x.id === m.id)) doc.materials.push(m);
   doc.curtainTypes ||= n.curtainTypes;
@@ -116,22 +131,24 @@ export function novoDocumento() {
       northAngle: 0, // graus: o norte verdadeiro girado a partir do eixo y do projeto, anti-horário
       survey: { e: 0, n: 0, z: 0, crs: 'SIRGAS 2000 / UTM 22S', epsg: 31982 }, // ponto de levantamento: a origem do projeto no mundo
       terreno: { area: 0, permeavel: 0 }, // para o Projeto legal (TO, CA, permeabilidade)
+      planoCorte: 1.2, // altura do plano de corte da planta, acima do nível
     },
     workAxes: { origin: [0, 0], angle: 0 }, // eixo de trabalho (plano de edição)
     layers: [
-      { id: 'L-PAR', name: 'Paredes', visible: true, locked: false },
-      { id: 'L-LAJ', name: 'Lajes e pisos', visible: true, locked: false },
-      { id: 'L-MOB', name: 'Mobiliário', visible: true, locked: false },
-      { id: 'L-REF', name: 'Referência', visible: true, locked: false },
-      { id: 'L-FOR', name: 'Formas (estudo)', visible: true, locked: false },
-      { id: 'L-EST', name: 'Estrutura', visible: true, locked: false },
-      { id: 'L-AMB', name: 'Ambientes', visible: true, locked: false },
-      { id: 'L-COT', name: 'Cotas e cortes', visible: true, locked: false },
-      { id: 'L-COB', name: 'Cobertura', visible: true, locked: false },
-      { id: 'L-CIR', name: 'Escadas e guarda-corpos', visible: true, locked: false },
-      { id: 'L-FAC', name: 'Fachada (pele de vidro)', visible: true, locked: false },
-      { id: 'L-TER', name: 'Terreno', visible: true, locked: false },
+      { id: 'L-PAR', name: 'Paredes', grupo: PASTA_CAMADA['L-PAR'], visible: true, locked: false },
+      { id: 'L-LAJ', name: 'Lajes e pisos', grupo: PASTA_CAMADA['L-LAJ'], visible: true, locked: false },
+      { id: 'L-MOB', name: 'Mobiliário', grupo: PASTA_CAMADA['L-MOB'], visible: true, locked: false },
+      { id: 'L-REF', name: 'Referência', grupo: PASTA_CAMADA['L-REF'], visible: true, locked: false },
+      { id: 'L-FOR', name: 'Formas (estudo)', grupo: PASTA_CAMADA['L-FOR'], visible: true, locked: false },
+      { id: 'L-EST', name: 'Estrutura', grupo: PASTA_CAMADA['L-EST'], visible: true, locked: false },
+      { id: 'L-AMB', name: 'Ambientes', grupo: PASTA_CAMADA['L-AMB'], visible: true, locked: false },
+      { id: 'L-COT', name: 'Cotas e cortes', grupo: PASTA_CAMADA['L-COT'], visible: true, locked: false },
+      { id: 'L-COB', name: 'Cobertura', grupo: PASTA_CAMADA['L-COB'], visible: true, locked: false },
+      { id: 'L-CIR', name: 'Escadas e guarda-corpos', grupo: PASTA_CAMADA['L-CIR'], visible: true, locked: false },
+      { id: 'L-FAC', name: 'Fachada (pele de vidro)', grupo: PASTA_CAMADA['L-FAC'], visible: true, locked: false },
+      { id: 'L-TER', name: 'Terreno', grupo: PASTA_CAMADA['L-TER'], visible: true, locked: false },
     ],
+    layerCombos: COMBINACOES_PADRAO.map((c) => ({ ...c, on: c.on ? [...c.on] : null })),
     views: [], // vistas salvas (Mapa de Vistas): câmera 3D, nome
     sheets: [], // Caderno de Pranchas: { id, numero, nome, formato, vistas: [{ id, tipo, ref, escala, x, y }] }
     columnTypes: [

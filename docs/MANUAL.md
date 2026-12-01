@@ -1,6 +1,6 @@
 # MANUAL DE USO · BIMVOS STUDIO
 
-> Versão do manual: 0.6 · 30/11/2026 · acompanha o BIMVOS Studio 0.6 (protótipo)
+> Versão do manual: 0.6.1 · 30/11/2026 · acompanha o BIMVOS Studio 0.6.1 (protótipo)
 
 O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você desenha como num croqui, e cada traço já é informação: o tipo da parede, o material, a área, o volume, a porta com sua medida. Dessa informação saem a planta, os quantitativos e o arquivo IFC.
 
@@ -8,20 +8,21 @@ O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você des
 
 ## 1. A TELA
 
-A tela segue a organização do ArchiCAD e do SketchUp: cada coisa no seu lugar fixo. O mapa completo está em [ARQUITETURA.md](ARQUITETURA.md).
+A tela segue a organização do ArchiCAD, com o acabamento das apps da Apple: cada coisa tem um lugar fixo. O mapa completo está em [ARQUITETURA.md](ARQUITETURA.md), e a análise das telas do ArchiCAD que deram origem a ele, em [REFERENCIA_ARCHICAD.md](REFERENCIA_ARCHICAD.md).
 
 | Parte | Onde fica | Para que serve |
 |---|---|---|
-| **Barra de menus** | Topo, à esquerda | Arquivo, Editar, Vista, Criar, Documentar, Projeto, Ajuda. Todos os comandos. Os que ainda vão chegar aparecem em cinza, com a versão |
-| **Opções rápidas** | Abaixo do topo, à esquerda | 3D ou Planta, o nível em que você trabalha, o estudo de sol |
-| **Barra de edição** | Ao lado das opções rápidas | Aparece quando há algo selecionado: mover, copiar, girar, espelhar, paralela, estender, aparar, dividir, apagar |
-| **Navegador** | Esquerda | Quatro abas: **Projeto** (plantas, cortes, fachadas, 3D, quadros), **Vistas** (vistas salvas com câmera e camadas), **Pranchas** (caderno) e **Publicar** (PDF, IFC, arquivo) |
-| **Caixa de ferramentas** | Embaixo, no centro | As ferramentas em grupos: Desenho livre, Construção, Aberturas, Interiores, Documentação, Medição e eixos, Paramétrico. Clique no nome do grupo (▾) para ver o grupo inteiro, inclusive as próximas ferramentas |
-| **Bandeja** | Direita | Painéis que abrem e fecham: **Informações** (o elemento selecionado ou a ferramenta ativa), Camadas, Estrutura (árvore do modelo), Materiais, Biblioteca, Ambientes, Quantitativos |
-| **Barra de status** | Rodapé | A ferramenta ativa, a dica do que ela espera e a caixa **Medida** (digite e tecle Enter a qualquer momento) |
-| **Rosa dos ventos** | Canto inferior direito da vista | Aponta o norte verdadeiro, em planta e em 3D |
+| **Início** | Botão da casa (⌂), Arquivo → Início ou Ctrl N | Novo projeto a partir de um modelo (em branco, casa, lote, edifício), continuar o projeto guardado, abrir, importar SketchUp, aprendizado e novidades |
+| **Barra de menus** | Topo | Arquivo, Edição, Vista, Modelagem, Documentação, Projeto, Janela, Ajuda. O que ainda vai chegar aparece em cinza, com a versão |
+| **Barra de informações** | Abaixo dos menus | A ferramenta ativa com o tipo, o método (reta/arco; retângulo, contorno ou vara mágica; reta, L ou U) e a medida principal. Com algo selecionado: o elemento, o ID, o tipo, o nível e a camada, que se trocam ali mesmo. À direita, a edição: mover, copiar, girar, espelhar, paralela, estender, aparar, dividir, apagar |
+| **Caixa de ferramentas** | Esquerda | Seções recolhíveis: Seleção, Modelagem, Desenho livre, Ponto de vista, Documentação, Eixos e guias, Paramétrico. "+ n em breve" mostra as próximas |
+| **Abas das vistas** | Acima do desenho | Cada vista aberta (planta, corte, fachada, 3D, vista salva, prancha) vira uma aba. × fecha a aba |
+| **Navegador** | Direita, em cima | **Projeto** (plantas, cortes, fachadas, 3D, quadros), **Vistas** (vistas salvas com camadas, em pastas), **Pranchas** (caderno em pastas e pranchas-modelo) e **Publicar** (conjuntos de saída) |
+| **Bandeja** | Direita, embaixo | **Informações** (tudo sobre a seleção ou a ferramenta), **Camadas** (em pastas, com combinações), Estrutura, Materiais, Biblioteca, Ambientes, Quantitativos |
+| **Barra de status** | Rodapé | A ferramenta ativa, a dica, Planta/3D (F2/F3), o nível, o sol e a caixa **Medida** |
 
-Vista → Mostrar/ocultar o Navegador ou a Bandeja libera espaço para desenhar. Ajuda → Catálogo de ferramentas mostra todas as ferramentas, prontas e previstas. Ajuda → Atalhos lista as teclas.
+- **Vista:** liga e desliga a grade, a origem e cada encaixe. **Janela:** mostra e esconde cada painel, deixa a caixa compacta ou abre a tela cheia (Ctrl+\).
+- **Ajuda:** Central de aprendizado, Atalhos e o Catálogo com todos os ícones.
 
 ## 2. NAVEGAR
 
@@ -143,6 +144,7 @@ Ficam no grupo **Construção** da caixa de ferramentas e no menu **Criar**. Ant
 
 ### Cobertura (A)
 - Desenhe pelo contorno das paredes: dois cantos para um retângulo, ou **R** para contorno livre (feche no primeiro canto ou com Enter).
+- **Vara mágica** (barra de informações): um clique dentro das paredes e a cobertura segue a face externa delas. Na **Laje**, a vara mágica segue o espaço interno.
 - **Tipo:**
   - quatro águas;
   - duas águas: as águas saem do lado indicado em "Lado da água" e do oposto; −1 escolhe o lado mais comprido;

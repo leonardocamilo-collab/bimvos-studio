@@ -18,32 +18,24 @@
     <input id="nomeProjeto" class="nome-projeto" spellcheck="false" aria-label="Nome do projeto">
   </div>
   <div class="acoes">
-    <button class="icone" id="bDesfazer" title="Desfazer (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button class="icone" id="bRefazer" title="Refazer (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="icone" id="bInicio" title="Início"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+    <button class="icone" id="bDesfazer" title="Desfazer (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="icone" id="bRefazer" title="Refazer (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="licenca" id="bLicenca" title="Licença"><i></i>Educacional</button>
   </div>
 </header>
 
-<!-- barra de opções rápidas (Quick Options do ArchiCAD): o que vale para a vista inteira -->
-<div class="opcoes-rapidas" id="opcoesRapidas">
-  <div class="segmentado" role="tablist">
-    <button data-modo="3d" class="ativo" role="tab">3D</button>
-    <button data-modo="planta" role="tab">Planta</button>
-  </div>
-  <label class="nivel-pill"><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5-9-5z M3 14l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-    <select id="nivel" aria-label="Nível atual"></select></label>
-  <button class="icone sol-bt" id="bSol" title="Estudo de sol e sombras"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+<!-- BARRA DE INFORMAÇÕES (Info Box do ArchiCAD): ferramenta ou seleção, tipo, camada, método · à direita, a edição -->
+<div class="infobox" id="infobox">
+  <div class="ib-campos" id="ibCampos"></div>
+  <nav class="barra-edicao" id="barraEdicao" aria-label="Edição"></nav>
 </div>
 
-<!-- NAVEGADOR (ArchiCAD): Projeto · Vistas · Pranchas · Publicar -->
-<aside class="lateral navegador" id="lateral" aria-label="Navegador">
-  <div class="abas" id="abasNav" role="tablist"></div>
-  <div class="titulo-sec"><span id="tituloNav">MAPA DO PROJETO</span></div>
-  <ul id="mapaProjeto" class="lista mapa"></ul>
-</aside>
+<!-- CAIXA DE FERRAMENTAS (Toolbox do ArchiCAD): em pé, seções recolhíveis -->
+<nav class="caixa" id="dock" aria-label="Caixa de ferramentas"></nav>
 
-<!-- BANDEJA (SketchUp): Informações, Camadas, Estrutura, Materiais, Biblioteca, Ambientes, Quantitativos -->
-<aside class="bandeja" id="bandeja" aria-label="Bandeja"></aside>
+<!-- ABAS DAS VISTAS ABERTAS -->
+<div class="abas-vistas" id="abasVistas" role="tablist"></div>
 
 <main class="palco">
   <canvas id="vista"></canvas>
@@ -58,8 +50,16 @@
   </div>
 </main>
 
+<!-- COLUNA DA DIREITA: NAVEGADOR em cima, BANDEJA embaixo (como o Navegador e as Propriedades do ArchiCAD) -->
+<aside class="coluna" id="coluna">
+  <section class="navegador" id="lateral" aria-label="Navegador">
+    <div class="abas" id="abasNav" role="tablist"></div>
+    <div class="titulo-sec"><span id="tituloNav">MAPA DO PROJETO</span></div>
+    <ul id="mapaProjeto" class="lista mapa"></ul>
+  </section>
+  <div class="bandeja" id="bandeja" aria-label="Bandeja"></div>
+</aside>
 
-<nav class="barra-edicao" id="barraEdicao" aria-label="Edição"></nav>
 <div class="painel-sol" id="painelSol" hidden>
   <div class="sol-topo"><b>ESTUDO DE SOL</b><span id="solLocal"></span><button class="mini" id="solFechar" title="Fechar">×</button></div>
   <div class="sol-linha">
@@ -69,12 +69,23 @@
   <div class="sol-linha"><button class="mini sol-play" id="solPlay" title="Animar o dia">▶</button><input type="range" id="solHora" min="4" max="21" step="0.25" aria-label="Hora"><b id="solHoraTxt">12:00</b></div>
   <div class="sol-info" id="solInfo"></div>
 </div>
-<nav class="dock" id="dock" aria-label="Ferramentas"></nav>
 
+<!-- BARRA DE STATUS: ferramenta, dica, opções rápidas da vista (como a barra de baixo do ArchiCAD) e a Medida -->
 <div class="rodape">
   <span id="status" class="status">Selecionar</span><div id="dica" class="dica"></div>
+  <div class="opcoes-rapidas" id="opcoesRapidas">
+    <div class="segmentado" role="tablist">
+      <button data-modo="planta" role="tab" title="Planta (F2)">Planta</button>
+      <button data-modo="3d" class="ativo" role="tab" title="3D (F3)">3D</button>
+    </div>
+    <label class="nivel-pill" title="Nível em que você trabalha"><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5-9-5z M3 14l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><select id="nivel" aria-label="Nível atual"></select></label>
+    <button class="icone sol-bt" id="bSol" title="Estudo de sol e sombras"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </div>
   <label class="vcb"><span id="vcbRotulo">Medida</span><input id="vcb" autocomplete="off" spellcheck="false"></label>
 </div>
+
+<!-- INÍCIO (tela de abertura, como a do ArchiCAD 29) -->
+<div class="inicio" id="inicio" hidden></div>
 
 <div id="avisos" class="avisos" aria-live="polite"></div>
 <input type="file" id="arquivo" accept=".bimvos,.json" hidden>

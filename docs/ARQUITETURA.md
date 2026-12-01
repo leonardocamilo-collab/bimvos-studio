@@ -2,58 +2,55 @@
 
 A regra: nenhuma ferramenta solta. Cada ferramenta, comando e painel tem um lugar fixo no software, como no ArchiCAD e no SketchUp. A estrutura vem antes das ferramentas. Uma ferramenta nova entra num lugar que já existe.
 
-## 1. As áreas da tela
+## 1. As áreas da tela (0.6.1: a organização do ArchiCAD)
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ B  Arquivo Editar Vista Criar Documentar Projeto Ajuda │ nome │ ↶ ↷ licença  │  BARRA DE MENUS
-├──────────────┬─────────────────────────────────────────────────┬─────────────┤
-│ NAVEGADOR    │ [3D|Planta] [nível] [sol]  [barra de edição]   │ BANDEJA     │  OPÇÕES RÁPIDAS
-│ Projeto      │                                                 │ Informações │
-│ Vistas       │                                                 │ Camadas     │
-│ Pranchas     │                  ÁREA DE TRABALHO               │ Estrutura   │
-│ Publicar     │                (3D · planta · corte · prancha)  │ Materiais   │
-│              │                                                 │ Biblioteca  │
-│              │                                                 │ Ambientes   │
-│              │   ┌─ CAIXA DE FERRAMENTAS (em grupos) ────────┐ │ Quantitat.  │
-│              │   └───────────────────────────────────────────┘ │             │
-├──────────────┴─────────────────────────────────────────────────┴─────────────┤
-│ ferramenta ativa │ dica da ferramenta                          │ Medida [   ] │  BARRA DE STATUS
+│ B  Arquivo Edição Vista Modelagem Documentação Projeto Janela Ajuda │ nome │ ⌂ ↶ ↷│  MENUS
+├──────────────────────────────────────────────────────────────────────────────┤
+│ ▣ Parede W │ Alvenaria 14 ▾ │ ⟋ ◠ │ Altura [   ]        ✥ ⧉ ↻ ⊿ ═ ⇥ ✂ ┼ 🗑 │  BARRA DE INFORMAÇÕES + EDIÇÃO
+├────────────┬─────────────────────────────────────────────┬───────────────────┤
+│ SELEÇÃO    │ [3D · Tudo] [Planta · Térreo] [Fachada Sul] │ NAVEGADOR         │  ABAS DAS VISTAS
+│ MODELAGEM  │                                             │ Projeto Vistas    │
+│  Parede Laje│                                            │ Pranchas Publicar │
+│  Pilar Viga│              ÁREA DE TRABALHO               ├───────────────────┤
+│  …         │                                             │ BANDEJA           │
+│ DESENHO    │                                             │ Informações       │
+│ PONTO VISTA│                                             │ Camadas (pastas)  │
+│ DOCUMENTAÇ.│                                             │ Estrutura …       │
+├────────────┴─────────────────────────────────────────────┴───────────────────┤
+│ Parede │ dica da ferramenta              │ Planta 3D │ Térreo ▾ │ ☀ │ Medida │  BARRA DE STATUS
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
 | Área do Studio | No ArchiCAD | No SketchUp | O que tem |
 |---|---|---|---|
-| Barra de menus | Menus (Arquivo, Editar, Vista, Projeto, Documento…) | Menus | Todos os comandos, inclusive os que ainda vão chegar (em cinza, com a versão) |
-| Opções rápidas | Quick Options Bar | — | 3D/Planta, nível atual, estudo de sol |
-| Navegador | Navigator: Project Map, View Map, Layout Book, Publisher | Scenes | Os quatro mapas (seção 3) |
-| Caixa de ferramentas | Toolbox (Design, Documentation) | Large Tool Set | Ferramentas em grupos (seção 2) |
-| Barra de edição | Pet Palette e comandos de edição | Modification tools | Mover, Copiar, Girar, Espelhar, Paralela, Estender, Aparar, Dividir, Apagar |
-| Bandeja · Informações | Info Box e Settings da ferramenta | Entity Info | Propriedades do elemento selecionado ou da ferramenta ativa |
-| Bandeja · Camadas | Layers | Tags | Ver, travar, renomear e selecionar por camada |
-| Bandeja · Estrutura | Element hierarchy | Outliner | Árvore nível → classe → elemento |
-| Bandeja · Materiais | Building Materials | Materials | Materiais com prioridade de interseção |
-| Bandeja · Biblioteca | Library Manager / Objects | Components | Móveis e louças paramétricos |
-| Bandeja · Ambientes | Zones | — | Quadro de áreas do nível |
-| Bandeja · Quantitativos | Interactive Schedule | — | Comprimentos, áreas e volumes |
-| Barra de status | Status bar | Status bar e Measurements box | Ferramenta ativa, dica e a caixa Medida |
+| Barra de menus | Menus | Menus | Arquivo, Edição, Vista, Modelagem, Documentação, Projeto, Janela, Ajuda. As previstas em cinza, com a versão; ajudas e painéis com ✓ |
+| Barra de informações | Info Box | Entity Info (parte) | Ferramenta ou seleção, tipo, nível, camada, método geométrico (reta/arco, retângulo/contorno/vara mágica, reta/L/U…) e a medida principal. À direita, a edição |
+| Caixa de ferramentas | Toolbox | Large Tool Set | Em pé, à esquerda, em seções recolhíveis e duas colunas com nome; compacta só com ícones |
+| Abas das vistas | Abas de janelas | — | Cada planta, corte, 3D, vista salva ou prancha aberta |
+| Navegador | Navigator | Scenes | Os quatro mapas (seção 3), no alto da coluna da direita |
+| Bandeja | Propriedades, Info Box, paletas | Default Tray | Informações, Camadas (pastas e combinações), Estrutura, Materiais, Biblioteca, Ambientes, Quantitativos |
+| Barra de status | Status e opções rápidas | Status e Measurements | Ferramenta ativa, dica, Planta/3D (F2/F3), nível, sol e a caixa Medida |
+| Início | Iniciar o Archicad | Welcome | Modelos de projeto, continuar, abrir, aprendizado e novidades |
+
+A análise completa das telas do ArchiCAD está em [REFERENCIA_ARCHICAD.md](REFERENCIA_ARCHICAD.md).
 
 ## 2. Caixa de ferramentas
 
-Os grupos seguem a ordem do trabalho: desenhar livre, construir, abrir vãos, mobiliar, documentar. Cada grupo mostra na caixa as ferramentas prontas. No rótulo do grupo (▾) abre-se o grupo inteiro, com as que já existem e as que vêm, cada uma com a sua versão.
+As seções seguem a Toolbox do ArchiCAD. Cada seção mostra as ferramentas prontas e, em "+ n em breve", as previstas, com a versão.
 
-| Grupo | Referência | Prontas | Previstas |
+| Seção | Referência | Prontas | Previstas |
 |---|---|---|---|
-| Seleção | todos | Selecionar (V) | — |
-| Desenho livre | SketchUp | Forma (R/L/C), Empurrar/Puxar (U) | Escala 0.6, Siga-me 0.7 |
-| Construção | ArchiCAD, Revit | Parede (W), Pilar (I), Viga (G), Laje (S), Cobertura (A), Escada, Guarda-corpo, Parede cortina, Terreno | — |
-| Aberturas | ArchiCAD | Porta (D), Janela (J) | Claraboia 0.6 |
-| Interiores | ArchiCAD, SketchUp | Objeto (O), Ambiente (Z) | — |
-| Documentação | ArchiCAD | Cota (H), Corte (N) | Cota de nível, Texto, Etiqueta: 0.6.1; Vista interna 0.6 |
-| Medição e eixos | SketchUp | Medir (T), Eixo de trabalho (Y) | Linha guia 0.6 |
-| Paramétrico | Grasshopper, Rhino | — | Nós paramétricos, Superfície NURBS: 0.7 |
+| Seleção | todos | Seta (V), Medir (T) | — |
+| Modelagem | ArchiCAD, Revit | Parede (W), Laje (S), Pilar (I), Viga (G), Porta (D), Janela (J), Objeto (O), Cobertura (A), Escada, Guarda-corpo, Parede cortina, Terreno, Ambiente (Z) | Abertura 0.6.1, Claraboia 0.6, Luminária 0.7 |
+| Desenho livre | SketchUp, Morph | Forma (R/L/C), Empurrar/Puxar (U) | Escala 0.6, Siga-me 0.7 |
+| Ponto de vista | ArchiCAD | Corte (N) | Elevação e Câmera 0.6.1, Vista interna 0.6, Detalhe 0.7 |
+| Documentação | ArchiCAD | Cota (H) | Cota de nível, Cota radial, Cota de ângulo, Texto, Etiqueta: 0.6.1 |
+| Eixos e guias | SketchUp | Eixo de trabalho (Y) | Linha guia 0.6, Sistema de grelha 0.7 |
+| Paramétrico | Grasshopper, Rhino | — | Nós paramétricos e Superfície NURBS: 0.7 |
 
-A barra de edição aparece quando há algo selecionado. As ferramentas de edição não ficam na caixa, porque agem sobre o que já existe.
+A barra de edição fica à direita da barra de informações e acende quando há algo selecionado. As ferramentas de edição não ficam na caixa, porque agem sobre o que já existe.
 
 ## 3. Navegador: os quatro mapas
 
@@ -68,9 +65,12 @@ A barra de edição aparece quando há algo selecionado. As ferramentas de ediç
 js/
   ui/                  ← a estrutura do software
     catalogo.js        fonte única: grupos, ferramentas (status e versão), edição, atalhos, menus, abas, painéis
-    icones.js          ícones de todas as ferramentas, inclusive as previstas
+    icones.js          62 ícones no desenho das SF Symbols (traço 1,5 pelo invólucro icone())
     menus.js           barra de menus e o mapa comando → ação
-    caixa.js           caixa de ferramentas em grupos e barra de edição
+    caixa.js           caixa de ferramentas em pé (seções) e barra de edição
+    infobox.js         barra de informações (ferramenta ou seleção, tipo, camada, método, medida)
+    abas.js            abas das vistas abertas
+    inicio.js          Início: modelos de projeto, continuar, abrir, aprendizado, novidades
     navegador.js       os quatro mapas do Navegador
     bandeja.js         painéis recolhíveis da Bandeja
   app.js               App (estado, vistas, sol, pranchas, exportação) e UI (diálogos e Informações)

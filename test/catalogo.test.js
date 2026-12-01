@@ -19,12 +19,18 @@ const deEdicao = EDICAO.filter((e) => e !== '|' && e[0] !== 'apagar').map((e) =>
 ok([...reais].every((id) => prontas.includes(id) || deEdicao.includes(id)), 'toda ferramenta de tools.js aparece no catálogo ou na barra de edição');
 ok(Object.entries(FERRAMENTAS).every(([, f]) => f.pronta || /^\d+\.\d+(\.\d+)?$/.test(f.versao)), 'as previstas têm versão do roteiro');
 ok([...Object.keys(FERRAMENTAS), ...deEdicao, 'apagar'].every((id) => ICONES[id]), 'todas têm ícone');
+ok(Object.values(ICONES).every((s) => !/stroke-width|fill="(?!none)/.test(s)), 'os ícones não trazem traço próprio: o peso vem do invólucro (1,5, pontas redondas)');
 const teclas = prontas.map((id) => FERRAMENTAS[id].tecla).filter(Boolean).concat(deEdicao.map((id) => EDICAO.find((e) => e[0] === id)[2]));
 ok(teclas.length === new Set(teclas).size, `atalhos sem conflito (${teclas.length})`);
 ok(ATALHOS.w === 'parede' && ATALHOS.m === 'mover' && ATALHOS.l === 'forma' && ATALHOS.n === 'corte', 'atalhos de sempre mantidos (W, M, L, N)');
-ok(MENUS.map((m) => m.nome).join() === 'Arquivo,Editar,Vista,Criar,Documentar,Projeto,Ajuda', 'barra de menus completa');
-const criar = MENUS.find((m) => m.id === 'criar').itens.filter((i) => i !== '-').length;
-ok(criar === nosGrupos.length - 1 - 6 - 3, `menu Criar lista as ferramentas de modelagem (${criar})`);
+ok(MENUS.map((m) => m.nome).join() === 'Arquivo,Edição,Vista,Modelagem,Documentação,Projeto,Janela,Ajuda', 'barra de menus como a do ArchiCAD (8 menus)');
+const ferrMenus = MENUS.flatMap((m) => m.itens).filter((i) => Array.isArray(i) && i[0].startsWith('ferramenta:')).map((i) => i[0].slice(11));
+const foraDosMenus = nosGrupos.filter((id) => !ferrMenus.includes(id) && !['selecionar', 'medir', 'eixos', 'guia', 'grelha'].includes(id));
+ok(!foraDosMenus.length, `toda ferramenta de modelagem, vista e documentação está num menu ${foraDosMenus.join(' ')}`);
+const marcas = MENUS.flatMap((m) => m.itens).filter((i) => Array.isArray(i) && i[0].startsWith('marca:')).map((i) => i[0].slice(6));
+ok(['grade', 'origem', 'pontos', 'meio', 'naParede', 'eixos', 'guias', 'passo'].every((k) => marcas.includes(k)), 'Vista: as ajudas de desenho ligam e desligam');
+ok(['caixa', 'navegador', 'bandeja', 'infobox', 'abas'].every((k) => marcas.includes(k)), 'Janela: cada painel aparece e some');
+ok(GRUPOS.map((g) => g.id).join() === 'selecao,modelagem,livre,vista,documentacao,auxiliares,parametrico', 'caixa em seções: Seleção, Modelagem, Desenho livre, Ponto de vista, Documentação, Eixos e guias, Paramétrico');
 ok(NAVEGADOR.map((a) => a.id).join() === 'projeto,vistas,pranchas,publicar', 'Navegador com os quatro mapas');
 ok(PAINEIS[0].id === 'info' && PAINEIS.length === 7, 'Bandeja com Informações em cima e 7 painéis');
 

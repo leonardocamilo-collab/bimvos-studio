@@ -378,7 +378,7 @@ void main(){}`);
     const selCor = [0.62, 0.86, 0.0];
 
     // grade
-    if (this.mostrarGrade && this.modo !== 'corte' && !usarSol) this._grade(VP, planta);
+    if ((this.mostrarGrade || this.mostrarOrigem !== false) && this.modo !== 'corte' && !usarSol) this._grade(VP, planta);
 
     const P = this.prog;
     gl.useProgram(P.p);
@@ -499,7 +499,7 @@ void main(){}`);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     for (const [arr, a] of [[fina, 0.07], [forte, 0.14]]) {
-      if (!arr.length) continue;
+      if (!arr.length || !this.mostrarGrade) continue;
       gl.bindVertexArray(this.vaoLinhas);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.bufTemp);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW);
@@ -508,11 +508,14 @@ void main(){}`);
       gl.drawArrays(gl.LINES, 0, arr.length / 3);
     }
     // eixos
+    gl.bindVertexArray(this.vaoLinhas);
+    gl.enableVertexAttribArray(0);
     const ex = [], ey = [];
     seg(ex, [lc[0] - raio, 0], [lc[0] + raio, 0]); seg(ey, [0, lc[1] - raio], [0, lc[1] + raio]);
-    for (const [arr, cor] of [[ex, [0.85, 0.25, 0.2, 0.35]], [ey, [0.25, 0.55, 0.25, 0.35]]]) {
+    for (const [arr, cor] of (this.mostrarOrigem === false ? [] : [[ex, [0.85, 0.25, 0.2, 0.35]], [ey, [0.25, 0.55, 0.25, 0.35]]])) {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.bufTemp);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
       gl.uniform4f(L.u.uCor, ...cor);
       gl.drawArrays(gl.LINES, 0, 2);
     }

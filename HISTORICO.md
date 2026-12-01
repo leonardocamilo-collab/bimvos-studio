@@ -2,6 +2,41 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.6.1 · 30/11/2026 · A organização do ArchiCAD, os ícones da Apple
+
+Pedido do Leonardo: analisar as 17 telas do ArchiCAD 29 que ele enviou, tirar o que funciona para o Studio e redesenhar os ícones no estilo Apple. A análise, tela por tela, está em `docs/REFERENCIA_ARCHICAD.md`.
+
+- **Tela reorganizada como a do ArchiCAD:**
+  - **barra de informações** abaixo dos menus, como a Info Box: ferramenta ou seleção, tipo, nível, camada, método geométrico e medida principal, com a edição à direita;
+  - **caixa de ferramentas em pé**, à esquerda, com as seções Seleção, Modelagem, Desenho livre, Ponto de vista, Documentação, Eixos e guias e Paramétrico, em duas colunas com nome; as previstas ficam em "+ n em breve"; há um modo compacto;
+  - **abas das vistas abertas** acima do desenho;
+  - **coluna da direita**: o Navegador em cima e a Bandeja embaixo;
+  - **barra de status** com Planta/3D, nível, sol e Medida.
+- **Menus como os do ArchiCAD:**
+  - Arquivo, Edição, Vista, Modelagem, Documentação, Projeto, Janela, Ajuda;
+  - **Vista:** ajudas de desenho com ✓ (grade, origem, encaixe nos pontos, no meio e na face da parede, trava nos eixos, guias, passo de 1 cm), guardadas no navegador;
+  - **Janela:** mostrar e esconder cada painel, caixa compacta, tela cheia (Ctrl+\\), fechar as outras abas;
+  - atalhos **F2** (planta), **F3** (3D), **Alt+F7** (salvar a vista), **Ctrl+7** (níveis), **Ctrl+N** (novo), **Ctrl+O** (abrir).
+- **Vara mágica** na Laje (espaço interno) e na Cobertura (face externa das paredes).
+- **Definições de níveis** numa tabela: nome, cota, pé-direito, novo nível acima ou abaixo, apagar nível vazio.
+- **Plano de corte em planta** ajustável (antes fixo em 1,20 m).
+- **Atualizar ambientes:** refaz o contorno de todos os ambientes pelas paredes.
+- **Salvar vista e pôr na prancha.**
+- **Vistas salvas** guardam planta, corte ou 3D, sempre com as camadas, em pastas.
+- **Pranchas em pastas** (o Projeto legal já separa em Plantas, Cortes, Fachadas e Quadros) e **pranchas-modelo** marcadas para a próxima versão.
+- **Publicar** em conjuntos, com o botão Publicar.
+- **Camadas em pastas** (Arquitetura, Estrutura, Interiores, Documentação, Implantação, Estudo), com olho por pasta e **combinações de camadas** (cinco prontas e ⊕ para guardar a atual).
+- **Início**, como a tela de abertura do ArchiCAD:
+  - quatro modelos de projeto: em branco, casa térrea, lote 12 × 30, edifício de 4 pavimentos;
+  - continuar, com miniatura do projeto;
+  - abrir, importar SketchUp, aprendizado e novidades.
+- **Ícones redesenhados** no estilo das SF Symbols:
+  - 62 ícones;
+  - grade de 24, traço único de 1,5 e pontas redondas, aplicados por um invólucro só;
+  - monocromáticos, brancos sobre o grafite quando ativos.
+- **Encaixes novos:** cantos de cobertura, guarda-corpo e terreno, pontas da parede cortina e pé da escada.
+- **Testes:** `catalogo.test.js` ganhou 5 verificações (menus como os do ArchiCAD, ferramentas nos menus, ajudas, painéis, seções da caixa e ícones sem traço próprio).
+
 ## 0.6.0 · 30/11/2026 · Construção: cobertura, escada, guarda-corpo, parede cortina e terreno
 
 Pedido do Leonardo: seguir para a 0.6. As cinco ferramentas entraram nos lugares que a 0.5.1 tinha reservado no grupo Construção.

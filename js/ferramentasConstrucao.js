@@ -3,6 +3,8 @@
 
 import { v2, fmt, parseNum } from './math.js';
 import { encaixar, marcarEncaixe, L3, COR } from './tools.js';
+import { detectarAmbiente, areaConstruida } from './ambientes.js';
+import { dentroPoligono } from './model.js';
 import { geometriaCobertura, geometriaEscada, geometriaGuardaCorpo, geometriaCortina, geometriaTerreno, calculoEscada } from './construcao.js';
 
 const FN = { roof: geometriaCobertura, stair: geometriaEscada, railing: geometriaGuardaCorpo, curtain: geometriaCortina, terrain: geometriaTerreno };
@@ -29,12 +31,25 @@ const contornoSegs = (pts, z, fechar) => {
 };
 const retangulo = (a, b) => [a, [b[0], a[1]], b, [a[0], b[1]]];
 
+// ---------- vara mágica (como a do ArchiCAD): um clique dentro das paredes dá o contorno ----------
+// externo = pela face de fora das paredes (cobertura, terreno); senão, o espaço interno (laje, ambiente)
+export function varaMagica(app, p, externo = false) {
+  const obs = app.ferramentas.lista.ambiente.obstaculos();
+  if (!obs.length) return null;
+  if (externo) {
+    const r = areaConstruida(obs, obs.flat());
+    return r.contornos.find((c) => dentroPoligono(p, c)) || null;
+  }
+  return detectarAmbiente(obs, p, obs.flat())?.pts || null;
+}
+
 // ---------- base: contorno por cantos (R = retângulo) ----------
 class Contorno {
   constructor(app, cls, nome) { this.app = app; this.cls = cls; this.nome = nome; this.pts = []; this.ret = true; }
   ativar() { this.pts = []; this.dicaBase(); }
   desativar() { this.pts = []; this.app.temp([]); this.app.vcb('', ''); }
-  dicaBase() { this.app.dica(`${this.nome}: ${this.ret ? 'dois cantos opostos · digite "10;8"' : 'clique nos cantos e feche no primeiro (ou Enter)'} · R alterna retângulo/contorno`); }
+  dicaBase() { this.app.dica(`${this.nome}: ${this.vara ? 'vara mágica · clique dentro das paredes' : this.ret ? 'dois cantos opostos · digite "10;8"' : 'clique nos cantos e feche no primeiro (ou Enter)'} · R alterna retângulo/contorno`); }
+  metodo(m) { this.ret = m === 'ret'; this.vara = m === 'vara'; this.pts = []; this.app.temp([]); this.dicaBase(); }
   provisorio(pts) { return null; }
   mover(ev) {
     const base = this.pts[this.pts.length - 1] || null;
@@ -51,6 +66,13 @@ class Contorno {
     this.app.temp(grupos, e);
   }
   baixar(ev) {
+    if (this.vara) {
+      const r = this.app.renderer.noPlano(ev.x, ev.y, this.app.nivelAtual().elevation);
+      if (!r) return;
+      const pts = varaMagica(this.app, [r[0], r[1]], true);
+      if (pts) this.fechar(pts); else this.app.aviso('Vara mágica: clique dentro de paredes fechadas');
+      return;
+    }
     const e = encaixar(this.app, ev.x, ev.y, this.pts[this.pts.length - 1] || null, { extra: this.pts });
     if (e) this.clicar(e.p);
   }
@@ -81,7 +103,7 @@ class Contorno {
   tecla(e) {
     if (e.key === 'Enter') { this.fechar(this.pts); return true; }
     if (e.key === 'Escape') { const tinha = this.pts.length > 0; this.pts = []; this.app.temp([]); return tinha; }
-    if (e.key.toLowerCase() === 'r') { this.ret = !this.ret; this.pts = []; this.dicaBase(); return true; }
+    if (e.key.toLowerCase() === 'r') { this.metodo(this.ret ? 'contorno' : 'ret'); this.app.ui.infobox?.(); return true; }
     return false;
   }
 }

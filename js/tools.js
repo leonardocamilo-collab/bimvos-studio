@@ -7,7 +7,7 @@ import { caminho, projetar, contornoPilar } from './geom.js';
 import { detectarAmbiente } from './ambientes.js';
 import { dentroPoligono } from './model.js';
 import { pontoRef, resolverCota, desenhoCota, camCorte } from './vistas.js';
-import { Cobertura, Escada, GuardaCorpo, Cortina, Terreno } from './ferramentasConstrucao.js';
+import { Cobertura, Escada, GuardaCorpo, Cortina, Terreno, varaMagica } from './ferramentasConstrucao.js';
 import { copiar, moverElementos, girar, espelhar, paralela, estender, aparar, dividir, cortesNaParede, rotacao, reflexao } from './edicao.js';
 
 const TOL_PX = 12;
@@ -55,31 +55,37 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
     const d = dpx(q);
     if (d < TOL_PX && (!melhor || prio > melhor.prio || (prio === melhor.prio && d < melhor.d))) melhor = { p: q, tipo, rotulo, d, prio };
   };
+  const aj = app.ajudas || {};
   const nivel = app.nivelAtualId;
+  const propOrig = prop;
+  const prop2 = (q, tipo, rotulo, prio) => { if (tipo === 'meio' ? aj.meio !== false : aj.pontos !== false) propOrig(q, tipo, rotulo, prio); };
   const paredes = app.modelo.paredes(nivel).filter((w) => !(opcoes.ignorar || []).includes(w.id) && app.modelo.visivel(w));
   for (const w of paredes) {
-    prop(w.a, 'ponta', 'Ponta', 3);
-    prop(w.b, 'ponta', 'Ponta', 3);
+    prop2(w.a, 'ponta', 'Ponta', 3);
+    prop2(w.b, 'ponta', 'Ponta', 3);
     const cm = caminho(w);
-    prop(cm.P(cm.L / 2), 'meio', 'Meio', 2);
+    prop2(cm.P(cm.L / 2), 'meio', 'Meio', 2);
   }
-  for (const s of app.modelo.elementos.filter((e) => e.cls === 'slab' && e.level === nivel && app.modelo.visivel(e))) s.pts.forEach((q) => prop(q, 'ponta', 'Canto da laje', 3));
+  for (const s of app.modelo.elementos.filter((e) => e.cls === 'slab' && e.level === nivel && app.modelo.visivel(e))) s.pts.forEach((q) => prop2(q, 'ponta', 'Canto da laje', 3));
   for (const o of app.modelo.elementos.filter((e) => e.cls === 'object' && e.level === nivel && app.modelo.visivel(e) && !(opcoes.ignorar || []).includes(e.id))) {
     const g = app.geos.get(o.id);
-    if (g && g.pegada) g.pegada.forEach((q) => prop(q, 'ponta', 'Canto do objeto', 2));
+    if (g && g.pegada) g.pegada.forEach((q) => prop2(q, 'ponta', 'Canto do objeto', 2));
   }
-  for (const f of app.modelo.elementos.filter((e) => e.cls === 'mass' && e.level === nivel && app.modelo.visivel(e))) f.pts.forEach((q) => prop(q, 'ponta', 'Canto da forma', 3));
-  for (const c of app.modelo.elementos.filter((e) => e.cls === 'column' && e.level === nivel && app.modelo.visivel(e) && !(opcoes.ignorar || []).includes(e.id))) prop(c.p, 'ponta', 'Centro do pilar', 3);
-  for (const b of app.modelo.elementos.filter((e) => e.cls === 'beam' && e.level === nivel && app.modelo.visivel(e))) { prop(b.a, 'ponta', 'Ponta da viga', 3); prop(b.b, 'ponta', 'Ponta da viga', 3); }
+  for (const f of app.modelo.elementos.filter((e) => e.cls === 'mass' && e.level === nivel && app.modelo.visivel(e))) f.pts.forEach((q) => prop2(q, 'ponta', 'Canto da forma', 3));
+  for (const c of app.modelo.elementos.filter((e) => e.cls === 'column' && e.level === nivel && app.modelo.visivel(e) && !(opcoes.ignorar || []).includes(e.id))) prop2(c.p, 'ponta', 'Centro do pilar', 3);
+  for (const b of app.modelo.elementos.filter((e) => e.cls === 'beam' && e.level === nivel && app.modelo.visivel(e))) { prop2(b.a, 'ponta', 'Ponta da viga', 3); prop2(b.b, 'ponta', 'Ponta da viga', 3); }
   for (const o of app.modelo.elementos.filter((e) => e.cls === 'opening')) {
     const w = app.modelo.el(o.wall);
     if (!w || w.level !== nivel || !app.modelo.visivel(w)) continue;
-    for (const k of ['s0', 's1']) { const q = pontoRef(app.modelo, { id: o.id, k }); if (q) prop(q, 'ponta', 'Borda do vão', 2); }
+    for (const k of ['s0', 's1']) { const q = pontoRef(app.modelo, { id: o.id, k }); if (q) prop2(q, 'ponta', 'Borda do vão', 2); }
   }
+  for (const x of app.modelo.elementos.filter((e) => ['roof', 'railing', 'terrain'].includes(e.cls) && e.level === nivel && app.modelo.visivel(e))) x.pts.forEach((q) => prop2(q, 'ponta', 'Canto', 2));
+  for (const x of app.modelo.elementos.filter((e) => e.cls === 'curtain' && e.level === nivel && app.modelo.visivel(e))) { prop2(x.a, 'ponta', 'Ponta da cortina', 3); prop2(x.b, 'ponta', 'Ponta da cortina', 3); }
+  for (const x of app.modelo.elementos.filter((e) => e.cls === 'stair' && e.level === nivel && app.modelo.visivel(e))) prop2(x.a, 'ponta', 'Pé da escada', 2);
   const ucs = app.modelo.doc.workAxes || { origin: [0, 0], angle: 0 };
-  prop(ucs.origin, 'ponta', 'Origem do eixo', 2);
-  if (opcoes.extra) opcoes.extra.forEach((q) => prop(q, 'ponta', 'Ponto', 3));
-  if (!melhor) {
+  prop2(ucs.origin, 'ponta', 'Origem do eixo', 2);
+  if (opcoes.extra) opcoes.extra.forEach((q) => prop2(q, 'ponta', 'Ponto', 3));
+  if (!melhor && aj.naParede !== false) {
     for (const w of paredes) {
       const pr = projetar(w, p);
       const d = dpx(pr.ponto);
@@ -88,7 +94,7 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
   }
   let eixo = null;
   if (melhor) p = melhor.p;
-  else if (base) {
+  else if (base && aj.eixos !== false) {
     // trava nos eixos quando quase alinhado (ou com Shift na direção travada)
     const dv = v2.sub(p, base), L = v2.len(dv);
     if (L > 1e-6) {
@@ -100,14 +106,14 @@ export function encaixar(app, x, y, base = null, opcoes = {}) {
         if (da < 0.06) { eixo = nome; p = v2.add(base, v2.mul([Math.cos(a), Math.sin(a)], L)); break; }
       }
       // perto de alinhar com a ponta de outra parede (guia)
-      if (!eixo) {
+      if (!eixo && aj.guias !== false) {
         for (const w of paredes) for (const q of [w.a, w.b]) {
           if (Math.abs(q[0] - p[0]) < 4 * r.cam2.escala * 3 && dpx([q[0], p[1]]) < 8) { p = [q[0], p[1]]; melhor = { p, tipo: 'guia', rotulo: 'Alinhado', guia: q, prio: 0 }; break; }
         }
       }
     }
   }
-  if (!melhor && !eixo) { // 1 cm no eixo de trabalho
+  if (!melhor && !eixo && aj.passo !== false) { // 1 cm no eixo de trabalho
     const a0 = (ucs.angle || 0) * Math.PI / 180, c = Math.cos(a0), sn = Math.sin(a0), o = ucs.origin;
     const lx = (p[0] - o[0]) * c + (p[1] - o[1]) * sn, ly = -(p[0] - o[0]) * sn + (p[1] - o[1]) * c;
     const rx = Math.round(lx * 100) / 100, ry = Math.round(ly * 100) / 100;
@@ -1088,11 +1094,18 @@ class Laje {
     this.app.temp(segs, e);
   }
   baixar(ev) {
+    if (this.vara) {
+      const r = this.app.renderer.noPlano(ev.x, ev.y, this.app.nivelAtual().elevation);
+      const pts = r && varaMagica(this.app, [r[0], r[1]], false);
+      if (pts) this.criar(pts); else this.app.aviso('Vara mágica: clique dentro de paredes fechadas');
+      return;
+    }
     const base = this.pts[this.pts.length - 1] || null;
     const e = encaixar(this.app, ev.x, ev.y, base, { extra: this.pts });
     if (!e) return;
     this.clicar(e.p);
   }
+  metodo(m) { this.ret = m === 'ret'; this.vara = m === 'vara'; this.pts = []; this.app.temp([]); this.app.dica(this.vara ? 'Laje · vara mágica: clique dentro das paredes' : this.ret ? 'Laje: dois cantos opostos · digite "6;4"' : 'Clique nos cantos da laje · clique no primeiro (ou Enter) para fechar · R para retângulo'); }
   clicar(p) {
     if (this.ret && this.pts.length === 1) { this.criar(retangulo(this.pts[0], p)); return; }
     if (this.pts.length >= 3 && v2.dist(p, this.pts[0]) < 0.002) { this.criar(this.pts); return; }
