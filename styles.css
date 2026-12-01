@@ -981,3 +981,21 @@ text.ed-cota { stroke: none; }
 .campo-cor { display: flex; gap: 6px; align-items: center; }
 .campo-cor input[type=color] { width: 38px; height: 24px; padding: 0; border: 1px solid #d2d2d7; border-radius: 6px; background: #fff; }
 .campo-cor .btn-mini { font-size: 11px; padding: 2px 8px; border: 1px solid #d2d2d7; border-radius: 6px; background: #fff; cursor: pointer; }
+/* 0.19: Biblioteca BIMVOS */
+#dlg:has(.bb-corpo), #dlg:has(.bb-editor) { width: min(1180px, 95vw); }
+.bb-corpo { display: grid; grid-template-columns: 200px 1fr 300px; gap: 14px; height: 60vh; }
+.bb-corpo .bp-grade { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.bb-corpo .bp-grade svg { width: 84px; height: 84px; }
+.bb-info { justify-items: stretch; }
+.bb-info > svg { width: 150px; height: 150px; justify-self: center; }
+.bb-info .grupo-tit { margin-top: 6px; }
+.bb-lin { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; border-bottom: 1px solid rgba(0,0,0,.05); padding: 3px 0; }
+.bb-lin span { color: #4a4a42; }
+.bb-info .erro, .bb-editor .erro { color: #c0392b; }
+.bb-editor .ok { color: #3d6b00; }
+.bb-editor { display: grid; grid-template-columns: 1fr 300px; gap: 14px; height: 62vh; }
+.bb-editor textarea { font: 12px/1.45 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; border: 1px solid rgba(0,0,0,.12); border-radius: 10px; padding: 10px; resize: none; background: #fbfbf8; }
+.bb-prev { display: grid; gap: 8px; align-content: start; overflow: auto; }
+.bb-prev #bbPrev svg { width: 220px; height: 220px; display: block; margin: 0 auto; background: #fafaf7; border-radius: 12px; }
+.bb-ajuda pre { font-size: 10.5px; white-space: pre-wrap; background: #f4f4ef; padding: 8px; border-radius: 8px; }
+label.botao { display: inline-flex; align-items: center; cursor: pointer; }

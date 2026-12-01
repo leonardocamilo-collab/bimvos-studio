@@ -1,5 +1,8 @@
 // BIMVOS Studio: liga o modelo, a geometria, o renderizador, as ferramentas e a interface.
 
+import { abrirBiblioteca, abrirEditor } from './ui/biblioteca.js';
+import { propriedadesObjeto, servicosObjeto } from './biblioteca.js';
+import { valoresObjeto, medidasObjeto } from './objetos.js';
 import { Modelo, novoDocumento, CLASSES, CATEGORIAS_AMBIENTE } from './model.js';
 import { pontoRotulo, detectarAmbiente } from './ambientes.js';
 import { camCorte, fachadasAuto, resolverCota, desenhoCota, cotarParede } from './vistas.js';
@@ -1570,7 +1573,7 @@ class UI {
       };
     });
   }
-  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.18.1<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
+  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.19<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
 
   // editor de atalhos: qualquer comando, gravar a tecla pressionando-a; exportar e importar
   dialogoAtalhos(filtro = '') {
@@ -1803,7 +1806,7 @@ class UI {
         campo('Topo (m)', 'op_off', fmt(o.offset), '0,00 = no nível');
     } else if (f === 'objeto') {
       const cats = [...new Set(m.doc.objectTypes.map((t) => t.cat))];
-      h = '<h2>Biblioteca</h2><p class="sub">Escolha e passe perto de uma parede · R gira · F espelha</p>' + cats.map((c) => `<div class="grupo-tit">${esc(c.toUpperCase())}</div><div class="biblioteca">` +
+      h = '<h2>Biblioteca</h2><p class="sub">Escolha e passe perto de uma parede · R gira · F espelha</p><button class="botao primario bp-abrir" id="op_bibBvo">Biblioteca BIMVOS: objetos paramétricos… (Alt B)</button>' + cats.map((c) => `<div class="grupo-tit">${esc(c.toUpperCase())}</div><div class="biblioteca">` +
         m.doc.objectTypes.filter((t) => t.cat === c).map((t) => `<button class="item-bib${t.id === app.opcoesObjeto.type ? ' ativo' : ''}" data-obj="${t.id}"><span>${esc(t.name)}</span><small>${fmt(t.w)} × ${fmt(t.d)} × ${fmt(t.h)}</small></button>`).join('') + '</div>').join('');
     } else if (f === 'pilar') {
       h = '<h2>Pilar</h2><p class="sub">Clique para pôr · R gira 90° · do nível até o de cima</p>' + campoSel('Tipo', 'op_tipo', m.doc.columnTypes.map((t) => [t.id, t.name]), app.opcoesPilar.type) + '<button class="botao bp-abrir" id="op_bib">Biblioteca de perfis: aço, concreto, colunas clássicas…</button>';
@@ -1843,6 +1846,7 @@ class UI {
     if (h.startsWith('<p class="nada-sel"')) return;
     this.ligarInspetor(sel, f);
     if (sel.length === 1) ligarPropriedades(app, box, sel[0]);
+    if (sel.length === 1 && sel[0].cls === 'object' && m.tipoObjeto(sel[0].type)?.bvo) this.ligarObjetoBvo(box, sel[0]);
   }
 
   // ---------- inspetor da prancha ----------
@@ -2016,6 +2020,7 @@ class UI {
         '<div class="linha-acoes"><button class="botao primario" data-conv="reconhecer">Reconhecer elemento</button></div></div>' +
         '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
     }
+    if (e.cls === 'object' && m.tipoObjeto(e.type)?.bvo) return this.painelObjetoBvo(e);
     if (e.cls === 'object') {
       const t = m.tipoObjeto(e.type), mt = m.material(t.material);
       const ifc = t.ifc;
@@ -2029,6 +2034,49 @@ class UI {
         '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
     }
     return '';
+  }
+
+  // objeto BIMVOS (.bvo): os parâmetros da instância (como a janela de definições do objeto GDL)
+  painelObjetoBvo(e) {
+    const m = this.app.modelo, t = m.tipoObjeto(e.type), def = t.bvo, V = valoresObjeto(t, e), md = medidasObjeto(t, e);
+    const niveis = m.doc.levels.map((l) => [l.id, l.name]), camadas = campoSel('Camada', 'camada', m.doc.layers.map((l) => [l.id, l.name]), e.layer);
+    const cp = (p) => {
+      const v = V[p.k], id = `bvP_${p.k}`, mudou = e.params && p.k in e.params;
+      const rot = `${esc(p.nome || p.k)}${mudou ? ' •' : ''}`;
+      if (p.tipo === 'bool') return campoSel(rot, id, [['0', 'Não'], ['1', 'Sim']], v ? '1' : '0');
+      if (p.tipo === 'lista') return campoSel(rot, id, (p.opcoes || []).map((o) => [String(o), String(o)]), String(v));
+      if (p.tipo === 'material') return campoSel(rot, id, m.doc.materials.map((x) => [x.id, x.name]), v);
+      return campo(rot, id, fmt(v, p.tipo === 'int' ? 0 : 3));
+    };
+    const pr = propriedadesObjeto(def, V), ss = servicosObjeto(def, V);
+    return `<h2>${esc(t.name)}</h2><p class="sub"><span class="etiqueta">${esc(t.ifc)}</span> ${e.id} · ${esc(t.cat)} · objeto BIMVOS</p>` +
+      campoSel('Objeto', 'tipo', m.doc.objectTypes.filter((x) => x.cat === t.cat).map((x) => [x.id, x.name]), e.type) +
+      campoSel('Nível', 'nivel', niveis, e.level) + camadas +
+      campo('Rotação (°)', 'rot', fmt(e.rot || 0, 1)) + campo('Altura sobre o nível', 'zob', fmt(e.z || 0)) + campoSel('Espelhado', 'esp', [['0', 'Não'], ['1', 'Sim']], e.mirror ? '1' : '0') +
+      `<div class="grupo"><div class="grupo-tit">PARÂMETROS</div>${(def.params || []).map(cp).join('')}<p class="sub">• = desta instância · ${leituraCurta(md)}</p>` +
+      `<div class="linha-acoes"><button class="botao" data-bvo="padrao">Voltar ao padrão</button><button class="botao" data-bvo="todos">Aplicar a todos deste objeto</button></div></div>` +
+      (Object.keys(pr).length ? `<div class="grupo"><div class="grupo-tit">PROPRIEDADES</div>${Object.entries(pr).map(([k, v]) => leitura(k, v == null ? '—' : fmt(v, 2))).join('')}</div>` : '') +
+      (ss.length ? `<div class="grupo"><div class="grupo-tit">ORÇAMENTO</div>${ss.map((s) => leitura(s.servico, `${fmt(s.quantidade, 2)} ${s.unidade}`)).join('')}</div>` : '') +
+      '<div class="linha-acoes"><button class="botao" data-bvo="roteiro">Editar o roteiro</button><button class="botao" data-bvo="biblioteca">Biblioteca</button></div>' +
+      '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
+  }
+  ligarObjetoBvo(box, e) {
+    const app = this.app, m = app.modelo, t = m.tipoObjeto(e.type), def = t.bvo;
+    for (const p of def.params || []) {
+      const x = box.querySelector(`#bvP_${p.k}`); if (!x) continue;
+      x.onchange = () => {
+        const v = p.tipo === 'material' || p.tipo === 'lista' ? x.value : p.tipo === 'bool' ? +x.value : parseNum(x.value);
+        if (typeof v === 'number' && isNaN(v)) return;
+        m.operar(`${p.nome || p.k}`, (d) => { const el = d.elements[e.id]; el.params = { ...(el.params || {}), [p.k]: v }; });
+      };
+    }
+    box.querySelectorAll('[data-bvo]').forEach((b) => (b.onclick = () => {
+      const k = b.dataset.bvo;
+      if (k === 'padrao') m.operar('Parâmetros: padrão', (d) => { delete d.elements[e.id].params; });
+      else if (k === 'todos') { const ps = e.params || {}; m.operar('Parâmetros para todos', (d) => { const tt = d.objectTypes.find((x) => x.id === t.id); tt.valores = { ...(tt.valores || {}), ...ps }; for (const el of Object.values(d.elements)) if (el.cls === 'object' && el.type === t.id) delete el.params; }); }
+      else if (k === 'roteiro') abrirEditor(this, def);
+      else abrirBiblioteca(this, { fonte: 'projeto' });
+    }));
   }
 
   painelGrupo(gid) {
@@ -2153,6 +2201,7 @@ class UI {
       if (f === 'porta') ao('op_tipo', (x) => { app.opcoesPorta.type = x; });
       if (f === 'janela') ao('op_tipo', (x) => { app.opcoesJanela.type = x; });
       if (f === 'abertura') ao('op_tipo', (x) => { app.opcoesVao.type = x; });
+      $('#op_bibBvo')?.addEventListener('click', () => abrirBiblioteca(this));
       if (f === 'pilar') { ao('op_tipo', (x) => { app.opcoesPilar.type = x; }); $('#op_bib')?.addEventListener('click', () => abrirBibliotecaPerfis(this, 'pilar')); }
       if (f === 'viga') { $('#op_bib')?.addEventListener('click', () => abrirBibliotecaPerfis(this, 'viga')); ao('op_tipo', (x) => { app.opcoesViga.type = x; }); ao('op_off', () => { app.opcoesViga.offset = num('op_off') || 0; }); }
       if (f === 'ambiente') { ao('op_nome', (x) => { app.opcoesAmbiente.nome = x.trim(); }); ao('op_cat', (x) => { app.opcoesAmbiente.cat = x; }); }
@@ -2163,6 +2212,7 @@ class UI {
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const campo = (rot, id, val, ph = '', soLeitura = false) => `<label class="campo"><span>${rot}</span><input id="${id}" value="${esc(val)}" placeholder="${esc(ph)}"${soLeitura ? ' disabled' : ''}></label>`;
 const campoSel = (rot, id, ops, val) => `<label class="campo"><span>${rot}</span><select id="${id}">${val === '' ? '<option value="">(vários)</option>' : ''}${ops.map(([k, n]) => `<option value="${esc(k)}"${k === val ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+const leituraCurta = (md) => `${fmt(md.w)} × ${fmt(md.d)} × ${fmt(md.h)} m`;
 const leitura = (rot, val) => `<div class="campo"><span>${rot}</span><span class="leitura">${esc(val)}</span></div>`;
 
 function carregarLocal() {

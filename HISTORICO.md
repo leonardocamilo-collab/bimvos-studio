@@ -2,6 +2,36 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.19.0 · 01/12/2026 · Biblioteca BIMVOS: objetos paramétricos (.bvo)
+
+A proposta GDL × 3D Warehouse, na prática. O objeto é um JSON com parâmetros, peças por expressão, classe IFC, propriedades e serviços de orçamento. Formato completo em `docs/BIBLIOTECA.md`.
+
+- **Janela → Biblioteca BIMVOS (Alt B):**
+  - Três fontes: BIMVOS (12 objetos de fábrica), No projeto e Meus objetos.
+  - Categorias, busca e cartões com a prévia em axonometria.
+  - Ao lado, os parâmetros (a prévia muda na hora), as medidas, as propriedades e o orçamento do objeto.
+  - "Pôr no projeto" carrega a definição e liga a ferramenta Objeto.
+- **Meus objetos:**
+  - Salvar a seleção: a geometria vira um objeto de malha que estica por A, B e ZZYZX, como no 3D Warehouse.
+  - Novo objeto: pelo roteiro.
+  - Importar e exportar .bvo, um objeto ou a lista toda.
+- **Roteiro (.bvo):**
+  - Editor com a prévia e os erros ao vivo.
+  - Peças: caixa, cil, prisma, repetir, se e malha.
+  - Variáveis derivadas.
+  - Partes: solid, leaf, frame, glass e a nova veg (vegetação, verde no 3D).
+  - O avaliador de expressões é próprio (sem `eval`): operadores, comparações, ternário e funções com ângulos em graus.
+- **Instância:**
+  - O painel mostra os parâmetros; o • marca o que mudou nesta instância.
+  - Botões: voltar ao padrão, aplicar a todos deste objeto e editar o roteiro. Salvar o roteiro atualiza o objeto no projeto.
+- **IFC:**
+  - Novas classes de objeto: IfcLightFixture, IfcCovering e IfcBuildingElementProxy.
+  - O Pset `BIMVOS_Parametros` leva os parâmetros e as propriedades. `BIMVOS_Objeto` traz as medidas reais, o id e o autor.
+- **Orçamento:** os serviços do objeto entram com as quantidades calculadas (a bancada por metro e por cuba, o painel ripado por m²…).
+- **IA (MCP):** comando novo `biblioteca`; `criar_objeto` aceita o id da biblioteca e `params`.
+- **Faces nos objetos:** o clique pega a face em qualquer parte do objeto (madeira, metal, vidro).
+- Teste novo: `test/v019.test.js`.
+
 ## 0.18.1 · 01/12/2026 · Faces como no SketchUp, cores mais fiéis e sombras
 
 Pedido do Leonardo: não conseguia selecionar faces; a parede em edição ficava acinzentada e esverdeada; pediu sombras como nos outros programas.

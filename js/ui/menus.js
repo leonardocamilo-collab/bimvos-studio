@@ -1,5 +1,7 @@
 // Barra de menus, montada a partir do catálogo. Cada comando aponta para uma ação do app.
 
+import { abrirBiblioteca, abrirEditor } from './biblioteca.js';
+import { objetoModelo } from '../biblioteca.js';
 import { MENUS, FERRAMENTAS } from './catalogo.js';
 import { abrirInicio } from './inicio.js';
 import { abrirPainel } from './bandeja.js';
@@ -53,7 +55,7 @@ export function comandos(app, ui) {
     selPoligono: () => { app.ferramentas.usar('selecionar'); app.ferramentas.lista.selecionar.metodo('poligono'); },
     vista3d: () => { app.vistaSalva = null; app.modo('3d'); }, vistaPlanta: () => { app.vistaSalva = null; app.modo('planta'); },
     enquadrar: () => (app.renderer.modo === 'corte' ? app.renderer.enquadrarCorte(app.caixa()) : app.enquadrar()),
-    campoVisao: () => app.painelCampoVisao(), conectarIA: () => abrirConectarIA(app), painelObra: () => abrirPainelObra(app),
+    campoVisao: () => app.painelCampoVisao(), conectarIA: () => abrirConectarIA(app), painelObra: () => abrirPainelObra(app), bibliotecaBimvos: () => abrirBiblioteca(app.ui), novoObjetoBvo: () => abrirEditor(app.ui, objetoModelo()),
     sol: () => app.ligarSol(!app.renderer.sol.ativo), analiseSolar: () => abrirAnaliseSolar(app), aberturas: () => app.painelAberturas(), novoDetalhe: () => novoDetalheDialogo(ui), detalhes: () => listaDetalhes(ui), salvarVista: () => app.salvarVista(),
 
     novaFolha: () => app.novaFolha(), projetoLegal: () => app.projetoLegal(), cotarPlanta: () => app.cotarPlantaAuto(), ambientesAuto: () => app.ambientesAuto(), publicar: () => app.publicarCaderno(),

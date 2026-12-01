@@ -700,6 +700,23 @@ Depois de conectado, peça em português: "crie uma casa de 8 × 10 m com laje e
 - **Empurrar/Puxar:** a face que vai ser puxada aparece em azul claro sob o cursor.
 - **Sombras:** Vista → Sombras (Shift S), ou o sol na barra de baixo. Escolha a data e a hora; o ▶ anima o dia.
 
+## 32. BIBLIOTECA BIMVOS (0.19)
+
+- **Abrir:** Janela → Biblioteca BIMVOS (Alt B), ou o botão no painel da ferramenta Objeto.
+- **Usar um objeto:**
+  1. Escolha o objeto e ajuste os parâmetros; a prévia acompanha.
+  2. Clique em Pôr no projeto (ou dê duplo clique no cartão).
+  3. Clique na planta: perto da parede, ele encosta. R gira; F espelha.
+- **No objeto selecionado:**
+  - Os parâmetros valem só para esta instância (• marca o que mudou).
+  - Aplicar a todos leva os valores para o tipo.
+  - Editar o roteiro muda a definição.
+- **Meus objetos:**
+  - Salvar a seleção transforma formas, peças importadas e objetos num objeto reutilizável.
+  - Novo objeto começa um roteiro.
+  - Importar e Exportar trocam arquivos .bvo com a equipe.
+- O formato do roteiro está em `docs/BIBLIOTECA.md`.
+
 ## LICENÇAS EDUCACIONAIS
 
 Ajuda → Licenças educacionais.

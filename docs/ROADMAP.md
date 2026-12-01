@@ -66,8 +66,14 @@ Pendências anotadas na 0.10 (01/12/2026), com o que a pesquisa trouxe para cada
 ## 13. FEITO NA 0.18
 - Empurrar/Puxar até um ponto do modelo; seleção por janela, cruzada e polígono (com cotas e rótulos); semelhantes e inverter; métodos da parede, laje e viga; rótulos com fonte, cor, linha curva, ombro, ponta e máscara; fundo do 3D configurável.
 
-## 14. DEPOIS DA 0.18
-- Biblioteca BIMVOS (objetos paramétricos com serviços de orçamento, e a loja online), pela proposta GDL × 3D Warehouse: próxima versão.
+## 14. FEITO NA 0.19
+- Biblioteca BIMVOS: objetos paramétricos .bvo com parâmetros, peças por expressão, IFC, propriedades e orçamento; Meus objetos (seleção → objeto, roteiro, importar/exportar).
+
+## 15. DEPOIS DA 0.19
+- Loja BIMVOS online (objetos da BIMVOS e de fabricantes, com versão e licença) e biblioteca do escritório compartilhada (servidor).
+- Símbolo 2D próprio do objeto (planta desenhada no roteiro, como o 2D do GDL) e níveis de detalhe por escala.
+- Pontos de controle do objeto no modelo (arrastar a largura e a altura, como os hotspots do GDL).
+- Importar .skp, .glb e .obj direto para Meus objetos.
 - Cor das linhas de chamada também no corte; seleção por área no corte.
 - 4D: paredes subindo pela altura durante a simulação (como o plugin) e esquadrias medidas por peça no modelo; planilha .xlsx (hoje CSV).
 - Preços de referência por estado e mês (SINAPI) para o orçamento detalhado, como opção ao CUB.

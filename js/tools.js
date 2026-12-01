@@ -78,8 +78,8 @@ export function acertarMalha(app, x, y, malha) {
 // a face do elemento sob o cursor (3D): o triângulo clicado e os coplanares ligados a ele
 export function faceDoCursor(app, ev, id) {
   if (!id || app.renderer.modo !== '3d') return null;
-  const g = app.geos.get(id), h = g?.solid && acertarMalha(app, ev.x, ev.y, g.solid);
-  const f = h && faceNoPonto(g.solid, h);
+  const g = app.geos.get(id), M = g?.toque || g?.solid, h = M && acertarMalha(app, ev.x, ev.y, M);
+  const f = h && faceNoPonto(M, h);
   return f ? { ...f, id } : null;
 }
 // a Seta escolhe faces (como no SketchUp) dentro da parede ou do grupo em edição e num elemento já selecionado

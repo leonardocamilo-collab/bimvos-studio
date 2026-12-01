@@ -455,6 +455,14 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 4. Parede → retângulo girado: um anexo de 4 × 3 m a 15°.
 5. Faça um rótulo de composição numa parede: Poppins, negrito, linha curva vermelha de 0,35 mm, ponta em seta maior e máscara. Gere o PDF e confira.
 
+## EXERCÍCIO 46 · A BIBLIOTECA E O PRIMEIRO OBJETO (25 min)
+
+1. Alt B. Na BIMVOS, ponha uma estante de 1,80 m com 6 prateleiras e 2 divisórias. Selecione e mude as divisórias só nesta instância; depois, Aplicar a todos.
+2. Ponha uma bancada com cuba de 1,80 m com duas cubas. Abra o Orçamento e ache os serviços dela (por metro e por cuba).
+3. Novo objeto: escreva um nicho com o parâmetro "n" de divisões (o exemplo está em docs/BIBLIOTECA.md). Salve, ponha no projeto e exporte o .bvo.
+4. Faça uma forma qualquer, selecione e use Salvar a seleção. Ponha duas, uma com o dobro da largura.
+5. Exporte o IFC e procure o Pset BIMVOS_Parametros num visualizador.
+
 ---
 
 ### Próximos exercícios (com as próximas versões)

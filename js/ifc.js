@@ -2,10 +2,12 @@
 // paredes com camadas de material, vãos, portas e janelas, lajes, objetos (brep), pavimentos,
 // localização do terreno, norte, ponto de levantamento, camadas, propriedades e quantidades.
 
+import { medidasObjeto, valoresObjeto } from './objetos.js';
+import { propriedadesObjeto } from './biblioteca.js';
 import { secaoPerfil, FAMILIAS } from './perfis.js';
 import { v2 } from './math.js';
 import { area2d } from './geom.js';
-export const VERSAO = '0.18.1';
+export const VERSAO = '0.19.0';
 
 const CLASSES_IFC = {
   roof: { nome: 'Cobertura', tipo: (x) => `Cobertura ${x.kind} ${x.slope ?? 30}%` },
@@ -283,13 +285,21 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     let ent;
     if (x3) ent = e(`${t.ifc === 'IfcFurniture' ? 'IFCFURNISHINGELEMENT' : 'IFCFLOWTERMINAL'}(${G(o.id)},${OH},${str(o.name || t.name)},$,${str(t.name)},${lp},${fo},${str(o.id)})`);
     else {
-      const classe = { IfcFurniture: 'IFCFURNITURE', IfcSanitaryTerminal: 'IFCSANITARYTERMINAL', IfcElectricAppliance: 'IFCELECTRICAPPLIANCE' }[t.ifc] || 'IFCFURNITURE';
+      const classe = { IfcFurniture: 'IFCFURNITURE', IfcSanitaryTerminal: 'IFCSANITARYTERMINAL', IfcElectricAppliance: 'IFCELECTRICAPPLIANCE', IfcLightFixture: 'IFCLIGHTFIXTURE', IfcCovering: 'IFCCOVERING', IfcBuildingElementProxy: 'IFCBUILDINGELEMENTPROXY' }[t.ifc] || 'IFCFURNITURE';
       ent = e(`${classe}(${G(o.id)},${OH},${str(o.name || t.name)},$,${str(t.name)},${lp},${fo},${str(o.id)},.NOTDEFINED.)`);
     }
     P.itens.push(ent);
     const mt = modelo.material ? modelo.material(t.material) : null;
     if (mt) e(`IFCRELASSOCIATESMATERIAL(${G('mat-' + o.id)},${OH},$,$,(${ent}),${material(mt.name)})`);
-    psets(ent, 'BIMVOS_Objeto', [['Categoria', 'IFCLABEL', str(t.cat)], ['Largura', 'IFCPOSITIVELENGTHMEASURE', R(t.w)], ['Profundidade', 'IFCPOSITIVELENGTHMEASURE', R(t.d)], ['Altura', 'IFCPOSITIVELENGTHMEASURE', R(t.h)]]);
+    const md = medidasObjeto(t, o);
+    psets(ent, 'BIMVOS_Objeto', [['Categoria', 'IFCLABEL', str(t.cat)], ['Largura', 'IFCPOSITIVELENGTHMEASURE', R(Math.max(md.w, 1e-3))], ['Profundidade', 'IFCPOSITIVELENGTHMEASURE', R(Math.max(md.d, 1e-3))], ['Altura', 'IFCPOSITIVELENGTHMEASURE', R(Math.max(md.h, 1e-3))], ...(t.bvo ? [['Objeto BIMVOS', 'IFCLABEL', str(t.bvo.id)], ['Autor', 'IFCLABEL', str(t.bvo.autor || '')]] : [])]);
+    // objeto BIMVOS: os parâmetros e as propriedades calculadas vão para o IFC (como os parâmetros do GDL)
+    if (t.bvo) {
+      const V = valoresObjeto(t, o), pr = propriedadesObjeto(t.bvo, V);
+      const lin = (t.bvo.params || []).map((p) => [p.nome || p.k, typeof V[p.k] === 'number' ? 'IFCREAL' : 'IFCLABEL', typeof V[p.k] === 'number' ? R(V[p.k]) : str(String(V[p.k]))]);
+      for (const [k, v] of Object.entries(pr)) if (v != null) lin.push([k, 'IFCREAL', R(v)]);
+      if (lin.length) psets(ent, 'BIMVOS_Parametros', lin);
+    }
   }
 
   // pilares e vigas (concreto ou aço), extrudados

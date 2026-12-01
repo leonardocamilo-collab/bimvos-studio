@@ -129,7 +129,7 @@ export const MENUS = [
   { id: 'projeto', nome: 'Projeto', itens: [
     ['local', 'Local, norte, levantamento e terreno…'], ['localizacao', 'Localização e ponto de levantamento (SIRGAS · UTM)…'], ['niveis', 'Níveis…'], '-',
     ['gestorAtributos', 'Gestor de atributos…'], ['at:tramas', 'Tramas…'], ['materiais', 'Materiais…'], ['at:zonas', 'Categorias das zonas…'], ['at:props', 'Gestor de propriedades…'], ['at:classif', 'Gestor de classificação…'], ['tipos', 'Tipos de parede, laje, esquadria, pilar, viga e perfil…'], ['bibPerfis', 'Biblioteca de perfis: aço, concreto, colunas clássicas…'], ['camadasComb', 'Combinações de camadas…'], '-',
-    ['painelObra', 'Orçamento e planejamento (4D/5D)…', 'Alt O'], '-',
+    ['painelObra', 'Orçamento e planejamento (4D/5D)…', 'Alt O'], ['bibliotecaBimvos', 'Biblioteca BIMVOS (objetos paramétricos)…', 'Alt B'], ['novoObjetoBvo', 'Novo objeto paramétrico (roteiro .bvo)…'], '-',
     ['eixoReset', 'Voltar ao eixo do projeto'],
   ] },
   { id: 'janela', nome: 'Janela', itens: [

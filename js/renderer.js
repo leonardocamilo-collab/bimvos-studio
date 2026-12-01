@@ -193,13 +193,13 @@ void main(){}`);
 
   // itens: [{ id, geo, cor:'#hex', nivel }]
   definirCena(itens) {
-    for (const it of this.itens.values()) ['solid', 'frame', 'glass', 'leaf'].forEach((k) => this._soltar(it[k]));
+    for (const it of this.itens.values()) ['solid', 'frame', 'glass', 'leaf', 'veg'].forEach((k) => this._soltar(it[k]));
     this.itens.clear();
     let k = 1;
     for (const it of itens) {
       const pick = [((k >> 16) & 255) / 255, ((k >> 8) & 255) / 255, (k & 255) / 255, 1];
       this.itens.set(it.id, { id: it.id, k: k++, pick, cor: hexRGB(it.cor || '#eeeeee'), nivel: it.nivel, z0: it.z0,
-        solid: this._malha(it.geo.solid), frame: this._malha(it.geo.frame), glass: this._malha(it.geo.glass), leaf: this._malha(it.geo.leaf),
+        solid: this._malha(it.geo.solid), frame: this._malha(it.geo.frame), glass: this._malha(it.geo.glass), leaf: this._malha(it.geo.leaf), veg: this._malha(it.geo.veg),
         sel: false, hover: false, oculto: false, esmaecido: false, dupla: !!it.dupla, poche: it.poche || null });
     }
     this.precisa = true;
@@ -373,7 +373,7 @@ void main(){}`);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4);
     for (const it of this.itens.values()) {
       if (it.oculto || it.semSombra) continue;
-      for (const k of ['solid', 'frame', 'leaf']) { const m = it[k]; if (m && m.tri) { gl.bindVertexArray(m.tri.vao); gl.drawArrays(gl.TRIANGLES, 0, m.tri.n); } }
+      for (const k of ['solid', 'frame', 'leaf', 'veg']) { const m = it[k]; if (m && m.tri) { gl.bindVertexArray(m.tri.vao); gl.drawArrays(gl.TRIANGLES, 0, m.tri.n); } }
     }
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -469,7 +469,7 @@ void main(){}`);
       gl.bindVertexArray(ch.tri.vao); gl.drawArrays(gl.TRIANGLES, 0, ch.tri.n);
     }
     const desenharItem = (it, alfa = 1) => {
-      for (const [k, cor] of [['solid', it.cor], ['frame', [0.32, 0.33, 0.35]], ['leaf', [0.80, 0.70, 0.56]]]) {
+      for (const [k, cor] of [['solid', it.cor], ['frame', [0.32, 0.33, 0.35]], ['leaf', [0.80, 0.70, 0.56]], ['veg', [0.45, 0.60, 0.33]]]) {
         const m = it[k];
         if (!m || !m.tri || (planta && k === 'leaf')) continue;
         gl.uniform4f(P.u.uCor, cor[0], cor[1], cor[2], alfa);
@@ -483,7 +483,7 @@ void main(){}`);
       gl.uniform1f(P.u.uSel, tint);
       if (P.u.uDupla) gl.uniform1f(P.u.uDupla, it.dupla ? 1 : 0);
       gl.uniform3fv(P.u.uPoche, it.poche || this.poche); // sobreposição gráfica pinta também o corte
-      for (const [k, cor] of [['solid', it.cor], ['frame', [0.32, 0.33, 0.35]], ['leaf', [0.80, 0.70, 0.56]]]) {
+      for (const [k, cor] of [['solid', it.cor], ['frame', [0.32, 0.33, 0.35]], ['leaf', [0.80, 0.70, 0.56]], ['veg', [0.45, 0.60, 0.33]]]) {
         const m = it[k];
         if (!m || !m.tri) continue;
         if (planta && k === 'leaf') continue;
@@ -520,7 +520,7 @@ void main(){}`);
       if (it.oculto) continue;
       const c = it.sel ? [0.45, 0.66, 0.0, 1] : it.hover ? [0.45, 0.66, 0.0, 0.8] : it.esmaecido ? [0.12, 0.12, 0.13, 0.28] : this.estilo === 'linhas' ? [0.05, 0.05, 0.06, 1] : [0.10, 0.10, 0.11, orto ? 0.92 : 0.8]; // arestas mais definidas
       gl.uniform4f(L.u.uCor, ...c);
-      for (const k of ['solid', 'frame', 'glass', 'leaf']) {
+      for (const k of ['solid', 'frame', 'glass', 'leaf', 'veg']) {
         const m = it[k];
         if (!m || !m.ed || (planta && k === 'leaf')) continue;
         gl.bindVertexArray(m.ed.vao);
@@ -678,7 +678,7 @@ void main(){}`);
     for (const it of this.itens.values()) {
       if (it.oculto) continue;
       gl.uniform4fv(P.u.uCor, it.pick);
-      for (const k of ['solid', 'frame', 'glass', 'leaf']) {
+      for (const k of ['solid', 'frame', 'glass', 'leaf', 'veg']) {
         const m = it[k];
         if (!m || !m.tri) continue;
         gl.bindVertexArray(m.tri.vao);

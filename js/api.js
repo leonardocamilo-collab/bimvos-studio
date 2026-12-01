@@ -8,6 +8,8 @@ import { moverElementos, moverVertical } from './edicao.js';
 import { exemplo, assar } from './parametrico.js';
 import { estadoObra, calcPrevia, ETAPAS } from './obra.js';
 import { calcTarefas, somaDias } from './obra5dCalc.js';
+import { BIBLIOTECA_BIMVOS } from './bibliotecaBimvos.js';
+import { carregarNoProjeto } from './biblioteca.js';
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const pt = (p) => [r3(+p[0]), r3(+p[1])];
@@ -104,9 +106,15 @@ export function criarAPI(ctx) {
       if (!t) throw new Error(`Tipo de esquadria "${tipo}" não existe (veja listar_tipos esquadrias)`);
       return { criado: op('Abertura', (d) => m.criarAbertura(d, parede, t.id, +posicao)) };
     },
-    criar_objeto: ({ tipo, p, nivel, giro }) => {
-      if (!(m.doc.objectTypes || []).some((t) => t.id === tipo)) throw new Error(`Objeto "${tipo}" não existe (veja listar_tipos objetos)`);
-      return { criado: op('Objeto', (d) => m.criarObjeto(d, tipo, pt(p), { level: nivelDe(nivel), rot: giro || 0 })) };
+    biblioteca: ({ busca, categoria }) => {
+      const b = String(busca || '').toLowerCase(), noProj = new Set((m.doc.objectTypes || []).map((t) => t.id));
+      return BIBLIOTECA_BIMVOS.filter((d) => (!categoria || d.categoria === categoria) && (!b || [d.nome, d.categoria, ...(d.tags || [])].join(' ').toLowerCase().includes(b)))
+        .map((d) => ({ id: d.id, nome: d.nome, categoria: d.categoria, ifc: d.ifc, descricao: d.descricao, noProjeto: noProj.has(d.id), params: (d.params || []).map((q) => ({ k: q.k, nome: q.nome, tipo: q.tipo, padrao: q.pad, min: q.min, max: q.max })), orcamento: (d.orcamento || []).map((s) => s.servico) }));
+    },
+    criar_objeto: ({ tipo, p, nivel, giro, params }) => {
+      const daBib = BIBLIOTECA_BIMVOS.find((d) => d.id === tipo);
+      if (!(m.doc.objectTypes || []).some((t) => t.id === tipo) && !daBib) throw new Error(`Objeto "${tipo}" não existe (veja listar_tipos objetos ou biblioteca)`);
+      return { criado: op('Objeto', (d) => { if (daBib && !d.objectTypes.some((t) => t.id === tipo)) carregarNoProjeto(m, d, daBib); const id = m.criarObjeto(d, tipo, pt(p), { level: nivelDe(nivel), rot: giro || 0 }); if (params && typeof params === 'object') d.elements[id].params = { ...params }; return id; }) };
     },
     criar_ambiente: ({ pontos, nome, nivel }) => ({ criado: op('Ambiente', (d) => m.criarAmbiente(d, pontos.map(pt), { level: nivelDe(nivel), name: nome })) }),
     criar_forma: ({ pontos, altura, base, nivel }) => ({ criado: op('Forma', (d) => m.criarForma(d, pontos.map(pt), { level: nivelDe(nivel), h: +altura, z: base || 0 })) }),

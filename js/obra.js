@@ -6,6 +6,9 @@
 // A Prévia da obra completa o que não está modelado pelo CUB/m² (Sinduscon-PR), sem o arquiteto digitar preço.
 // Tudo fica no documento (doc.obra): preços, serviços, critérios, plano, linha de base, medição e prévia.
 
+import { servicosObjeto } from './biblioteca.js';
+import { valoresObjeto } from './objetos.js';
+
 export const ETAPAS = [
   ['01', 'Serviços preliminares'], ['02', 'Fundação'], ['03', 'Estrutura'], ['04', 'Vedações'], ['05', 'Cobertura'], ['06', 'Instalações'],
   ['07', 'Revestimentos'], ['08', 'Pisos'], ['09', 'Esquadrias'], ['10', 'Pintura'], ['11', 'Serviços finais'],
@@ -156,6 +159,13 @@ export function linhasDoModelo(modelo, geos, cfg = configObra(modelo.doc)) {
     else if (e.cls === 'skylight' && g) add(base({ elemento: 'Claraboia', tipo: 'Claraboia', material_id: 'M-VID', material: 'Vidro', funcao: 'Esquadria' }), { unidade: 1 }, [sv('Claraboia (domo ou vidro com caixilho)', 'unidade', 'un', '09')]);
     else if (e.cls === 'object') {
       const t = modelo.tipoObjeto(e.type); if (!t) continue;
+      // objeto BIMVOS (.bvo): os serviços e as quantidades vêm do próprio objeto (por parâmetro)
+      if (t.bvo?.orcamento?.length) {
+        const ss = servicosObjeto(t.bvo, valoresObjeto(t, e)), med = {};
+        ss.forEach((s, i) => { med['q' + i] = s.quantidade; });
+        add(base({ elemento: t.cat === 'Banheiro' ? 'Louça / metal' : 'Objeto', tipo: t.name, material_id: t.material || '', material: modelo.material(t.material)?.name || '', funcao: 'Objeto' }), med, ss.map((s, i) => ({ ...sv(s.servico, 'q' + i, s.unidade, s.etapa), codigo: s.codigo })));
+        continue;
+      }
       // móveis e decoração ficam fora do orçamento; louças, metais e eletros entram por unidade
       if (t.ifc === 'IfcSanitaryTerminal' || /banheiro|lavabo|louça/i.test(t.cat || '')) add(base({ elemento: 'Louça / metal', tipo: t.name, material_id: t.material || '', material: '', funcao: 'Instalação' }), { unidade: 1 }, [sv(`${t.name} (fornecimento e instalação)`, 'unidade', 'un', '11')]);
     } else if (e.cls === 'mesh' && e.origem === 'assado') add(base({ elemento: e.ifc === 'IFCSHADINGDEVICE' ? 'Brise' : e.ifc === 'IFCPLATE' ? 'Painel' : 'Peça', tipo: e.def || e.name, material_id: e.material || '', material: modelo.material(e.material)?.name || '', funcao: 'Esquadria' }),

@@ -3,6 +3,7 @@
 // O objeto é girado (rot, graus), espelhado (mirror) e posto no ponto p do nível.
 
 import { MalhaBuilder } from './geom.js';
+import { valores, avaliarObjeto, caixaPecas } from './bvo.js';
 
 // Peças: { t:'caixa', a:[x0,y0,z0], b:[x1,y1,z1], parte } | { t:'cil', c:[x,y], rx, ry, z0, z1, parte, n }
 // parte: 'solid' (material do objeto), 'frame' (metal/escuro), 'glass' (vidro), 'leaf' (madeira)
@@ -111,9 +112,20 @@ export function geometriaMalha(modelo, o, dados) {
   return g;
 }
 
-export function pecasObjeto(t) {
+// objeto BIMVOS (.bvo): as peças saem dos parâmetros (padrão → tipo → instância)
+export function valoresObjeto(t, inst = null) { return t.bvo ? valores(t.bvo, t.valores, inst?.params) : null; }
+export function pecasObjeto(t, inst = null) {
+  if (t.bvo) {
+    try { return avaliarObjeto(t.bvo, valoresObjeto(t, inst)); } catch (e) { return [cx(t.w || 0.5, t.d || 0.5, 0, t.h || 0.5)]; }
+  }
   const f = FORMAS[t.shape] || ((w, d, h) => [cx(w, d, 0, h)]);
   return f(t.w, t.d, t.h);
+}
+// medidas reais do objeto (para o .bvo, a caixa das peças; para os antigos, w × d × h)
+export function medidasObjeto(t, inst = null) {
+  if (!t.bvo) return { x0: -t.w / 2, x1: t.w / 2, y0: 0, y1: t.d, z0: 0, z1: t.h, w: t.w, d: t.d, h: t.h };
+  const [mn, mx] = caixaPecas(pecasObjeto(t, inst));
+  return { x0: mn[0], x1: mx[0], y0: mn[1], y1: mx[1], z0: mn[2], z1: mx[2], w: mx[0] - mn[0], d: mx[1] - mn[1], h: mx[2] - mn[2] };
 }
 
 export function geometriaObjeto(modelo, o) {
@@ -121,13 +133,13 @@ export function geometriaObjeto(modelo, o) {
   if (!t) return null;
   const z0 = modelo.nivel(o.level).elevation + (o.z || 0);
   const T = transformador(o, z0);
-  const mbs = { solid: new MalhaBuilder(), frame: new MalhaBuilder(), glass: new MalhaBuilder(), leaf: new MalhaBuilder() };
+  const mbs = { solid: new MalhaBuilder(), frame: new MalhaBuilder(), glass: new MalhaBuilder(), leaf: new MalhaBuilder(), veg: new MalhaBuilder() };
   const plan = [];
   const tris = []; // para o IFC: triângulos em coordenadas do projeto
   const inv = !!o.mirror;
   const face = (mb, pts) => { const q = inv ? [...pts].reverse() : pts; mb.poly(q); tris.push(q); };
   const contorno = (pts2) => { for (let i = 0; i < pts2.length; i++) { const a = pts2[i], b = pts2[(i + 1) % pts2.length]; plan.push([[a[0], a[1]], [b[0], b[1]]]); } };
-  for (const pc of pecasObjeto(t)) {
+  for (const pc of pecasObjeto(t, o)) {
     const mb = mbs[pc.parte] || mbs.solid;
     if (pc.t === 'caixa') {
       const [x0, y0, z0l] = pc.a, [x1, y1, z1] = pc.b;
@@ -135,6 +147,18 @@ export function geometriaObjeto(modelo, o) {
       const v = [P(x0, y0, z0l), P(x1, y0, z0l), P(x1, y1, z0l), P(x0, y1, z0l), P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)];
       for (const f of [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) face(mb, f.map((i) => v[i]));
       contorno([v[0], v[1], v[2], v[3]]);
+    } else if (pc.t === 'prisma') {
+      // contorno em planta extrudado (o sentido do contorno não importa)
+      let pts = pc.pts; const ar = pts.reduce((s, p, i) => { const q = pts[(i + 1) % pts.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0); if (ar < 0) pts = [...pts].reverse();
+      const base = pts.map(([x, y]) => T(x, y, pc.z0)), topo = pts.map(([x, y]) => T(x, y, pc.z1));
+      face(mb, [...base].reverse()); face(mb, topo);
+      for (let i = 0; i < pts.length; i++) { const j = (i + 1) % pts.length; face(mb, [base[i], base[j], topo[j], topo[i]]); }
+      contorno(base);
+    } else if (pc.t === 'malha') {
+      // geometria fixa (objeto salvo de uma seleção, como no 3D Warehouse)
+      const s = pc.escala || [1, 1, 1], V = [];
+      for (let i = 0; i < pc.pos.length; i += 3) V.push(T(pc.pos[i] * s[0], pc.pos[i + 1] * s[1], pc.pos[i + 2] * s[2]));
+      for (let i = 0; i < pc.idx.length; i += 3) face(mb, [V[pc.idx[i]], V[pc.idx[i + 1]], V[pc.idx[i + 2]]]);
     } else {
       const n = pc.n || 24, base = [], topo = [];
       for (let i = 0; i < n; i++) {
@@ -151,7 +175,11 @@ export function geometriaObjeto(modelo, o) {
   const g = { plan, tris, L: 0 };
   for (const k of Object.keys(mbs)) { const m = mbs[k].finalizar(35); if (m.pos.length) g[k] = m; }
   if (!g.solid) g.solid = { pos: new Float32Array(0), nor: new Float32Array(0), edges: new Float32Array(0) };
+  // para o clique na face (todas as partes juntas: madeira, metal, vidro e o material do objeto)
+  { const ps = ['solid', 'frame', 'leaf', 'glass', 'veg'].map((k) => g[k]?.pos).filter((p) => p?.length); if (ps.length > 1) { const n = ps.reduce((s, p) => s + p.length, 0), pos = new Float32Array(n); let i = 0; for (const p of ps) { pos.set(p, i); i += p.length; } g.toque = { pos }; } }
   // caixa envolvente em planta, para seleção e encaixe
-  g.pegada = [T(-t.w / 2, 0, 0), T(t.w / 2, 0, 0), T(t.w / 2, t.d, 0), T(-t.w / 2, t.d, 0)].map((p) => [p[0], p[1]]);
+  const md = medidasObjeto(t, o);
+  g.pegada = [T(md.x0, md.y0, 0), T(md.x1, md.y0, 0), T(md.x1, md.y1, 0), T(md.x0, md.y1, 0)].map((p) => [p[0], p[1]]);
+  if (t.bvo) { g.medidas = md; g.valores = valoresObjeto(t, o); }
   return g;
 }
