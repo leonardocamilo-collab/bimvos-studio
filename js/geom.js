@@ -12,6 +12,9 @@ import { geometriaPlataforma, geometriaSubdivisao, geometriaLote, corteAterro } 
 import { geometriaParam } from './parametrico.js';
 import { geometriaCobertura, geometriaEscada, geometriaGuardaCorpo, geometriaCortina, geometriaTerreno, geometriaClaraboia, cantosClaraboia } from './construcao.js';
 
+import { perfilPorId, secaoPerfil } from './perfis.js';
+import { geometriaPilarPerfil, geometriaVigaPerfil } from './geomPerfis.js';
+
 const EPS = 1e-6;
 
 // ---------- construtor de malha com arestas por vizinhança ----------
@@ -243,10 +246,14 @@ export function geometriaParede(modelo, w, junta) {
   // pontos de quebra ao longo e na altura
   const ss = new Set([0, L]);
   aberturas.forEach((a) => { ss.add(a.s0); ss.add(a.s1); });
+  // relevos (edição da parede por dentro): regiões de uma face com profundidade própria; d > 0 sai (saliência), d < 0 entra (nicho)
+  const rel = cm.arco ? [] : (w.relevos || []).map((r) => ({ ...r, s0: Math.max(0, Math.min(L, r.s0)), s1: Math.max(0, Math.min(L, r.s1)), z0: Math.max(0, Math.min(H, r.z0)), z1: Math.max(0, Math.min(H, r.z1)) })).filter((r) => r.s1 - r.s0 > 1e-3 && r.z1 - r.z0 > 1e-3);
+  rel.forEach((r) => { ss.add(r.s0); ss.add(r.s1); });
   if (cm.arco) { const n = Math.max(8, Math.ceil(cm.phi / (Math.PI / 36))); for (let i = 1; i < n; i++) ss.add(L * i / n); }
   const S = [...ss].sort((x, y) => x - y).filter((v, i, arr) => i === 0 || v - arr[i - 1] > 1e-5);
   const zs = new Set([0, H]);
   aberturas.forEach((a) => { zs.add(a.z0); zs.add(a.z1); });
+  rel.forEach((r) => { zs.add(r.z0); zs.add(r.z1); });
   const Z = [...zs].sort((x, y) => x - y).filter((v, i, arr) => i === 0 || v - arr[i - 1] > 1e-5);
 
   const cheia = (i, j) => {
@@ -270,6 +277,43 @@ export function geometriaParede(modelo, w, junta) {
   const mb = new MalhaBuilder();
   const V = (p2, z) => [p2[0], p2[1], z0 + z];
   const nI = S.length - 1, nJ = Z.length - 1;
+  // profundidade de cada face na célula: [esquerda, direita] (o último relevo que cobre a célula vale)
+  const prof = (i, j) => {
+    let eL = 0, eR = 0;
+    const sm = (S[i] + S[i + 1]) / 2, zm = (Z[j] + Z[j + 1]) / 2;
+    for (const r of rel) if (sm > r.s0 && sm < r.s1 && zm > r.z0 && zm < r.z1) { if (r.lado === 'dir') eR = r.d; else eL = r.d; }
+    const min = -(t - 0.01); if (eL + eR < min) { const k = min / (eL + eR); eL *= k; eR *= k; } // o nicho não atravessa
+    return [eL, eR];
+  };
+  const PL = (k, e) => (Math.abs(e) < 1e-9 ? lados[k].esq : v2.add(cm.P(S[k]), v2.mul(lados[k].N, t / 2 + e)));
+  const PR = (k, e) => (Math.abs(e) < 1e-9 ? lados[k].dir : v2.add(cm.P(S[k]), v2.mul(lados[k].N, -(t / 2 + e))));
+  if (rel.length) {
+    const T3 = (() => { const T = cm.T(0); return [T[0], T[1], 0]; })(), N3 = [lados[0].N[0], lados[0].N[1], 0];
+    const face = (pts, n) => { const nn = normalPoly(pts); if (!nn) return; mb.poly(nn[0] * n[0] + nn[1] * n[1] + nn[2] * n[2] < 0 ? [...pts].reverse() : pts); };
+    const neg = (v) => v.map((x) => -x), UP = [0, 0, 1], DN = [0, 0, -1];
+    for (let i = 0; i < nI; i++) for (let j = 0; j < nJ; j++) {
+      if (!cheia(i, j)) continue;
+      const za = Z[j], zb = Z[j + 1], [eL, eR] = prof(i, j);
+      face([V(PL(i, eL), za), V(PL(i, eL), zb), V(PL(i + 1, eL), zb), V(PL(i + 1, eL), za)], N3);
+      face([V(PR(i, eR), za), V(PR(i, eR), zb), V(PR(i + 1, eR), zb), V(PR(i + 1, eR), za)], neg(N3));
+      // vizinhos: em cima, embaixo, antes e depois (tampa inteira se vazio; degrau se a profundidade muda)
+      const viz = [[i, j + 1, 'z', zb, UP], [i, j - 1, 'z', za, DN], [i - 1, j, 's', i, neg(T3)], [i + 1, j, 's', i + 1, T3]];
+      for (const [vi, vj, eixo, pos, n] of viz) {
+        const tira = (A, B, lado) => { // A e B: profundidades (de/até) de um lado
+          if (eixo === 'z') face(lado === 'L' ? [V(PL(i, A), pos), V(PL(i, B), pos), V(PL(i + 1, B), pos), V(PL(i + 1, A), pos)] : [V(PR(i, A), pos), V(PR(i, B), pos), V(PR(i + 1, B), pos), V(PR(i + 1, A), pos)], n);
+          else face(lado === 'L' ? [V(PL(pos, A), za), V(PL(pos, B), za), V(PL(pos, B), zb), V(PL(pos, A), zb)] : [V(PR(pos, A), za), V(PR(pos, B), za), V(PR(pos, B), zb), V(PR(pos, A), zb)], n);
+        };
+        if (!cheia(vi, vj)) { // tampa: do lado direito ao esquerdo
+          if (eixo === 'z') face([V(PL(i, eL), pos), V(PR(i, eR), pos), V(PR(i + 1, eR), pos), V(PL(i + 1, eL), pos)], n);
+          else face([V(PL(pos, eL), za), V(PR(pos, eR), za), V(PR(pos, eR), zb), V(PL(pos, eL), zb)], n);
+          continue;
+        }
+        const [eL2, eR2] = prof(vi, vj);
+        if (eL > eL2 + 1e-9) tira(eL2, eL, 'L');
+        if (eR > eR2 + 1e-9) tira(eR2, eR, 'R');
+      }
+    }
+  } else
   for (let i = 0; i < nI; i++) {
     const A = lados[i], B = lados[i + 1];
     for (let j = 0; j < nJ; j++) {
@@ -289,6 +333,22 @@ export function geometriaParede(modelo, w, junta) {
     }
   }
   const solid = mb.finalizar(30);
+  // retângulos desenhados na face e ainda não puxados: só o contorno (como no SketchUp, antes do Empurrar/Puxar)
+  const rasc = [];
+  for (const r of rel.filter((x) => Math.abs(x.d) < 1e-4)) {
+    const sg = r.lado === 'dir' ? -1 : 1, Q = (s, z) => { const P = cm.P(s), N = v2.perp(cm.T(s)); return [P[0] + N[0] * sg * (t / 2 + 0.002), P[1] + N[1] * sg * (t / 2 + 0.002), z0 + z]; };
+    const c4 = [Q(r.s0, r.z0), Q(r.s1, r.z0), Q(r.s1, r.z1), Q(r.s0, r.z1)];
+    for (let k = 0; k < 4; k++) rasc.push(...c4[k], ...c4[(k + 1) % 4]);
+  }
+  if (rasc.length) { const ed = new Float32Array(solid.edges.length + rasc.length); ed.set(solid.edges); ed.set(rasc, solid.edges.length); solid.edges = ed; }
+  // contorno em planta na altura do plano de corte, com as saliências e os nichos que ele pega
+  let contorno = [...lados.map((l) => l.esq), ...lados.map((l) => l.dir).reverse()];
+  if (rel.length) {
+    const zc = modelo.doc.project?.planoCorte ?? 1.2, j = Math.max(0, Z.findIndex((z, k) => k < Z.length - 1 && zc >= z && zc < Z[k + 1]));
+    const esq = [], dir = [], add = (arr, p) => { const u = arr[arr.length - 1]; if (!u || Math.hypot(u[0] - p[0], u[1] - p[1]) > 1e-6) arr.push(p); };
+    for (let i = 0; i < nI; i++) { const [eL, eR] = cheia(i, j) ? prof(i, j) : [0, 0]; add(esq, PL(i, eL)); add(esq, PL(i + 1, eL)); add(dir, PR(i, eR)); add(dir, PR(i + 1, eR)); }
+    contorno = [...esq, ...dir.reverse()];
+  }
 
   // esquadrias
   const vidro = new MalhaBuilder(), folha = new MalhaBuilder(), caix = new MalhaBuilder();
@@ -301,7 +361,7 @@ export function geometriaParede(modelo, w, junta) {
     leaf: folha.faces.length ? folha.finalizar(30) : null,
     plan, L, H, t, aberturas, z0,
     // contorno em planta (para o IFC e a seleção): lado esquerdo e o direito de volta
-    contorno: [...lados.map((l) => l.esq), ...lados.map((l) => l.dir).reverse()],
+    contorno, relevos: rel,
     caminho: cm,
   };
 }
@@ -454,6 +514,7 @@ export function geometriaForma(modelo, f) {
 export function contornoPilar(modelo, c) {
   const t = modelo.tipoPilar(c.type), r = ((c.rot || 0) * Math.PI) / 180, co = Math.cos(r), si = Math.sin(r);
   const P = (x, y) => [c.p[0] + x * co - y * si, c.p[1] + x * si + y * co];
+  if (t.perfil) { const s = secaoPerfil(perfilPorId(t.perfil)); if (s) return s.ext.map(([x, y]) => P(x, y)); }
   if (t.shape === 'cir') return Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return P(Math.cos(a) * t.w / 2, Math.sin(a) * t.d / 2); });
   return [P(-t.w / 2, -t.d / 2), P(t.w / 2, -t.d / 2), P(t.w / 2, t.d / 2), P(-t.w / 2, t.d / 2)];
 }
@@ -467,6 +528,8 @@ function prisma(pts, za, zb, angulo = 30) {
 export function geometriaPilar(modelo, c) {
   const z0 = modelo.nivel(c.level).elevation;
   const z1 = c.height != null ? z0 + c.height : modelo.topoNivel(c.level);
+  const tp = modelo.tipoPilar(c.type);
+  if (tp.perfil) { const gp = geometriaPilarPerfil(c, tp, z0, z1); if (gp) return gp; }
   let pts = contornoPilar(modelo, c);
   if (area2d(pts) < 0) pts = [...pts].reverse();
   const area = Math.abs(area2d(pts));
@@ -475,7 +538,8 @@ export function geometriaPilar(modelo, c) {
 
 // ---------- viga ----------
 export function contornoViga(modelo, b) {
-  const t = modelo.tipoViga(b.type);
+  const t = modelo.tipoViga(b.type), sp = t.perfil ? secaoPerfil(perfilPorId(t.perfil)) : null;
+  if (sp) { const u = v2.norm(v2.sub(b.b, b.a)), n = v2.mul(v2.perp(u), sp.w / 2); return [v2.add(b.a, n), v2.add(b.b, n), v2.sub(b.b, n), v2.sub(b.a, n)]; }
   const u = v2.norm(v2.sub(b.b, b.a)), n = v2.mul(v2.perp(u), t.w / 2);
   return [v2.add(b.a, n), v2.add(b.b, n), v2.sub(b.b, n), v2.sub(b.a, n)];
 }
@@ -483,6 +547,7 @@ export function geometriaViga(modelo, b) {
   if (v2.dist(b.a, b.b) < 0.01) return null;
   const t = modelo.tipoViga(b.type);
   const zt = modelo.topoNivel(b.level) + (b.offset || 0), zb = zt - t.h;
+  if (t.perfil) { const gp = geometriaVigaPerfil(b, t, zt); if (gp) return gp; }
   let pts = contornoViga(modelo, b);
   if (area2d(pts) < 0) pts = [...pts].reverse();
   const L = v2.dist(b.a, b.b);

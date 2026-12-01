@@ -10,6 +10,7 @@ import { dialogoImportarTerreno, dialogoLotePorRumos, dialogoLocalizacao } from 
 import { lerAtalhos, teclaDe, rotulo as rotuloAtalho } from './atalhos.js';
 import { abrirDefinicoes } from './definicoes.js';
 import { abrirAnaliseSolar } from './painelSolar.js';
+import { abrirBibliotecaPerfis } from './bibliotecaPerfis.js';
 
 // marcas (✓): ajudas de desenho e painéis visíveis
 const PAINEL = { caixa: 'sem-caixa', navegador: 'sem-navegador', bandeja: 'sem-bandeja', infobox: 'sem-infobox', abas: 'sem-abas' };
@@ -49,7 +50,7 @@ export function comandos(app, ui) {
 
     novaFolha: () => app.novaFolha(), projetoLegal: () => app.projetoLegal(), cotarPlanta: () => app.cotarPlantaAuto(), ambientesAuto: () => app.ambientesAuto(), publicar: () => app.publicarCaderno(),
     quadroAreas: () => ui.dialogoQuadro('areas'), quadroEsquadrias: () => ui.dialogoQuadro('esquadrias'), estatisticas: () => ui.dialogoQuadro('legal'),
-    local: () => ui.dialogoProjeto(), materiais: () => abrirGestorAtributos(ui, 'materiais'), gestorAtributos: () => abrirGestorAtributos(ui, 'canetas'), definicoes: () => abrirDefinicoes(ui), criarGrupo: () => app.agrupar(false), criarComponente: () => app.agrupar(true), editarGrupo: () => app.editarGrupo(), sairGrupo: () => app.sairGrupo(), explodir: () => app.explodirGrupo(), tornarUnico: () => app.tornarUnicoGrupo(), importarTerreno: () => dialogoImportarTerreno(ui), loteRumos: () => dialogoLotePorRumos(ui), localizacao: () => dialogoLocalizacao(ui),
+    local: () => ui.dialogoProjeto(), materiais: () => abrirGestorAtributos(ui, 'materiais'), gestorAtributos: () => abrirGestorAtributos(ui, 'canetas'), definicoes: () => abrirDefinicoes(ui), bibPerfis: () => abrirBibliotecaPerfis(ui), criarGrupo: () => app.agrupar(false), criarComponente: () => app.agrupar(true), editarGrupo: () => app.editarGrupo(), sairGrupo: () => app.sairGrupo(), explodir: () => app.explodirGrupo(), tornarUnico: () => app.tornarUnicoGrupo(), importarTerreno: () => dialogoImportarTerreno(ui), loteRumos: () => dialogoLotePorRumos(ui), localizacao: () => dialogoLocalizacao(ui),
     eixoReset: () => app.modelo.operar('Eixo de trabalho', (d) => { d.workAxes = { origin: [0, 0], angle: 0 }; }),
     atalhos: () => ui.dialogoAtalhos(), catalogo: () => ui.dialogoCatalogo(), sobre: () => ui.dialogoLicencas('regras'), licencas: () => ui.dialogoLicencas(),
     inicio: () => abrirInicio(app), aprendizado: () => abrirInicio(app, 'aprender'), novidades: () => abrirInicio(app, 'novidades'),

@@ -119,13 +119,15 @@ export class DXF {
 }
 
 // o que se corta (planta ou corte) segue a mesma ordem do PDF: sobreposição › representação do elemento › vista do modelo
-function preencherCortado(dx, modelo, R, ctx, e, cls, pts, matNome) {
+function preencherCortado(dx, modelo, R, ctx, e, cls, pts, matNome, furo = null) {
   const s = e ? sobreposicao(modelo, e, ctx) : null, r = e?.repr || {}, op = R.op;
   const Lp = () => dx.camada(cls, e, modelo, '-POCHE'), Lt = () => dx.camada(cls, e, modelo, '-TRAMA');
-  if (s?.cor) dx.preencher(Lp(), pts, aciDeHex(s.cor));
-  else if (r.fundoCorte || r.tramaCorte) { if (r.fundoCorte) dx.preencher(Lp(), pts, aciDeHex(r.fundoCorte)); if (r.tramaCorte) dx.tramar(Lt(), pts, R.trama(r.tramaCorte)); }
-  else if (op.poche === 'cheio') dx.preencher(Lp(), pts);
-  else if (op.poche === 'trama') dx.tramar(Lt(), pts, R.trama(materialPorNome(modelo, matNome)?.trama || 'T-VAZIO'));
+  const encher = (aci = null) => { if (!furo) { dx.preencher(Lp(), pts, aci); return; } for (const [a, b, c, q] of anel(pts, furo) || []) { dx.solido(Lp(), a, b, c, aci); dx.solido(Lp(), a, c, q, aci); } };
+  const tramar = (t) => { if (!furo) { dx.tramar(Lt(), pts, t); return; } if (!t || t.tipo === 'vazio') return; if (t.tipo === 'cheio') { encher(); return; } for (const [a, b] of linhasTrama(pts, t, 20)) for (const [p, q] of foraDoFuro(a, b, furo)) dx.linha(Lt(), p, q); };
+  if (s?.cor) encher(aciDeHex(s.cor));
+  else if (r.fundoCorte || r.tramaCorte) { if (r.fundoCorte) encher(aciDeHex(r.fundoCorte)); if (r.tramaCorte) tramar(R.trama(r.tramaCorte)); }
+  else if (op.poche === 'cheio') encher();
+  else if (op.poche === 'trama') tramar(R.trama(materialPorNome(modelo, matNome)?.trama || 'T-VAZIO'));
 }
 const nucleo = (modelo, e) => {
   if (!e) return null;
@@ -134,6 +136,31 @@ const nucleo = (modelo, e) => {
   if (e.cls === 'slab' || e.cls === 'beam' || e.cls === 'stair') return 'Concreto';
   return e.material ? modelo.material(e.material)?.name : null;
 };
+
+// anel (tubo): externo e furo com o mesmo número de pontos → quadriláteros em SOLID
+function anel(ext, furo) {
+  const area = (P) => P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);
+  if (ext.length !== furo.length) return null;
+  let F = area(furo) * area(ext) < 0 ? [...furo].reverse() : furo, k = 0, bd = Infinity;
+  F.forEach((p, j) => { const dd = (p[0] - ext[0][0]) ** 2 + (p[1] - ext[0][1]) ** 2; if (dd < bd) { bd = dd; k = j; } });
+  F = [...F.slice(k), ...F.slice(0, k)];
+  return ext.map((p, i) => [p, ext[(i + 1) % ext.length], F[(i + 1) % F.length], F[i]]);
+}
+// tira de uma linha o trecho que cai dentro do furo
+function foraDoFuro(a, b, furo) {
+  const ts = [0, 1];
+  for (let i = 0; i < furo.length; i++) {
+    const p = furo[i], q = furo[(i + 1) % furo.length], d1 = [b[0] - a[0], b[1] - a[1]], d2 = [q[0] - p[0], q[1] - p[1]], den = d1[0] * d2[1] - d1[1] * d2[0];
+    if (Math.abs(den) < 1e-12) continue;
+    const t = ((p[0] - a[0]) * d2[1] - (p[1] - a[1]) * d2[0]) / den, s = ((p[0] - a[0]) * d1[1] - (p[1] - a[1]) * d1[0]) / den;
+    if (t > 0 && t < 1 && s >= 0 && s <= 1) ts.push(t);
+  }
+  ts.sort((x, y) => x - y);
+  const dentro = (pt) => { let r = false; for (let i = 0, j = furo.length - 1; i < furo.length; j = i++) if ((furo[i][1] > pt[1]) !== (furo[j][1] > pt[1]) && pt[0] < ((furo[j][0] - furo[i][0]) * (pt[1] - furo[i][1])) / (furo[j][1] - furo[i][1]) + furo[i][0]) r = !r; return r; };
+  const L = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], out = [];
+  for (let i = 0; i + 1 < ts.length; i++) if (ts[i + 1] - ts[i] > 1e-9 && !dentro(L((ts[i] + ts[i + 1]) / 2))) out.push([L(ts[i]), L(ts[i + 1])]);
+  return out;
+}
 
 // ---------- planta de um pavimento ----------
 const rot2 = (p, g) => { const a = (g * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return [p[0] * c - p[1] * s, p[0] * s + p[1] * c]; };
@@ -157,9 +184,11 @@ function desenharPlanta(dx, modelo, geos, nivelId) {
       const t = modelo.tipoParede(e.type).thickness, cm = caminho(e);
       for (const a of g.aberturas || []) for (const s of [a.s0, a.s1]) { const p0 = cm.P(s), T = cm.T(s); dx.linha(Le, para([p0[0] - T[1] * t / 2, p0[1] + T[0] * t / 2]), para([p0[0] + T[1] * t / 2, p0[1] - T[0] * t / 2])); }
     } else if ((e.cls === 'column' || e.cls === 'beam') && g?.contorno) {
-      const C = P(g.contorno);
-      if (e.cls === 'column') preencherCortado(dx, modelo, R, ctx, e, 'column', C, nucleo(modelo, e));
+      const C = P(g.contorno), furos = (g.furos || []).map(P);
+      if (e.cls === 'column') preencherCortado(dx, modelo, R, ctx, e, 'column', C, nucleo(modelo, e), furos[0] || null);
       dx.poli(dx.camada(e.cls, e, modelo), C);
+      for (const f of furos) dx.poli(dx.camada(e.cls, e, modelo), f);
+      if (e.cls === 'column') for (const [a, b] of g.plan || []) dx.linha(dx.camada('vista'), para(a), para(b));
     } else if (e.cls === 'zone') {
       const L = dx.camada('zone', e, modelo); dx.poli(L, P(e.pts));
       const p = para(pontoRotulo(e.pts)), ar = g?.area ?? null;
@@ -220,9 +249,10 @@ function desenharCorte(dx, modelo, geos, sec, caixa) {
   for (const l of V.linhas) dx.linha(l.vidro ? Lg : Lv, P(l.a), P(l.b));
   for (const c of V.cortes) {
     const e = modelo.el(c.id), cls = c.cls === 'opening' ? 'esquadria' : c.cls;
+    const dentro = (p, Q) => { let d2 = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) if ((Q[i][1] > p[1]) !== (Q[j][1] > p[1]) && p[0] < ((Q[j][0] - Q[i][0]) * (p[1] - Q[i][1])) / (Q[j][1] - Q[i][1]) + Q[i][0]) d2 = !d2; return d2; };
     for (const laço of c.laços) {
-      const pts = laço.map(P);
-      preencherCortado(dx, modelo, R, ctx, e, cls, pts, nucleo(modelo, e));
+      const pts = laço.map(P), ehFuro = c.laços.some((M) => M !== laço && dentro(laço[0], M)), furo = c.laços.find((M) => M !== laço && dentro(M[0], laço));
+      if (!ehFuro) preencherCortado(dx, modelo, R, ctx, e, cls, pts, nucleo(modelo, e), furo ? furo.map(P) : null);
       dx.poli(dx.camada(cls, e, modelo), pts);
     }
   }

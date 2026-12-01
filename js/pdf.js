@@ -233,7 +233,12 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc, repr = null) {
       for (const s of [a.s0, a.s1]) { const P = cm.P(s), T = cm.T(s); linha([P[0] - T[1] * t / 2, P[1] + T[0] * t / 2], [P[0] + T[1] * t / 2, P[1] - T[0] * t / 2]); }
     }
   }
-  for (const e of els.filter((x) => x.cls === 'column')) { const g = geos.get(e.id); if (g) cortado(e, g.contorno, modelo.material(modelo.tipoPilar(e.type).material)?.name || 'Concreto', []); }
+  for (const e of els.filter((x) => x.cls === 'column')) {
+    const g = geos.get(e.id); if (!g) continue;
+    cortado(e, g.contorno, modelo.material(modelo.tipoPilar(e.type).material)?.name || 'Concreto', []);
+    for (const f of g.furos || []) { fundo('#ffffff'); poli(f, 'f'); pena('corte', sob(e)?.linha || e.repr?.linhaCorte); poli(f, 'S'); } // tubos: o vazio por dentro
+    if (g.plan?.length) emVista(e, 'projecao', () => { for (const [a, b] of g.plan) linha(a, b); }); // coluna clássica: plinto e ábaco em projeção
+  }
   pena('projecao'); c.push('[1.2 0.8] 0 d');
   for (const e of els.filter((x) => x.cls === 'beam')) { const g = geos.get(e.id); if (g) poli(g.contorno, 'S'); }
   c.push('[] 0 d');
@@ -413,6 +418,16 @@ function desenharCorteVetorial(c, img, x0, y0, modelo) {
   // o que o plano corta: fundo (sobreposição › representação › vista do modelo), trama e contorno
   for (const ct of V.cortes) {
     const e = modelo.el(ct.id), s = sob(e), r = e?.repr || {};
+    // laços dentro de outro laço do mesmo elemento são furos (tubos): o preenchimento é par-ímpar e a trama pula o furo
+    const dentro = (p, P) => { let d = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > p[1]) !== (P[j][1] > p[1]) && p[0] < ((P[j][0] - P[i][0]) * (p[1] - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) d = !d; return d; };
+    const furo = (L) => ct.laços.some((M) => M !== L && dentro(L[0], M));
+    if (ct.laços.length > 1 && ct.laços.some(furo)) {
+      const todos = ct.laços.map((L) => `${X(L[0])} ${Y(L[0])} m ${L.slice(1).map((p) => `${X(p)} ${Y(p)} l`).join(' ')} h`).join(' ');
+      const cor = s?.cor || r.fundoCorte || (op.poche === 'cheio' ? R.caneta('poche').cor : '#ffffff');
+      c.push(`${rgb(cor)} rg ${todos} f*`);
+      pena('corte', s?.linha || r.linhaCorte); c.push(`${todos} S`);
+      continue;
+    }
     for (const L of ct.laços) {
       if (s?.cor) { c.push(`${rgb(s.cor)} rg`); poli(L, 'f'); }
       else if (r.fundoCorte || r.tramaCorte) { c.push(`${rgb(r.fundoCorte || '#ffffff')} rg`); poli(L, 'f'); if (r.tramaCorte) hachurar(L, R.trama(r.tramaCorte)); }

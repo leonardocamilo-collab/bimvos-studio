@@ -520,6 +520,25 @@ O resultado mostra:
 
 Se o modelo mudar, o mapa some: clique **Recalcular**.
 
+## 13. PERFIS DE PILARES E VIGAS (0.12)
+
+**Projeto → Biblioteca de perfis**, o botão "Biblioteca de perfis" nas opções do Pilar e da Viga, ou o botão nas Definições do elemento (Ctrl T).
+- À esquerda, as famílias: **aço laminado** (W e HP da Gerdau, I e U padrão americano, cantoneiras), **aço formado a frio** (Ue e U, NBR 6355), **tubos** (quadrado, retangular, circular), **concreto** e **colunas clássicas**.
+- No meio, as seções com a miniatura e a massa linear. A busca procura em todas as famílias: "W 310", "Ue 200", "tubo 150", "jônica".
+- À direita, a ficha: d, bf, tw, tf (ou t e Ø), o tamanho em centímetros e os kg/m.
+- **Pilar** ou **Viga**, no alto, diz onde vai o perfil. Com elementos selecionados, "Aplicar à seleção" troca o tipo deles; sem seleção, o perfil vira o tipo da ferramenta e é só clicar para pôr. Duplo clique na miniatura aplica direto.
+- As colunas clássicas pedem o **diâmetro do fuste**; a altura vem do nível. Base, fuste (com êntase e caneluras) e capitel seguem as proporções de Vignola: toscana (7 módulos), dórica (8), jônica (9) e coríntia (10).
+- Na planta, os tubos mostram o vazio e as colunas mostram o fuste cortado com as caneluras, mais o plinto e o ábaco em projeção. O IFC leva o nome do perfil, a norma e a massa.
+
+## 14. EDITAR A PAREDE POR DENTRO (0.12)
+
+Como entrar num grupo do SketchUp: **duplo clique na parede** com a Seta (ou a ferramenta **Na face**, em Desenho livre). O resto do modelo fica translúcido (Ctrl Shift H esconde) e a barra do alto mostra as ferramentas:
+1. **R · Retângulo na face:** clique num canto sobre a face lateral e no canto oposto, ou digite largura;altura (ex.: 1,20;0,80). Encaixa nas bordas da parede, dos vãos e dos outros retângulos.
+2. **U · Empurrar/Puxar:** clique dentro do retângulo e mova o mouse, ou digite a distância. Para fora vira **saliência** (pilastra, friso, peitoril, moldura); para dentro vira **nicho** (prateleira embutida, rebaixo para quadro de luz). O nicho para a 1 cm da outra face.
+3. Com o U em outras faces: a **face inteira** engrossa ou afina aquele lado (revestimento, painel); o **topo** muda a altura; as **pontas** mudam o comprimento, sem mexer nos vãos e nos relevos; a **lateral de um relevo** muda o tamanho dele (alargar a pilastra).
+4. **Esc** sai da parede.
+A parede continua sendo parede: tipo, camadas, vãos, quantitativos e IFC. A planta mostra o que o plano de corte pega; o corte e as fachadas mostram tudo.
+
 ## LICENÇAS EDUCACIONAIS
 
 Ajuda → Licenças educacionais.

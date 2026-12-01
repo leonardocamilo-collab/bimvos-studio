@@ -9,7 +9,7 @@ export const GRUPOS = [
   { id: 'selecao', nome: 'Seleção', ferramentas: ['selecionar', 'medir'] },
   { id: 'modelagem', nome: 'Modelagem', ref: 'ArchiCAD · Revit', ferramentas: ['parede', 'laje', 'pilar', 'viga', 'porta', 'janela', 'objeto', 'luminaria', 'cobertura', 'escada', 'guarda', 'cortina', 'claraboia', 'abertura', 'ambiente'] },
   { id: 'sitio', nome: 'Massa e terreno', ref: 'Revit · Massing & Site', ferramentas: ['terreno', 'plataforma', 'subdivisao', 'lote'] },
-  { id: 'livre', nome: 'Desenho livre', ref: 'SketchUp · Morph', ferramentas: ['forma', 'empurrar', 'siga', 'escala'] },
+  { id: 'livre', nome: 'Desenho livre', ref: 'SketchUp · Morph', ferramentas: ['forma', 'empurrar', 'retFace', 'siga', 'escala'] },
   { id: 'vista', nome: 'Ponto de vista', ref: 'ArchiCAD', ferramentas: ['corte', 'elevacao', 'vistainterna', 'detalhe', 'camera'] },
   { id: 'documentacao', nome: 'Documentação', ref: 'ArchiCAD', ferramentas: ['cota', 'cotanivel', 'cotaraio', 'cotaangulo', 'texto', 'etiqueta'] },
   { id: 'auxiliares', nome: 'Eixos e guias', ref: 'SketchUp', ferramentas: ['eixos', 'guia', 'grelha'] },
@@ -32,6 +32,7 @@ export const FERRAMENTAS = {
   selecionar: { nome: 'Selecionar', curto: 'Seta', tecla: 'V', pronta: true },
   forma: { nome: 'Forma', tecla: 'R', pronta: true, desc: 'Retângulo (R), contorno (L) e círculo (C), no chão ou sobre a face de cima de uma forma ou laje no 3D; extrusão, transição e revolução' },
   empurrar: { nome: 'Empurrar/Puxar', curto: 'Puxar', tecla: 'U', pronta: true },
+  retFace: { nome: 'Retângulo na face da parede', curto: 'Na face', pronta: true, desc: 'Entra na parede e desenha um retângulo numa face lateral; depois o Empurrar/Puxar faz o nicho ou a saliência' },
   siga: { nome: 'Siga-me', pronta: true, desc: 'Varre um perfil por um caminho (SketchUp Follow Me)' },
   escala: { nome: 'Escala', pronta: true, desc: 'Com a seleção: base e fator (2 · 0,5 · 150%)' },
   parede: { nome: 'Parede', tecla: 'W', pronta: true },
@@ -124,7 +125,7 @@ export const MENUS = [
   ] },
   { id: 'projeto', nome: 'Projeto', itens: [
     ['local', 'Local, norte, levantamento e terreno…'], ['localizacao', 'Localização e ponto de levantamento (SIRGAS · UTM)…'], ['niveis', 'Níveis…'], '-',
-    ['gestorAtributos', 'Gestor de atributos…'], ['at:tramas', 'Tramas…'], ['materiais', 'Materiais…'], ['at:zonas', 'Categorias das zonas…'], ['at:props', 'Gestor de propriedades…'], ['at:classif', 'Gestor de classificação…'], ['tipos', 'Tipos de parede, laje, esquadria, pilar, viga e perfil…'], ['camadasComb', 'Combinações de camadas…'], '-',
+    ['gestorAtributos', 'Gestor de atributos…'], ['at:tramas', 'Tramas…'], ['materiais', 'Materiais…'], ['at:zonas', 'Categorias das zonas…'], ['at:props', 'Gestor de propriedades…'], ['at:classif', 'Gestor de classificação…'], ['tipos', 'Tipos de parede, laje, esquadria, pilar, viga e perfil…'], ['bibPerfis', 'Biblioteca de perfis: aço, concreto, colunas clássicas…'], ['camadasComb', 'Combinações de camadas…'], '-',
     ['eixoReset', 'Voltar ao eixo do projeto'],
   ] },
   { id: 'janela', nome: 'Janela', itens: [

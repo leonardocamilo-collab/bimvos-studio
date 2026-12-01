@@ -16,6 +16,7 @@ import { exportarIFC, ESQUEMAS } from './ifc.js';
 import { exportarDXF as montarDXF } from './dxf.js';
 import { corteVetorial } from './corteVetorial.js';
 import { abrirAnaliseSolar } from './ui/painelSolar.js';
+import { abrirBibliotecaPerfis } from './ui/bibliotecaPerfis.js';
 import { exportarPDF, FORMATOS, ESCALAS } from './pdf.js';
 import { fmt, parseNum, v2 } from './math.js';
 import { casaExemplo } from './exemplo.js';
@@ -218,7 +219,8 @@ class App {
       if (planta && !it.oculto && g && g.plan) segs.push(...(el.cls === 'terrain' && el.mostrar === false ? tracejar(g.plan, 0.5, 0.35) : el.cls === 'terrain' && g.grossas ? [...g.plan, ...deslocarSegs(g.grossas, 0.03)] : g.plan));
       if (planta && el.cls === 'terrain') it.oculto = true; // em planta o terreno vale pelas curvas de nível
       if (el.cls === 'terrain' && el.mostrar === false) it.oculto = true; // terreno existente substituído pelo proposto
-      if (this.editando && el.grupo !== this.editando) { // edição de grupo (SketchUp): o resto fica translúcido, ou some
+      if (this.paredeEdicao) { it.esmaecido = it.id !== this.paredeEdicao; if (it.esmaecido && this.ajudas.ocultarResto) it.oculto = true; }
+      else if (this.editando && el.grupo !== this.editando) { // edição de grupo (SketchUp): o resto fica translúcido, ou some
         const gs = this.modelo.doc.grupos || {}, igual = el.grupo && gs[el.grupo]?.def && gs[el.grupo].def === gs[this.editando]?.def;
         it.esmaecido = true;
         if (this.ajudas.ocultarResto && !igual) it.oculto = true;
@@ -393,6 +395,25 @@ class App {
     $('#editandoGrupo').hidden = false;
     $('#editandoGrupo').innerHTML = `Editando ${g.tipo === 'componente' ? 'o componente' : 'o grupo'} <b>${esc(g.nome)}</b>${g.def ? ` · ${contarInstancias(this.modelo.doc, g.def)} instâncias` : ''} · Esc sai`;
     this.ui.atualizar();
+  }
+  // entrar na parede (duplo clique com a Seta): Empurrar/Puxar nas faces, retângulo na face para nichos e saliências
+  editarParede(id) {
+    const w = this.modelo.el(id); if (!w || w.cls !== 'wall') return;
+    if (this.editando) this.sairGrupo(false);
+    this.paredeEdicao = id; this.selecao.clear(); this.marcarSelecao(); this.aplicarVisibilidade(); this.renderer.precisa = true;
+    if (this.renderer.modo !== '3d') this.modo('3d');
+    const b = $('#editandoGrupo'); b.hidden = false;
+    b.innerHTML = `Editando a parede <b>${esc(w.name || w.id)}</b> · <button data-ep="retFace">Retângulo na face <kbd>R</kbd></button><button data-ep="empurrar">Empurrar/Puxar <kbd>U</kbd></button><button data-ep="sair">Sair <kbd>Esc</kbd></button>`;
+    b.querySelectorAll('[data-ep]').forEach((x) => (x.onclick = () => { if (x.dataset.ep === 'sair') this.sairParede(); else this.ferramentas.usar(x.dataset.ep); }));
+    this.ferramentas.usar('empurrar');
+    this.aviso('Dentro da parede: R desenha um retângulo na face; U puxa (saliência) ou empurra (nicho). Topo = altura, pontas = comprimento');
+    this.ui.atualizar();
+  }
+  sairParede() {
+    const id = this.paredeEdicao; if (!id) return;
+    this.paredeEdicao = null; $('#editandoGrupo').hidden = true; this.aplicarVisibilidade(); this.renderer.precisa = true;
+    if (this.ferramentas.nomeAtual !== 'selecionar') this.ferramentas.usar('selecionar');
+    this.selecao = new Set([id]); this.marcarSelecao(); this.ui.atualizar();
   }
   sairGrupo(limpar = true) {
     const gid = this.editando; if (!gid) return;
@@ -670,6 +691,9 @@ class App {
       if (this.ferramentas.nomeAtual === 'selecionar') {
         const r = cv.getBoundingClientRect(), id = this.renderer.escolher(ev.clientX - r.left, ev.clientY - r.top), g = id && this.modelo.el(id)?.grupo;
         if (g && g !== this.editando) { this.editarGrupo(g); this.selecionar(id); return; }
+        const el = id && this.modelo.el(id);
+        if (el?.cls === 'wall' && !g && id !== this.paredeEdicao && !this.modelo.travado(el)) { this.editarParede(id); return; }
+        if (!id && this.paredeEdicao) { this.sairParede(); return; }
       }
       if (f.tecla) f.tecla({ key: 'Enter' });
     });
@@ -711,7 +735,7 @@ class App {
       if ((/^[0-9.,;-]$/.test(e.key) || matriz) && !mod) { const v = $('#vcb'); v.value = ''; v.focus(); return; }
       if (this.ferramentas.atual.tecla?.(e)) { e.preventDefault(); this.pedirDesenho(); return; }
       if (mod) return;
-      if (e.key === 'Escape') { if (this.editando && this.ferramentas.nomeAtual === 'selecionar') { this.sairGrupo(); return; } this.ferramentas.usar('selecionar'); this.selecionar(null); return; }
+      if (e.key === 'Escape') { if (this.paredeEdicao && !this.ferramentas.atual?.alvo && !this.ferramentas.atual?.ini) { this.sairParede(); return; } if (this.editando && this.ferramentas.nomeAtual === 'selecionar') { this.sairGrupo(); return; } this.ferramentas.usar('selecionar'); this.selecionar(null); return; }
       const k = e.key.toLowerCase(), cmd = this.atalhos[combo];
       if (cmd) {
         if (cmd === 'ferramenta:forma') this.ferramentas.lista.forma.modo = k === 'l' ? 'contorno' : 'retangulo';
@@ -1253,7 +1277,7 @@ class UI {
       };
     });
   }
-  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.11<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
+  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.12<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
 
   // editor de atalhos: qualquer comando, gravar a tecla pressionando-a; exportar e importar
   dialogoAtalhos(filtro = '') {
@@ -1488,10 +1512,10 @@ class UI {
       h = '<h2>Biblioteca</h2><p class="sub">Escolha e passe perto de uma parede · R gira · F espelha</p>' + cats.map((c) => `<div class="grupo-tit">${esc(c.toUpperCase())}</div><div class="biblioteca">` +
         m.doc.objectTypes.filter((t) => t.cat === c).map((t) => `<button class="item-bib${t.id === app.opcoesObjeto.type ? ' ativo' : ''}" data-obj="${t.id}"><span>${esc(t.name)}</span><small>${fmt(t.w)} × ${fmt(t.d)} × ${fmt(t.h)}</small></button>`).join('') + '</div>').join('');
     } else if (f === 'pilar') {
-      h = '<h2>Pilar</h2><p class="sub">Clique para pôr · R gira 90° · do nível até o de cima</p>' + campoSel('Tipo', 'op_tipo', m.doc.columnTypes.map((t) => [t.id, t.name]), app.opcoesPilar.type);
+      h = '<h2>Pilar</h2><p class="sub">Clique para pôr · R gira 90° · do nível até o de cima</p>' + campoSel('Tipo', 'op_tipo', m.doc.columnTypes.map((t) => [t.id, t.name]), app.opcoesPilar.type) + '<button class="botao bp-abrir" id="op_bib">Biblioteca de perfis: aço, concreto, colunas clássicas…</button>';
     } else if (f === 'viga') {
       h = '<h2>Viga</h2><p class="sub">Em cadeia, de apoio em apoio · o topo fica no nível de cima</p>' + campoSel('Tipo', 'op_tipo', m.doc.beamTypes.map((t) => [t.id, t.name]), app.opcoesViga.type) +
-        campo('Topo (m)', 'op_off', fmt(app.opcoesViga.offset || 0), '0 = no nível de cima');
+        campo('Topo (m)', 'op_off', fmt(app.opcoesViga.offset || 0), '0 = no nível de cima') + '<button class="botao bp-abrir" id="op_bib">Biblioteca de perfis: W, I, U, Ue, tubos…</button>';
     } else if (f === 'ambiente') {
       const o = app.opcoesAmbiente;
       h = `<h2>Ambiente</h2><p class="sub">${app.ferramentas.lista.ambiente.modo === 'clique' ? 'Clique dentro do espaço fechado por paredes · L para desenhar o contorno' : 'Contorno à mão · L volta ao clique'}</p>` +
@@ -1821,8 +1845,8 @@ class UI {
       if (f === 'porta') ao('op_tipo', (x) => { app.opcoesPorta.type = x; });
       if (f === 'janela') ao('op_tipo', (x) => { app.opcoesJanela.type = x; });
       if (f === 'abertura') ao('op_tipo', (x) => { app.opcoesVao.type = x; });
-      if (f === 'pilar') ao('op_tipo', (x) => { app.opcoesPilar.type = x; });
-      if (f === 'viga') { ao('op_tipo', (x) => { app.opcoesViga.type = x; }); ao('op_off', () => { app.opcoesViga.offset = num('op_off') || 0; }); }
+      if (f === 'pilar') { ao('op_tipo', (x) => { app.opcoesPilar.type = x; }); $('#op_bib')?.addEventListener('click', () => abrirBibliotecaPerfis(this, 'pilar')); }
+      if (f === 'viga') { $('#op_bib')?.addEventListener('click', () => abrirBibliotecaPerfis(this, 'viga')); ao('op_tipo', (x) => { app.opcoesViga.type = x; }); ao('op_off', () => { app.opcoesViga.offset = num('op_off') || 0; }); }
       if (f === 'ambiente') { ao('op_nome', (x) => { app.opcoesAmbiente.nome = x.trim(); }); ao('op_cat', (x) => { app.opcoesAmbiente.cat = x; }); }
     }
   }

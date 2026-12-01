@@ -371,6 +371,21 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 3. Abra no CAD: confira as camadas A-PAREDE-…-POCHE e -TRAMA (desligue e ligue), clique numa cota (ela é editável) e numa cama (é um bloco).
 4. Pranchas em PDF com os cortes "Vetoriais": compare com a "Imagem com cores".
 
+## EXERCÍCIO 34 · ESTRUTURA METÁLICA E COLUNATA (20 min)
+
+1. Projeto → Biblioteca de perfis → Pilar → W e HP: escolha W 200 x 35,9 (H) e ponha 4 pilares num retângulo de 6 × 4 m.
+2. Viga → Biblioteca de perfis → W 310 x 32,7: ligue os pilares. Veja no 3D a alma e as mesas.
+3. Na varanda, Pilar → Biblioteca → Colunas clássicas → Dórica, diâmetro 0,40. Ponha três. Troque uma para Jônica e outra para Coríntia (selecione e aplique).
+4. Exporte o IFC e abra num visualizador: confira o nome do perfil e a massa de cada peça.
+
+## EXERCÍCIO 35 · NICHO, PILASTRA E FRISO (15 min)
+
+1. Duplo clique na parede da frente do exemplo.
+2. R: desenhe 0,80 × 1,00 m entre as janelas. U: empurre 8 cm (nicho).
+3. R: um retângulo de 30 cm de largura, do chão ao topo. U: puxe 12 cm (pilastra). Com U na lateral da pilastra, alargue 10 cm.
+4. R: uma faixa de 15 cm de altura, de ponta a ponta, logo abaixo do topo. U: 5 cm (friso).
+5. Esc. Desenhe um corte passando pelo nicho e confira no PDF.
+
 ---
 
 ### Próximos exercícios (com as próximas versões)

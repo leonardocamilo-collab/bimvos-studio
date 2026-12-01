@@ -1,3 +1,4 @@
+import { classificarFace, direcaoAlvo, empurrarFace, retanguloNaFace, cantosRelevo, quadroParede } from './edicaoParede.js';
 // Ferramentas: selecionar (com alças), mover/copiar (com matriz), parede (reta e arco), laje, porta, janela,
 // objeto da biblioteca, girar, espelhar, paralela, estender, aparar, dividir, eixo de trabalho, medir.
 // Encaixes como no SketchUp: ponta, meio, na parede, cantos, eixos do eixo de trabalho; medida digitada (Enter).
@@ -32,12 +33,14 @@ export class Ferramentas {
       corte: new Corte(app), cota: new Cota(app),
       elevacao: new Corte(app, 'fachada'), cotanivel: new CotaNivel(app), texto: new Texto(app), etiqueta: new Etiqueta(app), cotaraio: new CotaRaio(app), cotaangulo: new CotaAngulo(app), camera: new Camera(app),
       vistainterna: new VistaInterna(app), claraboia: new Claraboia(app), guia: new LinhaGuia(app), grelha: new Grelha(app), plataforma: new Plataforma(app), subdivisao: new Subdivisao(app), lote: new Lote(app), siga: new SigaMe(app), escala: new Escala(app), nurbs: new SuperficieNurbs(app), nos: new Nos(app),
+      retFace: new RetanguloFace(app),
       cobertura: new Cobertura(app), escada: new Escada(app), guarda: new GuardaCorpo(app), cortina: new Cortina(app), terreno: new Terreno(app),
     };
     this.lista.copiar = this.lista.mover; // copiar = mover com Ctrl
   }
 
   usar(nome) {
+    if (nome === 'forma' && this.app.paredeEdicao) nome = 'retFace'; // dentro da parede, a Forma desenha na face
     if (this.atual) this.atual.desativar?.();
     this.nomeAtual = nome;
     this.atual = this.lista[nome];
@@ -46,6 +49,89 @@ export class Ferramentas {
     this.app.ui.ferramentaMudou(nome);
     this.app.pedirDesenho();
   }
+}
+
+// ---------- raio contra a malha de um elemento: ponto e normal da face mais perto ----------
+export function acertarMalha(app, x, y, malha) {
+  const R = app.renderer.raio(x, y), o = R.o, d = R.d, P = malha?.pos;
+  if (!P) return null;
+  let melhor = null;
+  for (let i = 0; i < P.length; i += 9) {
+    const e1 = [P[i + 3] - P[i], P[i + 4] - P[i + 1], P[i + 5] - P[i + 2]], e2 = [P[i + 6] - P[i], P[i + 7] - P[i + 1], P[i + 8] - P[i + 2]];
+    const p = [d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]], det = e1[0] * p[0] + e1[1] * p[1] + e1[2] * p[2];
+    if (Math.abs(det) < 1e-12) continue;
+    const id = 1 / det, tv = [o[0] - P[i], o[1] - P[i + 1], o[2] - P[i + 2]], u = (tv[0] * p[0] + tv[1] * p[1] + tv[2] * p[2]) * id;
+    if (u < 0 || u > 1) continue;
+    const q = [tv[1] * e1[2] - tv[2] * e1[1], tv[2] * e1[0] - tv[0] * e1[2], tv[0] * e1[1] - tv[1] * e1[0]], v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) * id;
+    if (v < 0 || u + v > 1) continue;
+    const tt = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) * id;
+    if (tt <= 1e-6 || (melhor && tt >= melhor.t)) continue;
+    const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], ln = Math.hypot(...n) || 1;
+    melhor = { t: tt, p: [o[0] + d[0] * tt, o[1] + d[1] * tt, o[2] + d[2] * tt], n: n.map((c) => c / ln) };
+  }
+  return melhor;
+}
+
+// ---------- retângulo na face da parede (dentro da edição da parede) ----------
+class RetanguloFace {
+  constructor(app) { this.app = app; }
+  ativar() { this.ini = null; if (this.app.renderer.modo !== '3d') this.app.modo('3d'); this.app.dica('Retângulo na face: clique num canto sobre a face da parede e no canto oposto · digite largura;altura · depois U para puxar (saliência) ou empurrar (nicho)'); }
+  desativar() { this.ini = null; this.app.temp([]); this.app.vcb('', ''); }
+  ponto(ev) {
+    const app = this.app, id = app.paredeEdicao || app.renderer.escolher(ev.x, ev.y), w = id && app.modelo.el(id);
+    if (!w || w.cls !== 'wall' || Math.abs(w.bulge || 0) > 1e-6) return null;
+    const g = app.geos.get(id), h = acertarMalha(app, ev.x, ev.y, g?.solid); if (!h) return null;
+    const c = classificarFace(app.modelo, w, h.p, h.n);
+    if (c.tipo !== 'lado') return null;
+    const Q = quadroParede(app.modelo, w);
+    return { id, w, lado: c.lado, ...this.encaixe(Q, w, c.s, c.z), Q };
+  }
+  mover(ev) {
+    const p = this.ini ? this.pontoNaFace(ev) : this.ponto(ev);
+    if (!p) { this.app.temp([]); return; }
+    const ini = this.ini || p, v = (ini.lado === 'dir' ? -1 : 1) * (ini.Q.t / 2 + 0.004);
+    const c = [ini.Q.mundo(ini.s, v, ini.z), ini.Q.mundo(p.s, v, ini.z), ini.Q.mundo(p.s, v, p.z), ini.Q.mundo(ini.s, v, p.z)];
+    const segs = this.ini ? c.map((q, i) => [q, c[(i + 1) % 4]]) : [[ini.Q.mundo(p.s - 0.1, v, p.z), ini.Q.mundo(p.s + 0.1, v, p.z)], [ini.Q.mundo(p.s, v, p.z - 0.1), ini.Q.mundo(p.s, v, p.z + 0.1)]];
+    this.app.temp([{ segs, cor: COR.sel }]);
+    if (this.ini) this.app.vcb('Largura;Altura', `${fmt(Math.abs(p.s - ini.s))};${fmt(Math.abs(p.z - ini.z))}`);
+    this.ult = p;
+  }
+  // com o primeiro canto posto, o segundo fica no plano daquela face (mesmo saindo da parede)
+  pontoNaFace(ev) {
+    const ini = this.ini, R = this.app.renderer.raio(ev.x, ev.y), N = [ini.Q.N[0], ini.Q.N[1], 0], v = (ini.lado === 'dir' ? -1 : 1) * ini.Q.t / 2;
+    const P0 = ini.Q.mundo(0, v, 0), den = R.d[0] * N[0] + R.d[1] * N[1];
+    if (Math.abs(den) < 1e-6) return null;
+    const tt = ((P0[0] - R.o[0]) * N[0] + (P0[1] - R.o[1]) * N[1]) / den, p = [R.o[0] + R.d[0] * tt, R.o[1] + R.d[1] * tt, R.o[2] + R.d[2] * tt];
+    const l = ini.Q.local(p);
+    return { ...ini, ...this.encaixe(ini.Q, ini.w, l.s, l.z) };
+  }
+  // encaixa nas bordas da parede, nas dos vãos e nas dos relevos (5 cm), senão de centímetro em centímetro
+  encaixe(Q, w, s, z) {
+    const app = this.app, ss = [0, Q.L], zs = [0, Q.H];
+    for (const r of w.relevos || []) { ss.push(r.s0, r.s1); zs.push(r.z0, r.z1); }
+    for (const a of app.geos.get(w.id)?.aberturas || []) { ss.push(a.s0, a.s1); zs.push(a.z0, a.z1); }
+    const pega = (v, lista) => { let b = null, d = 0.05; for (const x of lista) if (Math.abs(x - v) < d) { d = Math.abs(x - v); b = x; } return b ?? Math.round(v * 100) / 100; };
+    return { s: Math.max(0, Math.min(Q.L, pega(s, ss))), z: Math.max(0, Math.min(Q.H, pega(z, zs))) };
+  }
+  baixar(ev) {
+    if (!this.ini) { const p = this.ponto(ev); if (!p) { this.app.aviso('Clique na face lateral da parede'); return; } this.ini = p; if (!this.app.paredeEdicao) this.app.editarParede(p.id); return; }
+    const p = this.pontoNaFace(ev) || this.ult; if (!p) return;
+    this.criar(this.ini, p.s, p.z);
+  }
+  criar(ini, s1, z1) {
+    const app = this.app;
+    const rid = app.modelo.operar('Retângulo na face', (d) => retanguloNaFace(app.modelo, d, ini.id, ini.lado, ini.s, ini.z, s1, z1));
+    this.ini = null; app.temp([]); app.vcb('', '');
+    if (rid) app.aviso('Retângulo na face: agora U e clique dentro dele · puxe para fora (saliência) ou empurre para dentro (nicho)');
+  }
+  valor(txt) {
+    if (!this.ini) return;
+    const [a, b] = String(txt).split(/[;x×]/).map((v) => parseNum(v));
+    if (!(a > 0) || !(b > 0)) return;
+    const sx = (this.ult?.s ?? this.ini.s + 1) >= this.ini.s ? 1 : -1, sz = (this.ult?.z ?? this.ini.z + 1) >= this.ini.z ? 1 : -1;
+    this.criar(this.ini, this.ini.s + sx * a, this.ini.z + sz * b);
+  }
+  tecla(e) { if (e.key === 'Escape' && this.ini) { this.ini = null; this.app.temp([]); return true; } return false; }
 }
 
 // ---------- encaixes ----------
@@ -769,8 +855,45 @@ class Empurrar {
     if (el.cls === 'wall') { const g = this.app.geos.get(id); return g ? { el, pts: g.contorno, zBase: z0, h: m.alturaParede(el) } : null; }
     return null;
   }
+  pegarFace(ev, id) {
+    const app = this.app, w = app.modelo.el(id), g = app.geos.get(id), h = acertarMalha(app, ev.x, ev.y, g?.solid);
+    if (!h) return;
+    const c = classificarFace(app.modelo, w, h.p, h.n), dir = direcaoAlvo(app.modelo, w, c);
+    if (!dir) { app.aviso(c.tipo === 'curva' ? 'Parede curva: por dentro, só a altura (topo)' : 'Clique numa face: lateral, topo, ponta ou borda de um relevo'); return; }
+    const t0 = app.renderer.naTela(h.p), t1 = app.renderer.naTela([h.p[0] + dir[0], h.p[1] + dir[1], h.p[2] + dir[2]]);
+    if (!t0 || !t1) return;
+    this.alvo = { face: c, id, p: h.p, dir, x0: ev.x, y0: ev.y, sv: [t1[0] - t0[0], t1[1] - t0[1]] };
+    this.dNovo = 0;
+    app.dica({ lado: c.relevo ? 'Puxe para fora (saliência) ou empurre para dentro (nicho) · digite a distância' : 'A face inteira: engrossa ou afina este lado da parede', topo: 'Altura da parede', ponta: 'Comprimento da parede', borda: 'Tamanho do relevo' }[c.tipo] || '');
+  }
+  previaFace() {
+    const app = this.app, a = this.alvo, w = app.modelo.el(a.id), q = this.dNovo, segs = [];
+    if (a.face.tipo === 'lado') {
+      const r = (w.relevos || []).find((x) => x.id === a.face.relevo) || { lado: a.face.lado, s0: 0, s1: quadroParede(app.modelo, w).L, z0: 0, z1: quadroParede(app.modelo, w).H, d: 0 };
+      const c = cantosRelevo(app.modelo, w, r, r.d + q), b = cantosRelevo(app.modelo, w, r, r.d);
+      for (let i = 0; i < 4; i++) segs.push([c[i], c[(i + 1) % 4]], [b[i], c[i]]);
+    } else segs.push([a.p, [a.p[0] + a.dir[0] * q, a.p[1] + a.dir[1] * q, a.p[2] + a.dir[2] * q]]);
+    app.temp([{ segs, cor: COR.prev }]);
+  }
+  aplicarFace(q) {
+    const app = this.app, a = this.alvo; if (!a?.face) return; this.alvo = null; app.temp([]); app.vcb('', '');
+    let txt = null;
+    app.modelo.operar('Empurrar/Puxar na parede', (d) => { txt = empurrarFace(app.modelo, d, a.id, a.face, q); });
+    if (txt) app.aviso(txt);
+  }
   mover(ev) {
     const app = this.app;
+    if (this.alvo?.face) {
+      const a = this.alvo, l2 = a.sv[0] ** 2 + a.sv[1] ** 2 || 1;
+      this.dNovo = Math.round((((ev.x - a.x0) * a.sv[0] + (ev.y - a.y0) * a.sv[1]) / l2) * 100) / 100;
+      this.previaFace(); app.vcb('Distância', fmt(this.dNovo));
+      return;
+    }
+    if (!this.alvo && app.paredeEdicao) { // dentro da parede: realça a face sob o cursor
+      const id = app.renderer.escolher(ev.x, ev.y);
+      app.hover(id === app.paredeEdicao ? id : null);
+      return;
+    }
     if (!this.alvo) {
       const id = app.renderer.escolher(ev.x, ev.y);
       const inf = id && this.info(id);
@@ -804,8 +927,11 @@ class Empurrar {
   }
   baixar(ev) {
     const app = this.app;
+    if (this.alvo?.face) { this.aplicarFace(this.dNovo ?? 0); return; }
     if (this.alvo) { this.aplicar(this.hNovo ?? this.alvo.h0); return; }
     const id = app.renderer.escolher(ev.x, ev.y);
+    // dentro da parede (duplo clique nela): cada face tem o seu Empurrar/Puxar
+    if (id && id === app.paredeEdicao) { this.pegarFace(ev, id); return; }
     const inf = id && this.info(id);
     if (!inf) return;
     // forma com altura: clique fora do topo pega a face lateral mais perto (SketchUp empurra qualquer face)
@@ -848,6 +974,7 @@ class Empurrar {
   valor(txt) {
     const v = parseNum(txt);
     if (isNaN(v)) return;
+    if (this.alvo?.face) { this.aplicarFace((this.dNovo ?? 0) < 0 ? -Math.abs(v) : v); return; }
     if (this.alvo && this.alvo.lado != null) { this.dNovo = (this.dNovo ?? 0) < 0 ? -v : v; this.aplicar(); return; }
     if (this.alvo) { const sinal = (this.hNovo ?? this.alvo.h0) >= this.alvo.h0 ? 1 : -1; this.aplicar(this.alvo.h0 + sinal * v); return; }
     // sem alvo: puxa a forma que acabou de ser desenhada (como o SketchUp, depois do retângulo)

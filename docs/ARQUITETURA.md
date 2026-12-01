@@ -100,6 +100,10 @@ js/
   ui/nos.js            editor de nós (gaveta embaixo do desenho)
   model.js             documento, classes, tipos, camadas, materiais
   geom.js · objetos.js · edicao.js · ambientes.js · vistas.js · sol.js
+  perfis.js            catálogo de perfis (W/HP Gerdau, I, U, L, Ue, tubos, concreto, ordens clássicas): secaoPerfil, miniaturaPerfil
+  geomPerfis.js        pilar e viga de perfil (extrusão com furo) e coluna clássica (revolução com caneluras, volutas, acanto)
+  edicaoParede.js      editar a parede por dentro: relevos (nicho/saliência), classificarFace, empurrarFace, retanguloNaFace
+  ui/bibliotecaPerfis.js  janela da biblioteca de perfis (famílias, miniaturas, busca, ficha) e tipoDoPerfil
   dxf.js               DXF R12: classe DXF (camadas, POLYLINE, SOLID, TEXT, DIMENSION com bloco *D, BLOCK/INSERT); plantas e cortes lado a lado
   corteVetorial.js     corte/fachada vetoriais: interseção das malhas com o plano (laços de poché) e linhas ocultas por z-buffer em software
   analiseSolar.js      análise solar: EPW, céu claro, céu cumulativo (Tregenza), BVH e raio, amostras, carta solar, rosa dos ventos

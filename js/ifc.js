@@ -2,7 +2,10 @@
 // paredes com camadas de material, vãos, portas e janelas, lajes, objetos (brep), pavimentos,
 // localização do terreno, norte, ponto de levantamento, camadas, propriedades e quantidades.
 
-export const VERSAO = '0.11.1';
+import { secaoPerfil, FAMILIAS } from './perfis.js';
+import { v2 } from './math.js';
+import { area2d } from './geom.js';
+export const VERSAO = '0.12.0';
 
 const CLASSES_IFC = {
   roof: { nome: 'Cobertura', tipo: (x) => `Cobertura ${x.kind} ${x.slope ?? 30}%` },
@@ -279,15 +282,29 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     const P = pav[c.level], z = modelo.nivel(c.level).elevation;
     const col = c.cls === 'column';
     const t = col ? modelo.tipoPilar(c.type) : modelo.tipoViga(c.type);
-    const perfil = e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${poli(g.contorno)})`);
-    const fo = col ? forma(extrusao(perfil, g.H)) : forma(extrusao(perfil, g.z1 - g.z0, g.z0 - z));
+    let fo;
+    if (g.ordem) { // coluna clássica: a malha inteira (base, fuste com caneluras e capitel)
+      const P0 = g.solid.pos, tris = [];
+      for (let i = 0; i < P0.length; i += 9) tris.push([0, 3, 6].map((k) => [P0[i + k], P0[i + k + 1], P0[i + k + 2] - z]));
+      fo = forma(brep(tris), 'Brep');
+    } else if (g.perfil && !col) { // viga de perfil: a seção corre ao longo do eixo (local Z = eixo da viga, X = lado esquerdo, Y = para cima)
+      const sec = secaoPerfil(g.perfil), u = v2.norm(v2.sub(c.b, c.a)), nn = v2.perp(u);
+      const ccwS = (P2) => (area2d(P2) < 0 ? [...P2].reverse() : P2);
+      const pr = sec.furo ? e(`IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,${str(g.perfil.nome)},${poli(ccwS(sec.ext))},(${poli(ccwS(sec.furo))}))`) : e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,${str(g.perfil.nome)},${poli(ccwS(sec.ext))})`);
+      const ax = e(`IFCAXIS2PLACEMENT3D(${pt([c.a[0], c.a[1], (g.z0 + g.z1) / 2 - z])},${dir([u[0], u[1], 0])},${dir([nn[0], nn[1], 0])})`);
+      fo = forma(e(`IFCEXTRUDEDAREASOLID(${pr},${ax},${dz},${R(g.L)})`));
+    } else {
+      const perfil = g.furos?.length ? e(`IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,${str(g.perfil?.nome || '')},${poli(g.contorno)},(${g.furos.map(poli).join(',')}))`) : e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,${g.perfil ? str(g.perfil.nome) : '$'},${poli(g.contorno)})`);
+      fo = col ? forma(extrusao(perfil, g.H)) : forma(extrusao(perfil, g.z1 - g.z0, g.z0 - z));
+    }
     naCamada(c, ultimaRep);
     const classe = col ? 'IFCCOLUMN' : 'IFCBEAM';
     const ent = e(`${classe}(${G(c.id)},${OH},${str(c.name || t.name)},$,${str(t.name)},${lugar(P.lp)},${fo},${str(c.id)}${x3 ? '' : col ? ',.COLUMN.' : ',.BEAM.'})`);
     P.itens.push(ent);
     const mt = modelo.material(t.material);
     if (mt) e(`IFCRELASSOCIATESMATERIAL(${G('mat-' + c.id)},${OH},$,$,(${ent}),${material(mt.name)})`);
-    qtos(ent, col ? 'Qto_ColumnBaseQuantities' : 'Qto_BeamBaseQuantities', [['Length', 'LENGTH', col ? g.H : g.L], ['NetVolume', 'VOLUME', g.volume]]);
+    qtos(ent, col ? 'Qto_ColumnBaseQuantities' : 'Qto_BeamBaseQuantities', [['Length', 'LENGTH', col ? g.H : g.L], ['NetVolume', 'VOLUME', g.volume], ...(g.massa ? [['NetWeight', 'WEIGHT', g.massa]] : [])]);
+    if (g.perfil) psets(ent, 'BIMVOS_Perfil', [['Perfil', 'IFCLABEL', str(g.perfil.nome)], ['Familia', 'IFCLABEL', str((FAMILIAS.find((f) => f.id === g.perfil.familia) || {}).nome || '')], ['Norma', 'IFCLABEL', str((FAMILIAS.find((f) => f.id === g.perfil.familia) || {}).norma || '')], ...(g.perfil.kg ? [['MassaLinear_kg_m', 'IFCREAL', R(g.perfil.kg)]] : [])]);
   }
 
   // ambientes: IfcSpace agregado ao pavimento, com área útil

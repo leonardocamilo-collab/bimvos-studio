@@ -2,6 +2,16 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.12.0 · 01/12/2026 · Perfis brasileiros, colunas clássicas e a parede editada por dentro
+
+- **Catálogo de perfis** (`js/perfis.js`, 184 seções): W e HP laminados da Gerdau (88 bitolas, d × bf × tw × tf da tabela de bitolas), I e U laminados (padrão americano, abas com espessura média), cantoneiras de abas iguais, U enrijecido e U simples formados a frio (NBR 6355), tubos quadrados, retangulares e circulares, seções de concreto (retangular, circular, L e T) e as quatro ordens clássicas (toscana, dórica grega com 20 caneluras de aresta viva, jônica com volutas e 24 caneluras com filete, coríntia com capitel de acanto), nas proporções de Vignola, com êntase no fuste.
+- **Geometria** (`js/geomPerfis.js`): pilar e viga extrudados pela seção real (a viga corre pelo eixo, com o topo no nível; tubos com o vazio). Colunas por revolução, com base e plinto, fuste com caneluras e capitel com ábaco. Massa (kg) pela massa linear.
+- **Documentação:** planta com o furo dos tubos e o plinto e o ábaco das colunas em projeção; PDF e DXF com o furo (anel em SOLID, trama recortada); IFC com o perfil nomeado (IfcArbitraryProfileDefWithVoids nos tubos), a viga extrudada ao longo do eixo, a coluna clássica em IfcFacetedBrep, o pset BIMVOS_Perfil e a massa (NetWeight).
+- **Biblioteca de perfis** (`js/ui/bibliotecaPerfis.js`): Projeto → Biblioteca de perfis, botão nas ferramentas Pilar e Viga e nas Definições do elemento. Famílias com miniaturas da seção, busca ("W 200", "Ue 150", "dórica"), ficha com as medidas e a massa linear; cria o tipo (um por perfil) e o material "Aço estrutural" ou "Pedra", e aplica à seleção ou à ferramenta.
+- **Editar a parede por dentro** (`js/edicaoParede.js`): duplo clique numa parede com a Seta (ou a ferramenta "Na face") entra nela; o resto fica translúcido. **R** desenha um retângulo numa face lateral (encaixa nas bordas, nos vãos e nos outros retângulos); **U** puxa o retângulo (saliência: pilastra, friso, peitoril, moldura) ou empurra (nicho, até 1 cm da outra face). A face inteira engrossa ou afina aquele lado; o topo muda a altura; as pontas, o comprimento (os vãos e os relevos ficam no lugar); as bordas de um relevo mudam o tamanho dele. Esc sai.
+- **Relevos na geometria da parede:** cada célula da malha tem a profundidade de cada face; os degraus e as tampas saem certos (volume exato). A planta corta os relevos na altura do plano de corte; o corte vetorial, o PDF, o DXF e o IFC seguem a malha.
+- Teste novo `test/perfis.test.js` (29).
+
 ## 0.11.1 · 01/12/2026 · Os atributos valem em toda a documentação
 
 - **Teste da documentação** (`test/documentacao.test.js`, 22 verificações): para cada atributo do Gestor (canetas, tramas, vistas do modelo, sobreposição, combinação e regra, representação do elemento) muda-se o valor e confere-se o efeito na planta em PDF, no corte em PDF, no DXF e nas vistas do caderno de pranchas.

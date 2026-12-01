@@ -9,6 +9,8 @@ import { CLASSES } from '../model.js';
 import { campos, htmlCampos, lerCampo, OPCOES06, FERR06 } from './paineis06.js';
 import { htmlPropriedades, ligarPropriedades } from './propriedades.js';
 import { ESTADOS_REFORMA, linhasTrama, DASH } from '../atributos.js';
+import { perfilPorId, miniaturaPerfil } from '../perfis.js';
+import { abrirBibliotecaPerfis } from './bibliotecaPerfis.js';
 export { DASH };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -117,7 +119,8 @@ export function abrirDefinicoes(ui, alvo = null, secao = 'geometria') {
     return `<label class="campo"><span>${rot}</span><input data-r="${k}" value="${v == null ? '' : fmt(v)}" placeholder="da caneta"></label>`;
   }).join('');
   let corpo = '';
-  if (secao === 'geometria') corpo = htmlCampos(camposGeometria(m, cls), base, 'df_') + (els.length ? `<label class="campo"><span>Reforma</span><select id="df_reforma">${ESTADOS_REFORMA.map(([k, n]) => `<option value="${k}"${(els[0].reforma || 'novo') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : '');
+  const tipoEst = cls === 'column' ? m.tipoPilar(base.type) : cls === 'beam' ? m.tipoViga(base.type) : null, perfilEst = tipoEst?.perfil ? perfilPorId(tipoEst.perfil) : null;
+  if (secao === 'geometria') corpo = (tipoEst ? `<div class="df-perfil">${perfilEst ? miniaturaPerfil(perfilEst, 56) : ''}<div><b>${esc(perfilEst?.nome || 'Seção paramétrica')}</b><small>${perfilEst ? esc(perfilEst.kg ? String(perfilEst.kg).replace('.', ',') + ' kg/m' : '') : 'retangular ou circular, pelas medidas do tipo'}</small></div><button class="botao mini-bt" id="dfPerfil">Biblioteca de perfis…</button></div>` : '') + htmlCampos(camposGeometria(m, cls), base, 'df_') + (els.length ? `<label class="campo"><span>Reforma</span><select id="df_reforma">${ESTADOS_REFORMA.map(([k, n]) => `<option value="${k}"${(els[0].reforma || 'novo') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : '');
   if (secao === 'planta') corpo = `<div class="grupo-tit">CORTE (O QUE O PLANO DE CORTE PEGA)</div>${reprHtml(REPR_CAMPOS.slice(0, 4))}<div class="grupo-tit">VISTA (PROJEÇÃO, ACIMA OU ABAIXO DO CORTE)</div>${reprHtml(REPR_CAMPOS.slice(4, 8))}<p class="sub">Vazio = vem da caneta e do material. A sobreposição gráfica, quando ligada, fica por cima destas escolhas.</p>`;
   if (secao === 'modelo') corpo = reprHtml(REPR_CAMPOS.slice(8)) + (('material' in base) ? `<label class="campo"><span>Material</span><select id="df_material">${m.doc.materials.map((x) => `<option value="${x.id}"${x.id === base.material ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : '<p class="sub">O material vem do tipo (composição ou perfil). Troque o tipo em Geometria ou edite em Projeto → Tipos.</p>');
   if (secao === 'classif') corpo = els.length === 1 ? htmlPropriedades(m, els[0]) : '<p class="sub">Classificação e propriedades valem por elemento: selecione um.</p>';
@@ -126,7 +129,7 @@ export function abrirDefinicoes(ui, alvo = null, secao = 'geometria') {
   ui.abrirDialogo(`<h2>DEFINIÇÕES · ${esc(nomeCls.toUpperCase())}</h2><p class="sub">${esc(titulo)} · ${esc(CLASSES[cls]?.ifc || '')}</p>
     <div class="df-favs"><div class="grupo-tit">FAVORITOS</div><div class="df-grade">${favs.map((f) => `<button class="df-fav" data-fav="${esc(f.id)}" title="${esc(f.nome)} · ${f.onde === 'meus' ? 'minha biblioteca' : 'deste projeto'}">${miniatura(cls, corDe(m, cls, f.op), tramaDe(m, cls, f.op), 84)}<span>${esc(f.nome)}</span><i data-favdel="${esc(f.id)}" title="Apagar">×</i></button>`).join('') || '<p class="sub">Nenhum favorito ainda. Ajuste as definições e salve.</p>'}</div>
       <div class="linha-acoes esq"><input id="dfFavNome" placeholder="Nome do favorito" value="${esc(nomeCls)} ${favs.length + 1}"><select id="dfFavOnde"><option value="projeto">neste projeto</option><option value="meus">na minha biblioteca</option></select><button class="botao" id="dfFavSalvar">Salvar como favorito</button></div></div>
-    <div class="df-corpo"><nav class="df-arvore">${SECOES.map(([k, n]) => `<button class="${k === secao ? 'ativo' : ''}" data-dfsec="${k}">${n}</button>`).join('')}<div class="df-mini">${miniatura(cls, corDe(m, cls, { ...base, repr }), tramaDe(m, cls, { ...base, repr }), 140)}</div></nav>
+    <div class="df-corpo"><nav class="df-arvore">${SECOES.map(([k, n]) => `<button class="${k === secao ? 'ativo' : ''}" data-dfsec="${k}">${n}</button>`).join('')}<div class="df-mini">${perfilEst ? miniaturaPerfil(perfilEst, 130) : miniatura(cls, corDe(m, cls, { ...base, repr }), tramaDe(m, cls, { ...base, repr }), 140)}</div></nav>
     <div class="df-campos">${corpo}</div></div>
     <div class="linha-acoes"><button class="botao primario" id="dfOk">${els.length ? 'Aplicar à seleção' : 'Usar como padrão'}</button><button class="botao" data-fechar>Fechar</button></div>`, (dlg) => {
     dlg.classList.add('largo');
@@ -154,6 +157,7 @@ export function abrirDefinicoes(ui, alvo = null, secao = 'geometria') {
     };
     dlg.querySelector('#dfOk').onclick = () => aplicar(true);
     if (secao === 'classif' && els.length === 1) ligarPropriedades(app, dlg, els[0]);
+    dlg.querySelector('#dfPerfil')?.addEventListener('click', () => abrirBibliotecaPerfis(ui, cls === 'beam' ? 'viga' : 'pilar'));
     dlg.querySelector('#dfFavSalvar').onclick = () => {
       aplicar(false);
       const { op, r } = ler(), b2 = els[0] || opcoesDaFerramenta(app, alvo.ferramenta, cls);

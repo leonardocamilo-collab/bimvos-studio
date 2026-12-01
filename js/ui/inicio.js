@@ -56,7 +56,10 @@ export function abrirInicio(app, aba = 'inicio') {
   if (aba === 'aprender') corpo = `<div class="ini-tit">APRENDIZADO</div><p class="ini-p">Exercícios curtos do Caderno, na ordem em que as ferramentas se encaixam no projeto. O manual completo explica cada área da tela.</p><div class="ini-grade">` +
     EXERCICIOS.map(([t, s, u]) => `<a class="ini-cartao" href="${DOCS}${u}" target="_blank" rel="noopener"><span class="ini-ico">${ICO('<path d="M6 4.5h9l3 3v12H6z"/><path d="M9 11h6M9 14.5h6"/>')}</span><b>${esc(t)}</b><small>${esc(s)}</small></a>`).join('') +
     `<a class="ini-cartao" href="${DOCS}MANUAL.md" target="_blank" rel="noopener"><span class="ini-ico">${ICO('<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z"/><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H19"/>')}</span><b>Manual de uso</b><small>A tela, as ferramentas e os atalhos</small></a></div>`;
-  if (aba === 'novidades') corpo = `<div class="ini-tit">NOVIDADES · 0.11</div><ul class="ini-lista">
+  if (aba === 'novidades') corpo = `<div class="ini-tit">NOVIDADES · 0.12</div><ul class="ini-lista">
+    <li><b>Biblioteca de perfis</b> (Projeto, ou no Pilar e na Viga): 88 bitolas W e HP da Gerdau, I e U laminados, cantoneiras, Ue e U formados a frio (NBR 6355), tubos quadrados, retangulares e circulares, concreto e as colunas toscana, dórica, jônica e coríntia.</li>
+    <li><b>Editar a parede por dentro:</b> duplo clique na parede, R desenha um retângulo na face e U puxa (saliência, pilastra, friso, peitoril) ou empurra (nicho). Topo = altura, pontas = comprimento.</li>
+    </ul><div class="ini-tit">0.11</div><ul class="ini-lista">
     <li><b>Análise solar</b> (Vista): as faces ganham cores pela radiação do ano ou da estação, já com as sombras do próprio modelo. Médias por fachada, potencial fotovoltaico da cobertura, carta solar e rosa dos ventos. Lê o arquivo climático EPW (até o .zip do climate.onebuilding.org).</li>
     <li><b>Cortes e fachadas vetoriais</b> no PDF: linhas e poché, com as linhas ocultas removidas, nítidos em qualquer escala.</li>
     <li><b>DXF completo:</b> plantas, cortes e fachadas lado a lado; cotas editáveis; mobiliário e componentes como blocos; poché e tramas.</li>
@@ -113,7 +116,7 @@ export function abrirInicio(app, aba = 'inicio') {
     <a class="botao" href="https://github.com/leonardocamilo-collab/bimvos-studio/blob/main/HISTORICO.md" target="_blank" rel="noopener">Histórico completo</a>`;
   el.innerHTML = `<div class="ini-janela" role="dialog" aria-label="Início">
     <nav class="ini-lado">${lado.map(([k, n, p]) => `<button data-aba="${k}" class="${k === aba ? 'ativo' : ''}">${ICO(p)}${n}</button>`).join('')}
-      <div class="ini-rodape">BIMVOS Studio 0.11<br>${esc((() => { const e = estadoLicenca(lerLicenca()); return e.ativa ? e.rotulo : 'Licença educacional (protótipo)'; })())}</div></nav>
+      <div class="ini-rodape">BIMVOS Studio 0.12<br>${esc((() => { const e = estadoLicenca(lerLicenca()); return e.ativa ? e.rotulo : 'Licença educacional (protótipo)'; })())}</div></nav>
     <section class="ini-corpo"><div class="ini-cab"><h1>${aba === 'aprender' ? 'Aprender' : aba === 'novidades' ? 'Novidades' : 'BIMVOS Studio'}</h1>${temProjeto ? '<button class="mini ini-fechar" data-x="fechar" title="Fechar (Esc)">×</button>' : ''}</div>${corpo}</section></div>`;
   el.hidden = false;
   document.body.classList.add('no-inicio');

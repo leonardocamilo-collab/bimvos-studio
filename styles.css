@@ -774,3 +774,37 @@ textarea.memorial { width: 100%; min-height: 200px; font: 12px/1.5 ui-monospace,
 .ps-escolha span { margin-right: auto; }
 .ps-escolha button { border: 1px solid rgba(0,0,0,.12); background: #fff; border-radius: 7px; padding: 3px 8px; font: inherit; font-size: 11px; cursor: pointer; }
 .ps-escolha button.ativo { background: #1b1a1a; color: #bfff03; border-color: #1b1a1a; }
+
+/* biblioteca de perfis */
+#dlg:has(.bp-corpo) { width: min(1100px, 94vw); }
+.bp-topo { display: flex; gap: 10px; align-items: center; margin: 4px 0 10px; }
+.bp-topo input { flex: 1; font: inherit; font-size: 13px; padding: 8px 12px; border: 1px solid rgba(0,0,0,.12); border-radius: 10px; }
+.seg { display: inline-flex; background: #f1f1ec; border-radius: 9px; padding: 2px; }
+.seg button { border: 0; background: transparent; padding: 6px 14px; border-radius: 7px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.seg button.ativo { background: #1b1a1a; color: #bfff03; }
+.bp-corpo { display: grid; grid-template-columns: 220px 1fr 240px; gap: 14px; height: 56vh; }
+.bp-familias { overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.bp-grupo { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: #8a8a80; margin: 8px 6px 2px; }
+.bp-familias button { display: flex; justify-content: space-between; text-align: left; border: 0; background: transparent; padding: 6px 9px; border-radius: 8px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.bp-familias button small { color: #9a9a90; }
+.bp-familias button.ativo { background: #1b1a1a; color: #f4f8e8; }
+.bp-grade { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; align-content: start; padding: 2px; }
+.bp-grade button { border: 1px solid rgba(0,0,0,.08); background: #fff; border-radius: 12px; padding: 6px 4px 8px; display: grid; justify-items: center; gap: 2px; cursor: pointer; font: inherit; font-size: 11px; }
+.bp-grade button span { text-align: center; line-height: 1.2; }
+.bp-grade button small { color: #8a8a80; font-size: 10px; }
+.bp-grade button:hover { border-color: #313329; }
+.bp-grade button.ativo { border: 2px solid #1b1a1a; background: #f4f8e8; }
+.bp-info { background: #fafaf7; border-radius: 14px; padding: 12px; display: grid; gap: 8px; align-content: start; justify-items: center; overflow: auto; }
+.bp-info > div { display: grid; gap: 6px; width: 100%; }
+.bp-info small { color: #6b6b60; font-size: 11px; }
+.bp-info.vazio { place-items: center; color: #9a9a90; }
+.bp-dim { display: flex; flex-wrap: wrap; gap: 4px; }
+.bp-dim span { background: #fff; border: 1px solid rgba(0,0,0,.08); border-radius: 6px; padding: 2px 6px; font-size: 11px; }
+.bp-abrir { width: 100%; margin-top: 8px; font-size: 12px !important; }
+.df-perfil { display: flex; align-items: center; gap: 10px; background: #f4f8e8; border-radius: 12px; padding: 6px 10px; margin-bottom: 10px; }
+.df-perfil > div { flex: 1; display: grid; }
+.df-perfil small { color: #6b6b60; font-size: 11px; }
+
+#editandoGrupo button { border: 0; background: rgba(255,255,255,.12); color: inherit; font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 7px; margin-left: 6px; cursor: pointer; pointer-events: auto; }
+#editandoGrupo button:hover { background: #bfff03; color: #1b1a1a; }
+#editandoGrupo kbd { font-size: 10px; opacity: .7; margin-left: 3px; }
