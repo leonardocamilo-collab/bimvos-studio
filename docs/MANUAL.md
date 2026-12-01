@@ -626,6 +626,31 @@ O cursor mostra o que está debaixo dele, como no ArchiCAD, e um rótulo diz o n
 - **Pontos do elemento**: os pontos e o contorno de um elemento do modelo, para usar nos fios.
 - Exemplo **Superfície por pontos de controle**: oito alças controlam duas curvas NURBS e o loft entre elas.
 
+## 26. PRÉVIA E ASSAR: O PARAMÉTRICO NO MODELO (0.16)
+
+O fluxo é o do Rhino com o Grasshopper:
+
+1. **Prévia (viva)**: o elemento paramétrico já está no modelo. Aparece no 3D e na planta, entra nos quantitativos e vai para o IFC (brises como IfcShadingDevice, painéis como IfcPlate). Mudou um número ou arrastou uma alça, tudo se refaz. É o melhor jeito de estudar.
+2. **Assar no modelo** (o Bake): o resultado vira elementos independentes, um por peça. São 30 brises, 30 elementos, cada um com material, camada e classe IFC, que dá para selecionar, mover ou apagar. Pilares, paredes, lajes e massas dos nós BIM viram os elementos do Studio. A prévia some depois de assar.
+3. Mudou de ideia? Mexa no paramétrico e **asse de novo**: as peças antigas são substituídas. O botão **Prévia** mostra o resultado vivo junto, para comparar.
+
+## 27. CONECTAR IA (0.16)
+
+**Janela → Conectar IA** liga o Studio ao Claude (ou outro assistente com MCP) pelo servidor `tools/bimvos-mcp.mjs`. O passo a passo está em `docs/IA.md`.
+
+Depois de conectado, peça em português: "crie uma casa de 8 × 10 m com laje e duas janelas", "troque as paredes externas para 19 cm", "quanto deu de alvenaria?", "exporte o IFC 4". Cada pedido vira um passo do Desfazer e aparece no registro da janela.
+
+## 28. ESTILOS DO 3D E LENTE (0.16)
+
+- **Vista → Estilo do 3D**:
+  - **sombreado com cores**: os materiais com luz de estúdio;
+  - **maquete branca**: papel-pluma;
+  - **linhas ocultas**: desenho em branco e preto, bom para estudo e apresentação.
+- **Vista → Campo de visão**: escolha a lente (14, 18, 24, 28, 35, 50, 85 ou 135 mm) ou arraste a régua de graus.
+  - **Shift + rolagem** muda a lente na hora, com o olho parado.
+  - Na Medida, digite `24mm` ou `60°`.
+  - Interiores pedem 18 a 24 mm; fachadas sem distorção, 50 mm ou mais.
+
 ## LICENÇAS EDUCACIONAIS
 
 Ajuda → Licenças educacionais.

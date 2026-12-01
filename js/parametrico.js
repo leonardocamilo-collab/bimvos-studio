@@ -8,6 +8,7 @@ import { v2 } from './math.js';
 import { superficie } from './nurbs.js';
 import { NOS_MAIS } from './nosMais.js';
 import { pontoDoModelo } from './pontosModelo.js';
+import { paraB64 } from './importar.js';
 
 const V = (x, k) => (Array.isArray(x) ? (x.length ? x[k % x.length] : 0) : x);
 const N3 = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
@@ -170,7 +171,7 @@ export function geometriaParam(modelo, e) {
   let pecas = 0, tipo = null, material = null;
   for (const n of g.nos) {
     if (!TIPOS[n.tipo]?.gera) continue;
-    if (TIPOS[n.tipo].bim && e.previaBIM === false) continue; // já assado: os elementos de verdade estão no modelo
+    if (e.previaBIM === false) continue; // já assado: os elementos de verdade estão no modelo (a prévia some, como no Grasshopper)
     const r = saidas.get(n.id)?.g;
     if (!r) continue;
     for (const k of ['pos', 'nor', 'faces']) { const de = r.malha[k] || [], para = mb[k]; for (let i = 0; i < de.length; i++) para.push(de[i]); } // sem spread: malhas grandes estouram a pilha
@@ -291,13 +292,28 @@ export function exemplo(nome, ref) {
 export const EXEMPLOS = [['colunata', 'Colunata em arco (pilares)'], ['torresAtrator', 'Torres com atrator (massas)'], ['muroOnda', 'Muro em onda (paredes)'], ['pergolado', 'Pergolado com ripas em onda'], ['brisesAtrator', 'Brises com atrator (parede)'], ['paineisOnda', 'Painéis perfurados em onda (parede)'], ['brisesSuperficie', 'Brises na superfície NURBS'], ['cascaPontos', 'Superfície por pontos de controle (arraste as alças)'], ['torreLoft', 'Torre torcida (loft NURBS)'], ['cascaLoft', 'Cobertura em casca (curva NURBS + loft)']];
 
 
+// peças soltas de uma malha (triângulos que se tocam pelos vértices = uma peça), para assar brise a brise
+export function separarPecas(pos) {
+  const nt = pos.length / 9, pai = Int32Array.from({ length: nt }, (_, i) => i), dono = new Map();
+  const raiz = (i) => { while (pai[i] !== i) { pai[i] = pai[pai[i]]; i = pai[i]; } return i; };
+  for (let t = 0; t < nt; t++) for (let k = 0; k < 3; k++) {
+    const o = t * 9 + k * 3, ch = `${Math.round(pos[o] * 1e4)},${Math.round(pos[o + 1] * 1e4)},${Math.round(pos[o + 2] * 1e4)}`;
+    if (dono.has(ch)) { const a = raiz(dono.get(ch)), b = raiz(t); if (a !== b) pai[a] = b; } else dono.set(ch, t);
+  }
+  const grupos = new Map();
+  for (let t = 0; t < nt; t++) { const r = raiz(t); if (!grupos.has(r)) grupos.set(r, []); const G = grupos.get(r); for (let k = 0; k < 9; k++) G.push(pos[t * 9 + k]); }
+  return [...grupos.values()];
+}
+const IFC_COMPONENTE = { brise: 'IFCSHADINGDEVICE', painel: 'IFCPLATE', caixas: 'IFCMEMBER', 'superfícies': 'IFCBUILDINGELEMENTPROXY' };
+const NOME_PECA = { brise: 'Brise', painel: 'Painel', caixas: 'Peça' };
+
 // ASSAR (bake): os nós BIM viram elementos do modelo, no nível do elemento paramétrico.
 // Cada elemento guarda de onde veio (assado: { param, no }); assar de novo apaga os anteriores e cria os novos.
 export function assar(modelo, d, elId) {
   const e = d.elements[elId], g = (d.grafos || {})[e?.grafo];
   if (!g) return { criados: 0, apagados: 0 };
   let apagados = 0;
-  for (const [id, x] of Object.entries(d.elements)) if (x.assado?.param === elId) { delete d.elements[id]; apagados++; }
+  for (const [id, x] of Object.entries(d.elements)) if (x.assado?.param === elId) { if (x.cls === 'mesh' && d.meshes) delete d.meshes[x.mesh]; delete d.elements[id]; apagados++; }
   const z0 = modelo.nivel(e.level).elevation, { saidas } = avaliar(modelo, g, { alturaNivel: modelo.topoNivel(e.level) - z0, nivel: e.level });
   const ids = [], props = (no) => ({ level: e.level });
   for (const n of g.nos) {
@@ -317,6 +333,25 @@ export function assar(modelo, d, elId) {
       if (id) { d.elements[id].assado = { param: elId, no: n.id }; ids.push(id); }
     }
   }
+  // componentes (brises, painéis, caixas…): cada peça solta vira um elemento de malha, com a classe IFC do componente
+  for (const n of g.nos) {
+    const T = TIPOS[n.tipo];
+    if (!T?.gera || T.bim) continue;
+    const r = saidas.get(n.id)?.g; if (!r?.malha?.pos?.length) continue;
+    const pecas = separarPecas(r.malha.pos), muitas = pecas.length > 400, grupos = muitas ? [r.malha.pos] : pecas;
+    const mt = modelo.material(r.material), ifc = IFC_COMPONENTE[r.tipo] || 'IFCBUILDINGELEMENTPROXY';
+    grupos.forEach((P, k) => {
+      let cx = 0, cy = 0; const nv = P.length / 3; for (let i = 0; i < P.length; i += 3) { cx += P[i]; cy += P[i + 1]; } cx /= nv; cy /= nv;
+      const pos = new Float32Array(P.length); for (let i = 0; i < P.length; i += 3) { pos[i] = P[i] - cx; pos[i + 1] = P[i + 1] - cy; pos[i + 2] = P[i + 2] - z0; }
+      const idx = Uint32Array.from({ length: nv }, (_, i) => i), chave = 'M' + d.seq++;
+      d.meshes ||= {}; d.meshes[chave] = { pos: paraB64(pos), idx: paraB64(idx), n: nv / 3 };
+      const id = modelo.novoId('MAL');
+      d.elements[id] = { id, cls: 'mesh', level: e.level, mesh: chave, p: [Math.round(cx * 1e4) / 1e4, Math.round(cy * 1e4) / 1e4], rot: 0, z: 0, mirror: false, color: mt?.color || '#b98a5e', opacity: 1,
+        layer: e.layer, name: `${NOME_PECA[r.tipo] || T.nome} ${muitas ? '' : k + 1}`.trim(), def: `${g.nome || 'Paramétrico'} · ${T.nome}`, material: r.material, ifc, origem: 'assado', assado: { param: elId, no: n.id }, props: {} };
+      ids.push(id);
+    });
+  }
+  if (d.meshes) { const usadas = new Set(Object.values(d.elements).filter((x) => x.cls === 'mesh').map((x) => x.mesh)); for (const k of Object.keys(d.meshes)) if (!usadas.has(k) && /^M\d+$/.test(k) && Object.values(d.elements).every((x) => x.mesh !== k)) { /* malha importada sem elemento: fica (pode ser de um grupo) */ } void usadas; }
   e.previaBIM = false;
   return { criados: ids.length, apagados, ids };
 }

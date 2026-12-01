@@ -2,6 +2,32 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.16.0 · 01/12/2026 · Assar componentes, IA pelo MCP, 3D mais definido e lente
+
+- **Prévia × Assar** (o Preview e o Bake do Grasshopper):
+  - O elemento paramétrico já está no modelo, vivo: aparece no 3D, na planta, nos quantitativos e no IFC (IfcShadingDevice, IfcPlate).
+  - **Assar no modelo** congela o resultado em elementos independentes. Isso vale agora para todos os nós que geram geometria (Componente e loft, além dos BIM).
+  - Cada peça solta vira um elemento de malha: um brise, um painel, uma ripa (`separarPecas` junta triângulos que se tocam).
+  - Cada peça leva material, camada e classe IFC (brise = IfcShadingDevice, painel = IfcPlate, caixa = IfcMember) e o pset BIMVOS_Assado.
+  - Na planta aparece o contorno de baixo da peça.
+  - A prévia some depois de assar (o botão Prévia volta com ela). Assar de novo substitui as peças e apaga as malhas antigas.
+- **API e servidor MCP para IA**:
+  - `js/apiCatalogo.js` (24 comandos com JSON Schema) e `js/api.js`, que os executa no modelo aberto, cada um como passo do Desfazer.
+  - `tools/bimvos-mcp.mjs`: servidor MCP pelo stdio, sem dependências, com WebSocket próprio em localhost:8787.
+  - Janela → **Conectar IA**: status, porta, conectar sozinho, permitir scripts e o registro dos pedidos.
+  - `window.bimvos` para scripts no console. Guia em `docs/IA.md`.
+  - Comandos: ler o projeto e os tipos; criar paredes (e por contorno), lajes, pilares, vigas, esquadrias, objetos, ambientes, formas, níveis e paramétricos (com assar); mover, alterar (campos permitidos), apagar, desfazer; quantitativos, imagem da tela, vista e lente, IFC; executar_script só com permissão.
+- **3D mais definido**:
+  - Luz de estúdio: ambiente com céu e chão, luz principal quente e de preenchimento fria. As fachadas ganham tons diferentes, como no sombreado do ArchiCAD e do Revit.
+  - Fundo de céu suave no 3D e papel na planta.
+  - Arestas mais firmes (80 %), névoa leve da distância e vidro azulado.
+  - **Estilos do 3D** em Vista: sombreado com cores, maquete branca e linhas ocultas. O estilo fica salvo.
+- **Lente / campo de visão** (o Zoom do SketchUp):
+  - Vista → Campo de visão: régua de 8° a 120° e lentes de 14 a 135 mm.
+  - **Shift + rolagem** muda a lente com o olho parado; na Medida, digite "24mm" ou "60°".
+  - As contas `mmDeFov` e `fovDeMm` ficam em `math.js` (quadro de 36 × 24 mm, vertical).
+- Teste novo `test/v016.test.js` (23, com o servidor MCP de ponta a ponta).
+
 ## 0.15.0 · 01/12/2026 · Pontos especiais de encaixe, cursor inteligente e pontos de controle nos nós
 
 - **Pontos especiais** (`js/encaixes.js`), além das pontas e do meio das paredes: cantos das faces de paredes e pilares, **interseção** de eixos e faces (paredes, vigas, bordas de lajes, formas, coberturas, platôs, ambientes), **meio** de qualquer aresta, **perpendicular** a partir do ponto base, **centro** de arcos e pilares, **na aresta** (bordas, faces) e, no **3D**, os **vértices** e o meio das arestas das malhas no ar (topo da parede, quina da laje, cumeeira) — só os que se veem (o raio confere com a face debaixo do mouse). Os segmentos e interseções ficam em cache pela versão do modelo. Ligar e desligar em Vista → Ajudas.

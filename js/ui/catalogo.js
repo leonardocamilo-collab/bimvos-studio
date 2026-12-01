@@ -110,6 +110,7 @@ export const MENUS = [
     ['marca:eixos', 'Travar nos eixos'], ['marca:guias', 'Guias de alinhamento'], ['marca:passo', 'Passo de 1 cm'], '-',
     ['apagarGuias', 'Apagar as linhas guia do nível'], '-',
     ['at:mvo', 'Opções de vista do modelo…'], ['at:sobre', 'Sobreposição gráfica…'], ['at:canetas', 'Canetas & cores…'], '-',
+    ['estilo:cores', 'Estilo do 3D: sombreado com cores'], ['estilo:branco', 'Estilo do 3D: maquete branca'], ['estilo:linhas', 'Estilo do 3D: linhas ocultas'], ['campoVisao', 'Campo de visão (distância focal)…', 'Shift rolagem'], '-',
     ['sol', 'Estudo de sol e sombras'], ['aberturas', 'Abrir e fechar portas e janelas…'], ['analiseSolar', 'Análise solar: radiação, carta solar e ventos…', 'Alt R'], ['salvarVista', 'Salvar a vista atual', 'Alt F7'],
   ] },
   { id: 'modelagem', nome: 'Modelagem', itens: [
@@ -132,7 +133,7 @@ export const MENUS = [
   { id: 'janela', nome: 'Janela', itens: [
     ['marca:caixa', 'Caixa de ferramentas'], ['marca:navegador', 'Navegador'], ['marca:bandeja', 'Bandeja'], ['marca:infobox', 'Barra de informações'], ['marca:abas', 'Abas das vistas'], '-',
     ['caixaCompacta', 'Caixa de ferramentas compacta'], ['foco', 'Tela cheia (esconder painéis)', 'Ctrl \\'], '-',
-    ['fecharAbas', 'Fechar as outras abas'],
+    ['fecharAbas', 'Fechar as outras abas'], '-', ['conectarIA', 'Conectar IA (MCP: Claude, ChatGPT, Cursor)…'],
   ] },
   { id: 'ajuda', nome: 'Ajuda', itens: [
     ['aprendizado', 'Central de aprendizado'], ['atalhos', 'Atalhos de teclado…'], ['catalogo', 'Catálogo de ferramentas'], '-', ['novidades', 'Novidades desta versão'], ['licencas', 'Licenças educacionais…'], ['sobre', 'Sobre o BIMVOS Studio'],

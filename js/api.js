@@ -1,0 +1,153 @@
+// API DO STUDIO: executa os comandos do catálogo (js/apiCatalogo.js) sobre o modelo aberto. Cada comando que muda
+// o modelo é um passo do Desfazer. Serve à IA (pelo servidor MCP, tools/bimvos-mcp.mjs) e a scripts (window.bimvos).
+// ctx = { modelo, geos: () => Map, app? } — sem app (nos testes) os comandos de vista e imagem respondem que não há tela.
+import { CATALOGO_API } from './apiCatalogo.js';
+import { quantitativos } from './geom.js';
+import { exportarIFC } from './ifc.js';
+import { moverElementos, moverVertical } from './edicao.js';
+import { exemplo, assar } from './parametrico.js';
+
+const r3 = (v) => Math.round(v * 1000) / 1000;
+const pt = (p) => [r3(+p[0]), r3(+p[1])];
+
+export function criarAPI(ctx) {
+  const m = ctx.modelo, G = () => ctx.geos();
+  const nivelDe = (n) => {
+    if (n == null || n === '') return ctx.app?.nivelAtualId || m.niveisOrdenados()[0].id;
+    const l = m.doc.levels.find((x) => x.id === n || x.name.toLowerCase() === String(n).toLowerCase());
+    if (!l) throw new Error(`Nível "${n}" não existe. Níveis: ${m.doc.levels.map((x) => x.name).join(', ')}`);
+    return l.id;
+  };
+  const tipoDe = (lista, id, nome) => { if (!id) return undefined; if (!(m.doc[lista] || []).some((t) => t.id === id)) throw new Error(`Tipo de ${nome} "${id}" não existe (veja listar_tipos)`); return id; };
+  const resumo = (e) => {
+    const o = { id: e.id, classe: e.cls, nivel: e.level && m.nivel(e.level).name };
+    if (e.type) o.tipo = e.type; if (e.name) o.nome = e.name;
+    for (const k of ['a', 'b', 'p', 'height', 'base', 'z', 'offset', 's', 'wall', 'kind']) if (e[k] != null && e[k] !== '') o[k] = e[k];
+    if (e.pts) o.pontos = e.pts.length;
+    return o;
+  };
+  const op = (nome, fn) => { let r; m.operar(`IA · ${nome}`, (d) => { r = fn(d); }); return r; };
+
+  const H = {
+    info_projeto: () => {
+      const cont = {}; for (const e of m.elementos) cont[e.cls] = (cont[e.cls] || 0) + 1;
+      const p = m.doc.project || {};
+      return { nome: p.name || p.nome || 'Projeto', endereco: p.address || p.endereco || '', niveis: m.niveisOrdenados().map((l) => ({ id: l.id, nome: l.name, cota: l.elevation, altura: l.height })), elementos: cont,
+        tipos: { paredes: m.doc.wallTypes.length, lajes: m.doc.slabTypes.length, pilares: (m.doc.columnTypes || []).length, esquadrias: m.doc.openingTypes.length, objetos: (m.doc.objectTypes || []).length }, nivelAberto: ctx.app ? m.nivel(ctx.app.nivelAtualId).name : null };
+    },
+    listar_elementos: ({ classe, nivel, limite = 200 }) => {
+      const nv = nivel ? nivelDe(nivel) : null;
+      const l = m.elementos.filter((e) => (!classe || e.cls === classe) && (!nv || e.level === nv));
+      return { total: l.length, elementos: l.slice(0, Math.min(2000, limite)).map(resumo) };
+    },
+    ler_elemento: ({ id }) => {
+      const e = m.el(id); if (!e) throw new Error(`Elemento ${id} não existe`);
+      const q = quantitativos(m, G()).filter((x) => x.id === id);
+      return { ...JSON.parse(JSON.stringify(e)), quantidades: q };
+    },
+    listar_tipos: ({ categoria }) => {
+      const k = { paredes: 'wallTypes', lajes: 'slabTypes', pilares: 'columnTypes', vigas: 'beamTypes', esquadrias: 'openingTypes', objetos: 'objectTypes', materiais: 'materials' }[categoria];
+      if (!k) throw new Error('Categoria: paredes, lajes, pilares, vigas, esquadrias, objetos ou materiais');
+      return (m.doc[k] || []).map((t) => ({ id: t.id, nome: t.name || t.nome, ...(t.thickness != null ? { espessura: t.thickness } : {}), ...(t.kind ? { tipo: t.kind } : {}), ...(t.width != null ? { largura: t.width, altura: t.height } : {}), ...(t.cat ? { categoria: t.cat } : {}) }));
+    },
+    quantitativos: ({ agrupar = true }) => {
+      const q = quantitativos(m, G());
+      if (!agrupar) return q;
+      const g = new Map();
+      for (const x of q) { const k = `${x.cls}|${x.tipo}`; const s = g.get(k) || { classe: x.cls, tipo: x.tipo, quantos: 0, comprimento: 0, area: 0, volume: 0, unidades: 0 }; s.quantos++; for (const c of ['comprimento', 'area', 'volume']) s[c] += x[c] || 0; s.unidades += x.un || 0; g.set(k, s); }
+      return [...g.values()].map((s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, typeof v === 'number' ? r3(v) : v])));
+    },
+    captura_tela: () => {
+      if (!ctx.app) throw new Error('Sem tela (rodando sem o navegador)');
+      ctx.app.renderer.desenhar();
+      return { imagem: ctx.app.canvas.toDataURL('image/png') };
+    },
+
+    criar_parede: ({ a, b, nivel, tipo, altura, flecha }) => {
+      const level = nivelDe(nivel), type = tipoDe('wallTypes', tipo, 'parede');
+      const id = op('Parede', (d) => m.criarParede(d, pt(a), pt(b), { level, type, height: altura ?? null, bulge: flecha || 0 }));
+      return { criado: id };
+    },
+    criar_paredes_contorno: ({ pontos, nivel, tipo, altura }) => {
+      const level = nivelDe(nivel), type = tipoDe('wallTypes', tipo, 'parede'), P = pontos.map(pt);
+      const ids = op('Paredes', (d) => P.map((p, i) => m.criarParede(d, p, P[(i + 1) % P.length], { level, type, height: altura ?? null })));
+      return { criados: ids };
+    },
+    criar_laje: ({ pontos, nivel, tipo, desnivel }) => ({ criado: op('Laje', (d) => m.criarLaje(d, pontos.map(pt), { level: nivelDe(nivel), type: tipoDe('slabTypes', tipo, 'laje'), offset: desnivel || 0 })) }),
+    criar_pilar: ({ p, nivel, tipo, altura, giro }) => ({ criado: op('Pilar', (d) => m.criarPilar(d, pt(p), { level: nivelDe(nivel), type: tipoDe('columnTypes', tipo, 'pilar'), height: altura ?? null, rot: giro || 0 })) }),
+    criar_viga: ({ a, b, nivel, tipo }) => ({ criado: op('Viga', (d) => m.criarViga(d, pt(a), pt(b), { level: nivelDe(nivel), type: tipoDe('beamTypes', tipo, 'viga') })) }),
+    criar_abertura: ({ parede, tipo, posicao }) => {
+      const w = m.el(parede); if (!w || w.cls !== 'wall') throw new Error(`Parede ${parede} não existe`);
+      const t = tipo === 'porta' || !tipo ? m.doc.openingTypes.find((x) => x.kind === 'door') : tipo === 'janela' ? m.doc.openingTypes.find((x) => x.kind === 'window') : m.doc.openingTypes.find((x) => x.id === tipo);
+      if (!t) throw new Error(`Tipo de esquadria "${tipo}" não existe (veja listar_tipos esquadrias)`);
+      return { criado: op('Abertura', (d) => m.criarAbertura(d, parede, t.id, +posicao)) };
+    },
+    criar_objeto: ({ tipo, p, nivel, giro }) => {
+      if (!(m.doc.objectTypes || []).some((t) => t.id === tipo)) throw new Error(`Objeto "${tipo}" não existe (veja listar_tipos objetos)`);
+      return { criado: op('Objeto', (d) => m.criarObjeto(d, tipo, pt(p), { level: nivelDe(nivel), rot: giro || 0 })) };
+    },
+    criar_ambiente: ({ pontos, nome, nivel }) => ({ criado: op('Ambiente', (d) => m.criarAmbiente(d, pontos.map(pt), { level: nivelDe(nivel), name: nome })) }),
+    criar_forma: ({ pontos, altura, base, nivel }) => ({ criado: op('Forma', (d) => m.criarForma(d, pontos.map(pt), { level: nivelDe(nivel), h: +altura, z: base || 0 })) }),
+    criar_nivel: ({ nome, cota }) => ({ criado: op('Nível', (d) => { const id = 'N' + d.seq++; d.levels.push({ id, name: nome, elevation: r3(+cota), height: 2.8 }); return id; }) }),
+    criar_parametrico: ({ exemplo: ex, assar: bake, parede }) => {
+      const w = parede || m.elementos.find((e) => e.cls === 'wall' && !(Math.abs(e.bulge || 0) > 1e-4))?.id;
+      const g = exemplo(ex, { parede: w, ponto: [0, 0, 1.5] });
+      if (!g.nos.length) throw new Error(`Exemplo "${ex}" não existe`);
+      const id = op('Paramétrico', (d) => m.criarParam(d, g, { level: nivelDe() }));
+      let r = null; if (bake) r = op('Assar', (d) => assar(m, d, id));
+      return { criado: id, ...(r ? { assados: r.criados } : {}) };
+    },
+
+    mover: ({ ids, dx = 0, dy = 0, dz = 0 }) => {
+      const ok = ids.filter((id) => m.el(id)); if (!ok.length) throw new Error('Nenhum elemento encontrado');
+      op('Mover', (d) => { if (dx || dy) moverElementos(d, ok, [+dx, +dy]); if (dz) moverVertical(d, ok, +dz); });
+      return { movidos: ok.length };
+    },
+    alterar: ({ id, campos }) => {
+      const e = m.el(id); if (!e) throw new Error(`Elemento ${id} não existe`);
+      const PERM = ['type', 'level', 'height', 'name', 'rot', 'base', 'z', 'offset', 'a', 'b', 'p', 'pts', 'operacao', 'aberta', 'bulge', 'h', 'width', 'sill', 'flip', 'hand', 'number', 'cat', 'material', 'color'];
+      const fora = Object.keys(campos).filter((k) => !PERM.includes(k)); if (fora.length) throw new Error(`Campos não permitidos: ${fora.join(', ')}`);
+      if (campos.level) campos.level = nivelDe(campos.level);
+      op('Alterar', (d) => Object.assign(d.elements[id], campos));
+      return { alterado: id };
+    },
+    apagar: ({ ids }) => { const ok = ids.filter((id) => m.el(id)); op('Apagar', (d) => m.remover(d, ok)); return { apagados: ok.length }; },
+    desfazer: () => ({ desfeito: m.undo() }),
+
+    vista: ({ modo, nivel, estilo, lente_mm }) => {
+      const app = ctx.app; if (!app) throw new Error('Sem tela (rodando sem o navegador)');
+      if (nivel) app.nivelAtualId = nivelDe(nivel);
+      if (modo === '3d' || modo === 'planta') app.modo(modo); else if (modo === 'enquadrar') app.enquadrar();
+      if (estilo) app.estilo3d(estilo);
+      if (lente_mm) app.definirCampoVisao((2 * Math.atan(12 / lente_mm) * 180) / Math.PI, true);
+      return { modo: app.renderer.modo, nivel: m.nivel(app.nivelAtualId).name };
+    },
+    exportar_ifc: ({ versao = '4', baixar = false }) => {
+      const esquema = { '2x3': 'IFC2X3', 4: 'IFC4', '4.3': 'IFC4X3' }[versao] || 'IFC4';
+      const txt = exportarIFC(m, G(), { esquema });
+      if (baixar && ctx.app) ctx.app.baixar(ctx.app.nomeArquivo(`_${esquema}.ifc`), txt, 'application/x-step');
+      const classes = {}; for (const c of txt.matchAll(/=\s*(IFC[A-Z0-9]+)\(/g)) if (/WALL|SLAB|DOOR|WINDOW|COLUMN|BEAM|SPACE|ROOF|STAIR|RAILING|SHADING|PLATE|MEMBER|PROXY|FURNI|CURTAIN|COVERING/.test(c[1])) classes[c[1]] = (classes[c[1]] || 0) + 1;
+      return { esquema, bytes: txt.length, classes, baixado: !!(baixar && ctx.app) };
+    },
+    executar_script: async ({ codigo }) => {
+      if (!ctx.permitirScripts?.()) throw new Error('Scripts desligados: o usuário precisa ligar "Permitir scripts" em Janela → Conectar IA');
+      // eslint-disable-next-line no-new-func
+      const f = new Function('studio', 'modelo', 'app', `"use strict"; return (async () => { ${codigo} })();`);
+      const r = await f(api, m, ctx.app);
+      return { resultado: r === undefined ? null : JSON.parse(JSON.stringify(r)) };
+    },
+  };
+
+  const api = {
+    catalogo: CATALOGO_API,
+    async chamar(nome, args = {}) {
+      const h = H[nome]; if (!h) throw new Error(`Comando "${nome}" não existe`);
+      const c = CATALOGO_API.find((x) => x.nome === nome);
+      for (const k of c?.req || []) if (args[k] == null) throw new Error(`Falta o parâmetro "${k}"`);
+      return await h(args || {});
+    },
+  };
+  // atalhos: studio.criar_parede({…})
+  for (const c of CATALOGO_API) api[c.nome] = (a) => api.chamar(c.nome, a);
+  return api;
+}

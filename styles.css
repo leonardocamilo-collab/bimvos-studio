@@ -883,3 +883,26 @@ text.ed-cota { stroke: none; }
 .alca-no.presa { border-radius: 50%; background: #1b1a1a; border-color: #bfff03; }
 .alca-no.sel { transform: scale(1.35); }
 .alca-no small { position: absolute; left: 14px; top: -4px; font: 600 10px/1 var(--fonte); color: #1b1a1a; background: #fff; padding: 1px 4px; border-radius: 4px; white-space: nowrap; }
+
+/* 0.16: painel da câmera (campo de visão) */
+.painel-cv { position: fixed; right: calc(var(--c-dir) + 2 * var(--m) + 8px); top: 120px; z-index: 30; width: 300px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.96); box-shadow: 0 12px 40px rgba(0,0,0,.18); font-size: 12px; }
+.painel-cv .cv-tit { font: 600 10.5px/1 var(--fonte); letter-spacing: .07em; color: var(--texto-2); display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.painel-cv .cv-x { border: 0; background: transparent; font-size: 16px; cursor: pointer; }
+.painel-cv input[type=range] { width: 100%; accent-color: #1b1a1a; }
+.cv-lentes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 8px 0; }
+.cv-lentes button { border: 0; border-radius: 7px; padding: 5px 0; background: rgba(118,118,128,.12); font: 500 11.5px var(--fonte); cursor: pointer; }
+.cv-lentes button:hover { background: #bfff03; }
+.cv-valor { font-weight: 600; margin: 4px 0; font-variant-numeric: tabular-nums; }
+
+/* 0.16: Conectar IA (MCP) */
+.painel-ia { position: fixed; right: calc(var(--c-dir) + 2 * var(--m) + 8px); top: 120px; z-index: 30; width: 360px; max-height: 75vh; overflow: auto; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.97); box-shadow: 0 12px 40px rgba(0,0,0,.18); font-size: 12px; }
+.painel-ia .ia-tit { font: 600 10.5px/1 var(--fonte); letter-spacing: .07em; color: var(--texto-2); display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.painel-ia .ia-x { border: 0; background: transparent; font-size: 16px; cursor: pointer; }
+.ia-status { display: flex; align-items: center; gap: 7px; font-weight: 600; margin-bottom: 8px; }
+.ia-status i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.ia-linha { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.ia-linha input { width: 60px; border: 0; background: rgba(118,118,128,.12); border-radius: 6px; padding: 4px 6px; font: inherit; }
+.painel-ia pre { background: #f4f8e8; border-radius: 8px; padding: 8px; font-size: 10.5px; white-space: pre-wrap; }
+.painel-ia ol { padding-left: 18px; margin: 6px 0; } .painel-ia li { margin: 4px 0; }
+.ia-log { margin-top: 8px; border-top: 1px solid var(--borda); padding-top: 6px; font-variant-numeric: tabular-nums; }
+.ia-log div { padding: 2px 0; } .ia-log .erro { color: #b3261e; } .ia-log small { color: var(--texto-3); margin-left: 4px; } .ia-log .vazio { color: var(--texto-3); }

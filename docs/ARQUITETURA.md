@@ -105,6 +105,10 @@ js/
   edicaoParede.js      editar a parede por dentro: relevos (nicho/saliência), classificarFace, empurrarFace, retanguloNaFace
   ui/bibliotecaPerfis.js  janela da biblioteca de perfis (famílias, miniaturas, busca, ficha) e tipoDoPerfil
   nosMais.js           nós de programação visual: matemática (expressão segura), listas, geometria e BIM (assar)
+  apiCatalogo.js       catálogo da API (24 comandos, JSON Schema), o mesmo no navegador e no servidor MCP
+  api.js               executa a API no modelo aberto (cada comando é um passo do Desfazer)
+  ui/conectarIA.js     janela Conectar IA: WebSocket com o servidor MCP, registro, permissões
+  ../tools/bimvos-mcp.mjs  servidor MCP (stdio) + WebSocket localhost, sem dependências
   encaixes.js          pontos especiais (interseção, meio, perpendicular, centro, arestas, vértices 3D), cursor inteligente
   pontosModelo.js      pontos do modelo pelo nome (PAR-0001:a), para os nós presos ao modelo
   marcasDetalhe.js     marca do detalhe na vista de origem (recorte, linha, bolha com número e prancha)

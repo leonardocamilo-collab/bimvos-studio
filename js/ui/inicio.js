@@ -56,7 +56,12 @@ export function abrirInicio(app, aba = 'inicio') {
   if (aba === 'aprender') corpo = `<div class="ini-tit">APRENDIZADO</div><p class="ini-p">Exercícios curtos do Caderno, na ordem em que as ferramentas se encaixam no projeto. O manual completo explica cada área da tela.</p><div class="ini-grade">` +
     EXERCICIOS.map(([t, s, u]) => `<a class="ini-cartao" href="${DOCS}${u}" target="_blank" rel="noopener"><span class="ini-ico">${ICO('<path d="M6 4.5h9l3 3v12H6z"/><path d="M9 11h6M9 14.5h6"/>')}</span><b>${esc(t)}</b><small>${esc(s)}</small></a>`).join('') +
     `<a class="ini-cartao" href="${DOCS}MANUAL.md" target="_blank" rel="noopener"><span class="ini-ico">${ICO('<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z"/><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H19"/>')}</span><b>Manual de uso</b><small>A tela, as ferramentas e os atalhos</small></a></div>`;
-  if (aba === 'novidades') corpo = `<div class="ini-tit">NOVIDADES · 0.15</div><ul class="ini-lista">
+  if (aba === 'novidades') corpo = `<div class="ini-tit">NOVIDADES · 0.16</div><ul class="ini-lista">
+    <li><b>Assar tudo:</b> brises, painéis, caixas e o loft viram elementos de verdade, peça por peça, com a classe IFC (IfcShadingDevice, IfcPlate, IfcMember). A prévia some, como no Bake do Grasshopper.</li>
+    <li><b>Conectar IA (MCP):</b> o Claude, o ChatGPT ou o Cursor modelam, leem quantitativos, tiram imagem e exportam IFC no Studio. Janela → Conectar IA.</li>
+    <li><b>3D mais definido:</b> luz de estúdio, céu de fundo, arestas mais firmes e três estilos (cores, maquete branca, linhas ocultas) em Vista.</li>
+    <li><b>Lente:</b> campo de visão em graus ou em mm (14 a 135 mm); Shift + rolagem muda na hora; digite "24mm" na Medida.</li>
+    </ul><div class="ini-tit">0.15</div><ul class="ini-lista">
     <li><b>Pontos especiais de encaixe:</b> interseção, meio de qualquer aresta, perpendicular, centro, cantos das faces, na aresta e, no 3D, os vértices no ar (topo da parede, quina da laje).</li>
     <li><b>Cursor inteligente</b> como o do ArchiCAD: a forma muda no vértice, na aresta, no meio, na interseção, na perpendicular e no centro; a Seta ganha o ✓ sobre um elemento.</li>
     <li><b>Pontos de controle nos nós:</b> as alças do Ponto e dos Pontos de controle aparecem no modelo; arraste com os encaixes e solte num ponto de um elemento para prender. Exemplo: superfície por pontos de controle.</li>
@@ -132,7 +137,7 @@ export function abrirInicio(app, aba = 'inicio') {
     <a class="botao" href="https://github.com/leonardocamilo-collab/bimvos-studio/blob/main/HISTORICO.md" target="_blank" rel="noopener">Histórico completo</a>`;
   el.innerHTML = `<div class="ini-janela" role="dialog" aria-label="Início">
     <nav class="ini-lado">${lado.map(([k, n, p]) => `<button data-aba="${k}" class="${k === aba ? 'ativo' : ''}">${ICO(p)}${n}</button>`).join('')}
-      <div class="ini-rodape">BIMVOS Studio 0.15<br>${esc((() => { const e = estadoLicenca(lerLicenca()); return e.ativa ? e.rotulo : 'Licença educacional (protótipo)'; })())}</div></nav>
+      <div class="ini-rodape">BIMVOS Studio 0.16<br>${esc((() => { const e = estadoLicenca(lerLicenca()); return e.ativa ? e.rotulo : 'Licença educacional (protótipo)'; })())}</div></nav>
     <section class="ini-corpo"><div class="ini-cab"><h1>${aba === 'aprender' ? 'Aprender' : aba === 'novidades' ? 'Novidades' : 'BIMVOS Studio'}</h1>${temProjeto ? '<button class="mini ini-fechar" data-x="fechar" title="Fechar (Esc)">×</button>' : ''}</div>${corpo}</section></div>`;
   el.hidden = false;
   document.body.classList.add('no-inicio');

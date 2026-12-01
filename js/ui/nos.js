@@ -26,7 +26,7 @@ export function abrirNos(app, elId) {
       <b>NÓS PARAMÉTRICOS</b><input class="nos-nome" value="${esc(G().nome || el.name)}" aria-label="Nome da definição">
       <label class="nos-ex">Exemplo <select id="nosEx"><option value="">escolha…</option>${EXEMPLOS.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select></label>
       <span class="nos-info" id="nosInfo"></span>
-      <button class="botao pequeno" id="nosPrevia" title="Mostrar a prévia dos nós BIM (depois de assar, a prévia some)">Prévia BIM</button><button class="botao pequeno nos-assar" id="nosAssar" title="Os nós BIM viram pilares, paredes, lajes, objetos e massas de verdade (assar de novo substitui)">Assar no modelo</button>
+      <button class="botao pequeno" id="nosPrevia" title="Prévia: o resultado vivo do paramétrico no modelo (depois de assar ela some; ligue de novo para comparar)">Prévia</button><button class="botao pequeno nos-assar" id="nosAssar" title="Assar (o Bake do Grasshopper): o resultado vira elementos de verdade — pilares, paredes, lajes, massas, objetos e cada brise, painel ou peça — com classe IFC e quantitativos. Assar de novo substitui">Assar no modelo</button>
       <button class="botao pequeno" id="nosAgrupar" title="Shift + clique nos nós para escolher vários; o grupo é uma moldura com nome que move junto (como o Grupo do Grasshopper)">Agrupar</button><button class="botao pequeno" id="nosCentro" title="Centralizar">Centro</button><button class="botao pequeno primario" id="nosFechar">Fechar</button></div>
     <div class="nos-corpo"><aside class="nos-paleta">${CATEGORIAS.map((c) => `<div class="nos-cat"><i style="background:${COR[c]}"></i>${c.toUpperCase()}</div>` +
       Object.entries(TIPOS).filter(([, t]) => t.cat === c).map(([k, t]) => `<button data-add="${k}">${esc(t.nome)}</button>`).join('')).join('')}</aside>
@@ -224,10 +224,10 @@ export function abrirNos(app, elId) {
   $('#nosAssar').onclick = () => {
     let r = null;
     m.operar('Assar no modelo', (d) => { r = assar(m, d, elId); });
-    app.aviso(r.criados ? `Assado: ${r.criados} elementos BIM${r.apagados ? ` (substituíram ${r.apagados})` : ''}. O paramétrico continua vivo: mude e asse de novo` : 'Nenhum nó BIM (Pilares, Paredes, Lajes, Objetos, Massas) com resultado');
+    app.aviso(r.criados ? `Assado: ${r.criados} elementos no modelo${r.apagados ? ` (substituíram ${r.apagados})` : ''}. A prévia foi desligada; o paramétrico continua vivo: mude e asse de novo` : 'Nada para assar: ligue um nó que gere geometria (Componente, NURBS ou BIM)');
     desenhar();
   };
-  $('#nosPrevia').onclick = () => { m.operar('Prévia BIM', (d) => { d.elements[elId].previaBIM = d.elements[elId].previaBIM === false; }); app.aviso(m.el(elId).previaBIM === false ? 'Prévia dos nós BIM escondida' : 'Prévia dos nós BIM ligada'); };
+  $('#nosPrevia').onclick = () => { m.operar('Prévia BIM', (d) => { d.elements[elId].previaBIM = d.elements[elId].previaBIM === false; }); app.aviso(m.el(elId).previaBIM === false ? 'Prévia escondida (os elementos assados ficam)' : 'Prévia ligada: o resultado vivo aparece junto dos assados'); };
   $('#nosFechar').onclick = () => fechar();
   const fechar = () => {
     box.hidden = true; document.body.classList.remove('com-nos');

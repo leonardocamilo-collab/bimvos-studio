@@ -12,6 +12,7 @@ import { abrirDefinicoes } from './definicoes.js';
 import { abrirAnaliseSolar } from './painelSolar.js';
 import { novoDetalheDialogo, listaDetalhes } from './editorDetalhe.js';
 import { abrirBibliotecaPerfis } from './bibliotecaPerfis.js';
+import { abrirConectarIA } from './conectarIA.js';
 
 // marcas (✓): ajudas de desenho e painéis visíveis
 const PAINEL = { caixa: 'sem-caixa', navegador: 'sem-navegador', bandeja: 'sem-bandeja', infobox: 'sem-infobox', abas: 'sem-abas' };
@@ -47,6 +48,7 @@ export function comandos(app, ui) {
     apagar: () => app.apagarSelecao(),
     vista3d: () => { app.vistaSalva = null; app.modo('3d'); }, vistaPlanta: () => { app.vistaSalva = null; app.modo('planta'); },
     enquadrar: () => (app.renderer.modo === 'corte' ? app.renderer.enquadrarCorte(app.caixa()) : app.enquadrar()),
+    campoVisao: () => app.painelCampoVisao(), conectarIA: () => abrirConectarIA(app),
     sol: () => app.ligarSol(!app.renderer.sol.ativo), analiseSolar: () => abrirAnaliseSolar(app), aberturas: () => app.painelAberturas(), novoDetalhe: () => novoDetalheDialogo(ui), detalhes: () => listaDetalhes(ui), salvarVista: () => app.salvarVista(),
 
     novaFolha: () => app.novaFolha(), projetoLegal: () => app.projetoLegal(), cotarPlanta: () => app.cotarPlantaAuto(), ambientesAuto: () => app.ambientesAuto(), publicar: () => app.publicarCaderno(),
@@ -73,6 +75,7 @@ export function executarComando(app, ui, id) {
   if (id.startsWith('ferramenta:')) return app.ferramentas.usar(id.slice(11));
   if (id.startsWith('edicao:')) return app.ferramentas.usar(id.slice(7));
   if (id.startsWith('marca:')) return alternar(app, ui, id.slice(6));
+  if (id.startsWith('estilo:')) return app.estilo3d(id.slice(7));
   if (id.startsWith('at:')) return abrirGestorAtributos(ui, id.slice(3), { mvo: app.modelo.doc.project.repr?.mvo, sobre: app.modelo.doc.project.repr?.sobre, canetas: app.modelo.doc.project.repr?.canetas });
   if (id === 'alternarVista') return app.modo(app.renderer.modo === 'planta' ? '3d' : 'planta');
   if (id === 'abrir') return document.querySelector('#arquivo')?.click();
@@ -99,10 +102,11 @@ export function montarMenus(app, ui) {
   barra.innerHTML = MENUS.map((m) => `<div class="menu-wrap"><button class="menu-bt" data-menu="${m.id}">${esc(m.nome)}</button><div class="menu" id="menu-${m.id}">${m.itens.map(item).join('')}</div></div>`).join('');
   const fechar = () => barra.querySelectorAll('.menu').forEach((x) => x.classList.remove('aberto'));
   const marcar = (menu) => menu.querySelectorAll('[data-cmd^="marca:"]').forEach((b) => b.classList.toggle('marcado', marcado(app, b.dataset.cmd.slice(6))));
+  const marcarEstilo = (menu) => menu.querySelectorAll('[data-cmd^="estilo:"]').forEach((b) => b.classList.toggle('marcado', (app.renderer.estilo || 'cores') === b.dataset.cmd.slice(7)));
   let aberto = false;
   barra.querySelectorAll('.menu-bt').forEach((b) => {
-    b.onclick = (e) => { e.stopPropagation(); const m = $('#menu-' + b.dataset.menu), ja = m.classList.contains('aberto'); fechar(); if (!ja) { marcar(m); m.classList.add('aberto'); aberto = true; } else aberto = false; };
-    b.onmouseenter = () => { if (aberto && !$('#menu-' + b.dataset.menu).classList.contains('aberto')) { fechar(); marcar($('#menu-' + b.dataset.menu)); $('#menu-' + b.dataset.menu).classList.add('aberto'); } };
+    b.onclick = (e) => { e.stopPropagation(); const m = $('#menu-' + b.dataset.menu), ja = m.classList.contains('aberto'); fechar(); if (!ja) { marcar(m); marcarEstilo(m); m.classList.add('aberto'); aberto = true; } else aberto = false; };
+    b.onmouseenter = () => { if (aberto && !$('#menu-' + b.dataset.menu).classList.contains('aberto')) { fechar(); marcar($('#menu-' + b.dataset.menu)); marcarEstilo($('#menu-' + b.dataset.menu)); $('#menu-' + b.dataset.menu).classList.add('aberto'); } };
   });
   document.addEventListener('click', () => { fechar(); aberto = false; });
   barra.querySelectorAll('[data-cmd]').forEach((b) => (b.onclick = (e) => {

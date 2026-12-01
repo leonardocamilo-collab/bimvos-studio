@@ -21,7 +21,7 @@ import { ESCALAS_DETALHE, desenharDetalhePDF, tamanhoDetalhe } from './detalhes.
 import { OPERACOES, operacaoDe } from './geom.js';
 import { abrirBibliotecaPerfis } from './ui/bibliotecaPerfis.js';
 import { exportarPDF, FORMATOS, ESCALAS } from './pdf.js';
-import { fmt, parseNum, v2 } from './math.js';
+import { fmt, parseNum, v2, mmDeFov, fovDeMm, grausDeFov } from './math.js';
 import { casaExemplo } from './exemplo.js';
 import { importarSkp } from './importar.js';
 import { formaEmLaje, formaEmParedes, reconhecer, moverVertical } from './edicao.js';
@@ -107,6 +107,7 @@ class App {
     try { Object.assign(this.ajudas, JSON.parse(localStorage.getItem('bimvos-studio:ajudas')) || {}); } catch { /* padrão */ }
     this.opcoesViga = { type: 'VIG-14x30', offset: 0 };
     this.opcoesAmbiente = { cat: 'social', nome: '' };
+    try { this.renderer.estilo = localStorage.getItem('bimvos-studio:estilo3d') || 'cores'; } catch { this.renderer.estilo = 'cores'; }
     this.ui = new UI(this);
     this.ferramentas = new Ferramentas(this);
     this.modelo.ouvir(() => this.modeloMudou());
@@ -457,6 +458,40 @@ class App {
     };
     this.animAb = requestAnimationFrame(passo);
   }
+  // ---------- estilo do 3D e campo de visão ----------
+  estilo3d(k) {
+    this.renderer.estilo = k; try { localStorage.setItem('bimvos-studio:estilo3d', k); } catch { /* sem armazenamento */ }
+    if (this.renderer.modo !== '3d') this.modo('3d');
+    this.renderer.precisa = true; this.aviso({ cores: 'Estilo do 3D: sombreado com as cores dos materiais', branco: 'Estilo do 3D: maquete branca', linhas: 'Estilo do 3D: linhas ocultas (desenho)' }[k] || k);
+  }
+  // campo de visão em graus (vertical, como o SketchUp) ou distância focal em mm (sensor 35 mm, 24 mm de altura)
+  definirCampoVisao(graus, silencioso = false) {
+    const c = this.renderer.cam, g = Math.max(8, Math.min(120, graus));
+    // o olho fica onde está: só a lente muda (grande-angular mostra mais, teleobjetiva aproxima)
+    c.fov = (g * Math.PI) / 180; this.renderer.precisa = true;
+    const t = `Campo de visão ${fmt(g, 1)}° · lente de ${Math.round(mmDeFov(c.fov))} mm`;
+    this.vcb('Campo de visão', `${fmt(g, 0)}°`);
+    const el = $('#cvValor'); if (el) { el.textContent = t; const r = $('#cvRange'); if (r && document.activeElement !== r) r.value = g; }
+    if (!silencioso) this.aviso(t); else this.dica(t);
+  }
+  painelCampoVisao() {
+    let p = $('#painelCV');
+    if (p) { p.remove(); return; }
+    if (this.renderer.modo !== '3d') this.modo('3d');
+    p = document.createElement('div'); p.id = 'painelCV'; p.className = 'painel-cv';
+    const g = grausDeFov(this.renderer.cam.fov);
+    p.innerHTML = `<div class="cv-tit">CÂMERA · CAMPO DE VISÃO <button class="cv-x" title="Fechar">×</button></div>
+      <input type="range" id="cvRange" min="8" max="120" step="1" value="${Math.round(g)}">
+      <div class="cv-lentes">${[14, 18, 24, 28, 35, 50, 85, 135].map((mm) => `<button data-mm="${mm}">${mm} mm</button>`).join('')}</div>
+      <div id="cvValor" class="cv-valor"></div>
+      <p class="sub">Shift + rolagem muda a lente na hora. Digite na Medida "35mm" ou "60°". 35° é o padrão do SketchUp; 50 mm, a lente "normal"; 18–24 mm, interiores.</p>`;
+    document.body.appendChild(p);
+    p.querySelector('.cv-x').onclick = () => p.remove();
+    p.querySelector('#cvRange').oninput = (e) => this.definirCampoVisao(+e.target.value, true);
+    p.querySelectorAll('[data-mm]').forEach((b) => (b.onclick = () => this.definirCampoVisao(grausDeFov(fovDeMm(+b.dataset.mm)))));
+    this.definirCampoVisao(g, true);
+  }
+
   painelAberturas() {
     let el = $('#painelAberturas');
     if (!el) { el = document.createElement('div'); el.id = 'painelAberturas'; el.className = 'painel-aberturas'; el.hidden = true; document.body.appendChild(el); }
@@ -903,6 +938,8 @@ class App {
       e.preventDefault();
       const p = pos(e);
       const pinça = e.ctrlKey;
+      // Shift + rolagem no 3D: campo de visão (a "distância focal" do Zoom do SketchUp), o olho fica parado
+      if (e.shiftKey && !pinça && this.renderer.modo === '3d' && !this.renderer.cam.orto) { const dy = e.deltaY || e.deltaX; this.definirCampoVisao(grausDeFov(this.renderer.cam.fov) * Math.exp(Math.sign(dy) * Math.min(Math.abs(dy), 120) * 0.0018), true); return; }
       const trackpad = !pinça && (Math.abs(e.deltaX) > 0.5 || (e.deltaMode === 0 && Math.abs(e.deltaY) < 40 && !Number.isInteger(e.deltaY)));
       if (trackpad && !e.shiftKey) {
         if (e.altKey && this.renderer.modo === '3d') this.renderer.orbitar(-e.deltaX, -e.deltaY);
@@ -927,7 +964,7 @@ class App {
       if (cmdMod) { e.preventDefault(); executarComando(this, this.ui, cmdMod); return; }
       if (!$('#inicio').hidden) return;
       if (alvo.id === 'vcb') {
-        if (e.key === 'Enter') { e.preventDefault(); const t = alvo.value; alvo.value = ''; alvo.blur(); if (this.subirPlano) { const v = parseNum(t); if (!isNaN(v)) this.definirAlturaDesenho(this.subirPlano.base[2] - this.nivelAtual().elevation + v); return; } this.ferramentas.atual.valor?.(t); }
+        if (e.key === 'Enter') { e.preventDefault(); const t = alvo.value; alvo.value = ''; alvo.blur(); if (this.subirPlano) { const v = parseNum(t); if (!isNaN(v)) this.definirAlturaDesenho(this.subirPlano.base[2] - this.nivelAtual().elevation + v); return; } const lente = /^\s*([\d.,]+)\s*(mm|°|deg|graus)\s*$/i.exec(t); if (lente && this.renderer.modo === '3d') { const v = parseNum(lente[1]); if (v > 0) this.definirCampoVisao(/mm/i.test(lente[2]) ? grausDeFov(fovDeMm(v)) : v); return; } this.ferramentas.atual.valor?.(t); }
         if (e.key === 'Escape') { alvo.value = ''; alvo.blur(); }
         return;
       }
@@ -1483,7 +1520,7 @@ class UI {
       };
     });
   }
-  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.15<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
+  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.16<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
 
   // editor de atalhos: qualquer comando, gravar a tecla pressionando-a; exportar e importar
   dialogoAtalhos(filtro = '') {
@@ -2086,6 +2123,6 @@ function salvarLocal(doc) {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  try { window.app = new App(); }
+  try { window.app = new App(); import('./ui/conectarIA.js').then((x) => x.iniciarIA(window.app)); }
   catch (err) { document.body.insertAdjacentHTML('beforeend', `<div class="vazio" style="top:50%"><h1>Não foi possível abrir.</h1><p>${esc(err.message)}</p></div>`); console.error(err); }
 });

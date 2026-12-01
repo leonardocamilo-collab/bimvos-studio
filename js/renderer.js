@@ -12,7 +12,7 @@ void main(){ vNor = aNor; vPos = aPos; gl_Position = uVP * vec4(aPos, 1.0); gl_P
 const FS = `#version 300 es
 precision highp float;
 in vec3 vNor; in vec3 vPos;
-uniform vec4 uCor; uniform vec4 uPlano; uniform float uCortando; uniform vec3 uPoche; uniform float uSel; uniform vec3 uSelCor; uniform vec3 uOlho; uniform float uDupla;
+uniform vec4 uCor; uniform vec4 uPlano; uniform float uCortando; uniform vec3 uPoche; uniform float uSel; uniform vec3 uSelCor; uniform vec3 uOlho; uniform float uDupla; uniform float uEstilo; uniform float uNevoa;
 uniform float uSol; uniform vec3 uSolDir; uniform mat4 uLuzVP; uniform highp sampler2DShadow uSombra; uniform float uTexel;
 out vec4 cor;
 // 1 = iluminado, 0 = na sombra (PCF 3 × 3 com comparação em hardware)
@@ -29,14 +29,23 @@ void main(){
   // poché no corte; peças importadas (faces às vezes invertidas no SketchUp) aparecem dos dois lados no 3D
   if (!gl_FrontFacing && (uDupla < 0.5 || uCortando > 0.5)) { cor = vec4(uPoche, 1.0); return; }
   vec3 n = normalize(gl_FrontFacing ? vNor : -vNor);
+  // luz de estúdio (como o sombreado do ArchiCAD e do Revit): céu e chão no ambiente, uma luz principal
+  // quente e uma de preenchimento fria — as fachadas ficam com tons diferentes e as quinas se leem
   vec3 l1 = normalize(vec3(-0.45, -0.6, 0.85)), l2 = normalize(vec3(0.6, 0.35, 0.45));
-  float d = 0.58 + 0.34 * max(dot(n, l1), 0.0) + 0.16 * max(dot(n, l2), 0.0) + 0.06 * n.z;
+  vec3 ceu = vec3(0.80, 0.85, 0.93), chao = vec3(0.66, 0.62, 0.56);
+  vec3 amb = mix(chao, ceu, n.z * 0.5 + 0.5);
+  vec3 luz = amb * 0.56 + vec3(1.0, 0.97, 0.90) * 0.56 * max(dot(n, l1), 0.0) + vec3(0.84, 0.90, 1.0) * 0.17 * max(dot(n, l2), 0.0);
   if (uSol > 0.5) {
     float lam = max(dot(n, uSolDir), 0.0);
     float s = lam > 0.0 ? sombra(n) : 0.0;
-    d = 0.6 + 0.06 * n.z + 0.55 * pow(lam, 0.7) * s;
+    luz = amb * 0.62 + vec3(1.0, 0.96, 0.88) * 0.62 * pow(lam, 0.7) * s;
   }
-  vec3 c = uCor.rgb * d;
+  vec3 base = uCor.rgb;
+  if (uEstilo > 1.5) { base = vec3(0.985); luz = mix(vec3(1.0), luz, 0.18); } // linhas ocultas: papel branco, quase sem sombra
+  else if (uEstilo > 0.5) { base = vec3(0.975, 0.972, 0.965); luz = luz * 0.62 + 0.4; } // maquete branca (papel-pluma)
+  vec3 c = base * luz;
+  // névoa leve da distância (profundidade aérea), só no 3D
+  if (uNevoa > 0.0) { float f = clamp((length(vPos - uOlho) - uNevoa) / (uNevoa * 5.0), 0.0, 0.35); c = mix(c, vec3(0.90, 0.92, 0.95), f); }
   c = mix(c, uSelCor, uSel * 0.35);
   cor = vec4(c, uCor.a);
 }`;
@@ -412,6 +421,12 @@ void main(){}`);
     gl.uniform3fv(P.u.uPoche, this.poche);
     gl.uniform3fv(P.u.uSelCor, selCor);
     gl.uniform3fv(P.u.uOlho, olho);
+    const estilo = { branco: 1, linhas: 2 }[this.estilo] || 0;
+    if (P.u.uEstilo) gl.uniform1f(P.u.uEstilo, this.modo === '3d' ? estilo : 0);
+    if (P.u.uNevoa) gl.uniform1f(P.u.uNevoa, this.modo === '3d' && !this.cam.orto ? Math.max(25, this.cam.dist * 1.6) : 0);
+    // fundo da vista: céu suave no 3D (como o ArchiCAD), papel na planta e no corte
+    const fundo = this.modo === '3d' ? (estilo === 2 ? 'linear-gradient(180deg,#f7f7f5 0%,#ffffff 100%)' : 'linear-gradient(180deg,#bccbdb 0%,#dbe3ea 42%,#ecefef 62%,#e7e6e1 100%)') : '#fbfbf9';
+    if (this._fundo !== fundo) { this._fundo = fundo; this.canvas.style.background = fundo; }
     gl.uniform1f(P.u.uSol, usarSol ? 1 : 0);
     // a sombra fica sempre na unidade 1 (nada ligado quando o sol está desligado)
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, usarSol ? this.sombraFbo.tex : null); gl.activeTexture(gl.TEXTURE0);
@@ -481,7 +496,7 @@ void main(){}`);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     for (const it of this.itens.values()) {
       if (it.oculto) continue;
-      const c = it.sel ? [0.45, 0.66, 0.0, 1] : it.hover ? [0.45, 0.66, 0.0, 0.8] : it.esmaecido ? [0.12, 0.12, 0.13, 0.28] : [0.12, 0.12, 0.13, orto ? 0.9 : 0.55];
+      const c = it.sel ? [0.45, 0.66, 0.0, 1] : it.hover ? [0.45, 0.66, 0.0, 0.8] : it.esmaecido ? [0.12, 0.12, 0.13, 0.28] : this.estilo === 'linhas' ? [0.05, 0.05, 0.06, 1] : [0.10, 0.10, 0.11, orto ? 0.92 : 0.8]; // arestas mais definidas
       gl.uniform4f(L.u.uCor, ...c);
       for (const k of ['solid', 'frame', 'glass', 'leaf']) {
         const m = it[k];
@@ -496,7 +511,7 @@ void main(){}`);
     for (const it of this.itens.values()) {
       if (it.oculto || !it.glass || !it.glass.tri) continue;
       gl.uniform1f(P.u.uSel, it.sel ? 1 : 0);
-      gl.uniform4f(P.u.uCor, 0.62, 0.80, 0.88, 0.32);
+      gl.uniform4f(P.u.uCor, 0.52, 0.70, 0.80, this.estilo === 'linhas' ? 0.18 : 0.42); // vidro azulado
       gl.bindVertexArray(it.glass.tri.vao);
       gl.drawArrays(gl.TRIANGLES, 0, it.glass.tri.n);
     }

@@ -57,3 +57,8 @@ Pendências anotadas na 0.10 (01/12/2026), com o que a pesquisa trouxe para cada
 - Ainda: árvores de dados (listas de listas) e clusters (grupo recolhido num nó só, com entradas e saídas), nós de script do usuário.
 - Linha guia vertical (Z) desenhada e encaixe em pontos no ar; paredes inclinadas.
 - Rótulo nas fachadas e nos detalhes lendo as camadas pelo corte; marca de detalhe na fachada.
+
+## 12. PRÓXIMO: 4D/5D NO STUDIO (o painel de orçamento e planejamento do plugin)
+- Trazer do plugin (1.55) o painel de obra: orçamento pelo modelo (serviços por tipo, critérios de medição), Prévia da obra pelo CUB/m² (Sinduscon-PR), cronograma com caminho crítico e linha de base, simulação 4D, medição mensal, curva S e boletim.
+- Reaproveitar o obra5d_calc.js do plugin (o mesmo cálculo) e ligar aos quantitativos do Studio; o 3D do painel é o próprio renderizador do Studio.
+- A IA (MCP) ganha comandos de orçamento e cronograma.

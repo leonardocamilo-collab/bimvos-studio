@@ -105,6 +105,8 @@ export function geometriaMalha(modelo, o, dados) {
     tris.push(t);
   }
   const g = { solid: mb.finalizar(25), tris, plan: [], L: 0 };
+  // peça assada (brise, painel): em planta, as arestas de baixo
+  if (o.origem === 'assado') { const ed = g.solid.edges; let zb = Infinity; for (let i = 2; i < ed.length; i += 3) zb = Math.min(zb, ed[i]); for (let i = 0; i < ed.length; i += 6) if (Math.abs(ed[i + 2] - zb) < 1e-3 && Math.abs(ed[i + 5] - zb) < 1e-3) g.plan.push([[ed[i], ed[i + 1]], [ed[i + 3], ed[i + 4]]]); }
   g.pegada = isFinite(mn[0]) ? [[mn[0], mn[1]], [mx[0], mn[1]], [mx[0], mx[1]], [mn[0], mx[1]]] : [];
   return g;
 }

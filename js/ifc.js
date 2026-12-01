@@ -5,7 +5,7 @@
 import { secaoPerfil, FAMILIAS } from './perfis.js';
 import { v2 } from './math.js';
 import { area2d } from './geom.js';
-export const VERSAO = '0.15.0';
+export const VERSAO = '0.16.0';
 
 const CLASSES_IFC = {
   roof: { nome: 'Cobertura', tipo: (x) => `Cobertura ${x.kind} ${x.slope ?? 30}%` },
@@ -360,8 +360,12 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     const z = modelo.nivel(o.level).elevation;
     const fo = forma(brep(g.tris.map((f) => f.map((p) => [p[0], p[1], p[2] - z]))), 'Brep');
     naCamada(o, ultimaRep);
-    const ent = e(`IFCBUILDINGELEMENTPROXY(${G(o.id)},${OH},${str(o.name)},$,${str(o.def || 'SketchUp')},${lugar(P.lp)},${fo},${str(o.id)},${x3 ? '$' : '.NOTDEFINED.'})`);
+    const cab = `${G(o.id)},${OH},${str(o.name)},$,${str(o.def || 'SketchUp')},${lugar(P.lp)},${fo},${str(o.id)}`;
+    // peça assada de um paramétrico: a classe do componente (brise = IfcShadingDevice, painel = IfcPlate, ripa = IfcMember)
+    const ent = o.ifc === 'IFCSHADINGDEVICE' && !x3 ? e(`IFCSHADINGDEVICE(${cab},.LOUVER.)`) : o.ifc === 'IFCPLATE' ? e(`IFCPLATE(${cab}${x3 ? '' : ',.CURTAIN_PANEL.'})`) : o.ifc === 'IFCMEMBER' ? e(`IFCMEMBER(${cab}${x3 ? '' : ',.MEMBER.'})`) : e(`IFCBUILDINGELEMENTPROXY(${cab},${x3 ? '$' : '.NOTDEFINED.'})`);
     P.itens.push(ent);
+    const mtA = o.material && modelo.material(o.material); if (mtA) e(`IFCRELASSOCIATESMATERIAL(${G('mat-' + o.id)},${OH},$,$,(${ent}),${material(mtA.name)})`);
+    if (o.origem === 'assado') { psets(ent, 'BIMVOS_Assado', [['Parametrico', 'IFCLABEL', str(o.assado?.param || '')], ['Definicao', 'IFCLABEL', str(o.def || '')]]); continue; }
     psets(ent, 'BIMVOS_Origem', [['Origem', 'IFCLABEL', str('SketchUp')], ['Componente', 'IFCLABEL', str(o.def || '')], ['Caminho', 'IFCLABEL', str((o.path || '').slice(0, 250))]]);
   }
 

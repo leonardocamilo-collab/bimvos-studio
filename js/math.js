@@ -107,3 +107,8 @@ export const parseNum = (s) => {
   if (/cm$/i.test(String(s).trim())) return parseFloat(t.replace(/c$/i, '')) / 100;
   return parseFloat(t);
 };
+
+// lente: campo de visão vertical (rad) ⇄ distância focal (mm, quadro de 36 × 24 mm, como as câmeras e o SketchUp)
+export const mmDeFov = (fov) => 12 / Math.tan(fov / 2);
+export const fovDeMm = (mm) => 2 * Math.atan(12 / mm);
+export const grausDeFov = (fov) => (fov * 180) / Math.PI;
