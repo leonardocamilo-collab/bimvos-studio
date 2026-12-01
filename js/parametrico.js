@@ -110,7 +110,7 @@ export const TIPOS = {
     } },
 };
 Object.assign(TIPOS, NOS_MAIS);
-export const CATEGORIAS = ['Entrada', 'Matemática', 'Listas', 'Lógica', 'Geometria', 'Componente', 'BIM'];
+export const CATEGORIAS = ['Entrada', 'Matemática', 'Listas', 'Lógica', 'Geometria', 'NURBS', 'Componente', 'BIM'];
 
 export function novoNo(tipo, x = 0, y = 0, id) {
   const T = TIPOS[tipo];
@@ -144,6 +144,7 @@ export function resumo(v) {
   if (typeof v === 'boolean') return v ? 'verdadeiro' : 'falso';
   if (typeof v === 'number') return Number.isInteger(v) ? String(v) : v.toFixed(2);
   if (v.malha && v.bim) return `${v.bim.length} ${v.tipo}`;
+  if (v.controle) return `superfície ${v.controle.length} × ${v.controle[0].length}`;
   if (v.pts) return `curva · ${v.pts.length} pontos`;
   if (Array.isArray(v) && v[0]?.pts) return `${v.length} curvas`;
   if (Array.isArray(v) && Array.isArray(v[0]) && typeof v[0][0] === 'number') return `${v.length} pontos`;
@@ -253,9 +254,28 @@ export function exemplo(nome, ref) {
       n('caixas', 720, 230, 'cx', { w: 0.08, d: 7, h: 0.2, cor: 'M-MAD' }),
     ], fios: [f('gr', 'p', 'pil', 'p'), f('int', 'l', 'xyz', 'x'), f('ex', 'r', 'xyz', 'z'), f('int', 'l', 'ex', 'x'), f('y3', 'n', 'xyz', 'y'), f('xyz', 'p', 'cx', 'p')] };
   }
+  if (nome === 'torreLoft') {
+    return { nome: 'Torre torcida (loft NURBS)', nos: [
+      n('ponto', 20, 40, 'c', { x: ref.ponto?.[0] ?? 0, y: ref.ponto?.[1] ?? 0, z: 0 }),
+      n('circulo', 240, 40, 'cir', { r: 6, n: 16 }),
+      n('curvaAltura', 470, 40, 'cop', { dz: 4, n: 7, esc: 0.92, giro: 10 }),
+      n('loft', 720, 40, 'lf', { tipo: 'suave', m: 16, res: 32, esp: 0.08, cor: 'M-VID' }),
+    ], fios: [f('c', 'p', 'cir', 'c'), f('cir', 'c', 'cop', 'c'), f('cop', 'c', 'lf', 'c')] };
+  }
+  if (nome === 'cascaLoft') {
+    return { nome: 'Cobertura em casca (curva NURBS + loft)', nos: [
+      n('intervalo', 20, 40, 'x', { a: 0, b: 20, n: 5 }),
+      n('expressao', 20, 220, 'z', { f: '3 + 2.5*sin(PI*x/20)' }),
+      n('pontosXYZ', 250, 60, 'xyz', {}),
+      n('curvaNurbs', 470, 60, 'cn', { grau: 3, n: 40 }),
+      n('curvaAltura', 690, 60, 'cop', { dz: 0, dy: 4, n: 3 }),
+      n('loft', 920, 60, 'lf', { tipo: 'suave', m: 20, res: 30, esp: 0.1, cor: 'M-CON' }),
+      n('dividirSuperficie', 1150, 60, 'div', { nu: 10, nv: 6, afast: 0.12 }),
+    ], fios: [f('x', 'l', 'xyz', 'x'), f('x', 'l', 'z', 'x'), f('z', 'r', 'xyz', 'z'), f('xyz', 'p', 'cn', 'p'), f('cn', 'c', 'cop', 'c'), f('cop', 'c', 'lf', 'c'), f('lf', 's', 'div', 's')] };
+  }
   return { nome: 'Definição vazia', nos: [], fios: [] };
 }
-export const EXEMPLOS = [['colunata', 'Colunata em arco (pilares)'], ['torresAtrator', 'Torres com atrator (massas)'], ['muroOnda', 'Muro em onda (paredes)'], ['pergolado', 'Pergolado com ripas em onda'], ['brisesAtrator', 'Brises com atrator (parede)'], ['paineisOnda', 'Painéis perfurados em onda (parede)'], ['brisesSuperficie', 'Brises na superfície NURBS']];
+export const EXEMPLOS = [['colunata', 'Colunata em arco (pilares)'], ['torresAtrator', 'Torres com atrator (massas)'], ['muroOnda', 'Muro em onda (paredes)'], ['pergolado', 'Pergolado com ripas em onda'], ['brisesAtrator', 'Brises com atrator (parede)'], ['paineisOnda', 'Painéis perfurados em onda (parede)'], ['brisesSuperficie', 'Brises na superfície NURBS'], ['torreLoft', 'Torre torcida (loft NURBS)'], ['cascaLoft', 'Cobertura em casca (curva NURBS + loft)']];
 
 
 // ASSAR (bake): os nós BIM viram elementos do modelo, no nível do elemento paramétrico.
@@ -276,6 +296,11 @@ export function assar(modelo, d, elId) {
       else if (b.cls === 'slab') id = modelo.criarLaje(d, b.pts, { ...props(n), type: b.type, offset: b.offset });
       else if (b.cls === 'mass') id = modelo.criarForma(d, b.pts, { ...props(n), z: b.z - z0, h: b.h });
       else if (b.cls === 'object') id = modelo.criarObjeto(d, b.type, b.p, { ...props(n), rot: b.rot, z: b.z - z0 });
+      else if (b.cls === 'nurbs') { // superfície do loft: vira um elemento NURBS com a rede de controle 3D
+        const xs = b.controle.flat(), mn = [Math.min(...xs.map((q) => q[0])), Math.min(...xs.map((q) => q[1]))], mx = [Math.max(...xs.map((q) => q[0])), Math.max(...xs.map((q) => q[1]))];
+        id = modelo.criarNurbs(d, mn, Math.max(0.01, mx[0] - mn[0]), Math.max(0.01, mx[1] - mn[1]), { ...props(n), espessura: b.espessura, material: b.material, forma: 'livre' });
+        Object.assign(d.elements[id], { controle: b.controle, grauU: b.grauU, nu: b.controle.length, nv: b.controle[0].length, resolucao: 32 });
+      }
       if (id) { d.elements[id].assado = { param: elId, no: n.id }; ids.push(id); }
     }
   }

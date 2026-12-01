@@ -47,7 +47,7 @@ export function abrirEditorDetalhe(app, detId) {
   const commit = (nome, fn) => { m.operar(nome, (d) => fn(d.detalhes.find((x) => x.id === detId), d)); desenhar(); };
   const fundo = () => { const v = `${m.versao}|${JSON.stringify(D().fonte)}`; if (st.cache?.v !== v) st.cache = { v, f: fundoDetalhe(m, app.geos, { ...D(), caixa: null }, app.secoes()) }; return st.cache.f; };
   box.innerHTML = `<div class="ed-topo"><b>DETALHE</b><input id="edNome" class="ed-nome"><select id="edEsc">${ESCALAS_DETALHE.map((e) => `<option value="${e}">1:${e}</option>`).join('')}</select><span id="edFonte" class="ed-fonte"></span>
-      <span class="ed-esp"></span><button class="botao mini-bt" id="edEnq">Enquadrar</button><button class="botao mini-bt" id="edPrancha">Pôr na prancha</button><button class="botao mini-bt" id="edPdf">PDF</button><button class="botao primario" id="edFechar">Fechar</button></div>
+      <span class="ed-esp"></span><button class="botao mini-bt" id="edEnq">Enquadrar</button><button class="botao mini-bt" id="edPrancha">Pôr na prancha</button><button class="botao mini-bt" id="edPdf">PDF</button><button class="botao mini-bt" id="edDxf">DXF</button><button class="botao primario" id="edFechar">Fechar</button></div>
     <div class="ed-corpo"><nav class="ed-ferr">${FERR.map(([k, n, t]) => `<button data-f="${k}" title="${n} (${t})"><b>${t}</b><span>${n}</span></button>`).join('')}</nav>
       <div class="ed-tela" id="edTela"><svg id="edSvg"></svg><div class="ed-status" id="edStatus"></div></div>
       <aside class="ed-props" id="edProps"></aside></div>`;
@@ -126,7 +126,8 @@ export function abrirEditorDetalhe(app, detId) {
     } else if (st.f === 'texto' || st.f === 'rotulo') h = `<div class="grupo-tit">${st.f === 'texto' ? 'TEXTO' : 'RÓTULO'}</div><label class="campo"><span>Texto (| quebra a linha)</span><input id="epTxt" value="${esc(o.txt)}"></label><label class="campo"><span>Altura (m no detalhe)</span><input id="epTam" value="${fmt(o.tam, 3)}"></label><p class="sub">${st.f === 'rotulo' ? 'Clique na ponta, nas quebras e no texto · Enter termina' : 'Clique onde vai o texto'}</p>`;
     else if (st.f === 'cota') h = '<div class="grupo-tit">COTA</div><p class="sub">Dois cliques · o detalhe é cotado em centímetros.</p>';
     else if (st.f === 'recorte') h = '<div class="grupo-tit">RECORTE</div><p class="sub">Arraste o retângulo do que vai para a prancha. Sem recorte, vai o detalhe inteiro.</p><div class="linha-acoes"><button class="botao" id="epSemRec">Tirar o recorte</button></div>';
-    else h = `<div class="grupo-tit">${esc(det.numero)} · ${esc(det.nome)}</div><p class="sub">${(det.itens || []).length} itens desenhados. Escolha uma ferramenta à esquerda ou clique num item para editar. Rolagem aproxima; botão do meio (ou espaço + arrastar) move.</p>`;
+    else h = `<div class="grupo-tit">${esc(det.numero)} · ${esc(det.nome)}</div><p class="sub">${(det.itens || []).length} itens desenhados. Escolha uma ferramenta à esquerda ou clique num item para editar. Rolagem aproxima; botão do meio (ou espaço + arrastar) move.</p>` +
+      (det.fonte?.tipo !== 'branco' ? `<div class="grupo-tit">MARCA NA ${det.fonte?.tipo === 'planta' ? 'PLANTA' : 'VISTA DE ORIGEM'}</div><label class="campo"><span>Marca</span>${selC('epMarca', det.marca === false ? '0' : '1', [['1', 'Mostrar (precisa do recorte, F)'], ['0', 'Ocultar']])}</label><label class="campo"><span>Bolha</span>${selC('epMarcaLado', det.marcaLado || 'nordeste', [['nordeste', 'Acima à direita'], ['noroeste', 'Acima à esquerda'], ['sudeste', 'Abaixo à direita'], ['sudoeste', 'Abaixo à esquerda']])}</label><p class="sub">Duplo clique na marca (na planta ou no corte) abre este detalhe.</p>` : '');
     P.innerHTML = h;
     const mudar = (fn) => { if (it) commit('Editar item do detalhe', (d2) => fn(d2.itens[st.sel])); else { fn(o); props(); } };
     P.querySelector('#epCan')?.addEventListener('change', (e) => mudar((x) => { x.caneta = e.target.value; }));
@@ -140,6 +141,8 @@ export function abrirEditorDetalhe(app, detId) {
     P.querySelectorAll('[data-prm]').forEach((inp) => (inp.onchange = () => { const v = parseFloat(inp.value.replace(',', '.')); if (!isFinite(v)) return; mudar((x) => { (x.prm ||= {})[inp.dataset.prm] = v; }); }));
     P.querySelectorAll('[data-comp]').forEach((b) => (b.onclick = () => { o.comp = b.dataset.comp; o.prm = {}; props(); }));
     P.querySelector('#epApagar')?.addEventListener('click', apagarSel);
+    P.querySelector('#epMarca')?.addEventListener('change', (ev) => commit('Marca do detalhe', (d2) => { d2.marca = ev.target.value === '1' ? undefined : false; }));
+    P.querySelector('#epMarcaLado')?.addEventListener('change', (ev) => commit('Marca do detalhe', (d2) => { d2.marcaLado = ev.target.value; }));
     P.querySelector('#epSemRec')?.addEventListener('click', () => commit('Tirar recorte', (d2) => { d2.caixa = null; }));
   };
   const apagarSel = () => { if (st.sel == null) return; const i = st.sel; st.sel = null; commit('Apagar item do detalhe', (d2) => { d2.itens.splice(i, 1); }); };
@@ -225,6 +228,7 @@ export function abrirEditorDetalhe(app, detId) {
   box.querySelector('#edNome').onchange = (e) => commit('Nome do detalhe', (d2) => { d2.nome = e.target.value; });
   box.querySelector('#edEsc').onchange = (e) => commit('Escala do detalhe', (d2) => { d2.escala = +e.target.value; });
   box.querySelector('#edPdf').onclick = () => app.exportarDetalhePDF(detId);
+  box.querySelector('#edDxf').onclick = () => app.exportarDetalheDXF(detId);
   box.querySelector('#edPrancha').onclick = () => { fechar(); app.detalheNaPrancha(detId); };
   usar('sel');
   requestAnimationFrame(enquadrar);

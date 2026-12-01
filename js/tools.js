@@ -186,7 +186,7 @@ const NOME_EIXO = { x: 'No eixo vermelho (X)', y: 'No eixo verde (Y)', z: 'No ei
 
 export function encaixar(app, x, y, base = null, opcoes = {}) {
   const r = app.renderer;
-  const z = opcoes.z ?? (base && base.length > 2 ? base[2] : null) ?? app.nivelAtual().elevation; // desenhar sobre uma face: o plano é o da face
+  const z = opcoes.z ?? (base && base.length > 2 ? base[2] : null) ?? app.nivelAtual().elevation + (app.alturaDesenho || 0); // desenhar sobre uma face: o plano é o da face
   const trava = app.travaEixo, ucsT = app.modelo.doc.workAxes || { angle: 0, origin: [0, 0] };
   // eixo azul (Z): o ponto da vertical que passa pela base mais perto do raio do mouse (só nas ferramentas que sobem e descem)
   if (base && opcoes.vertical && r.modo === '3d') {
@@ -381,6 +381,15 @@ class Selecionar {
   // cotas e linhas de corte (não estão na malha): pela distância na tela
   linhaPerto(ev) {
     const app = this.app;
+    if (app.renderer.modo === 'corte' && app.vistaAtual) { // rótulos e textos desenhados no corte
+      let m2 = null;
+      for (const e of app.modelo.elementos) {
+        if (e.cls !== 'anot' || e.vista !== app.vistaAtual.id || !app.modelo.visivel(e)) continue;
+        const da = desenhoAnotacao(app.modelo, app.geos, e), ts = [...da.segs, ...da.textos.map((tx) => [tx.p, [tx.p[0] + Math.cos(tx.ang) * 0.6, tx.p[1] + Math.sin(tx.ang) * 0.6]])];
+        for (const [a, b] of ts) { const ta = app.renderer.naTela(app.corteP3(a)), tb = app.renderer.naTela(app.corteP3(b)); if (!ta || !tb) continue; const q = closestOnSegment([ev.x, ev.y], [ta[0], ta[1]], [tb[0], tb[1]]), d = Math.hypot(q[0] - ev.x, q[1] - ev.y); if (d < 7 && (!m2 || d < m2.d)) m2 = { id: e.id, d }; }
+      }
+      return m2?.id || null;
+    }
     if (app.renderer.modo !== 'planta') return null;
     const z = app.nivelAtual().elevation;
     let melhor = null;
@@ -394,7 +403,7 @@ class Selecionar {
       if (e.cls === 'section' && e.kind !== 'interna') testa(e.id, e.a, e.b);
       if (e.cls === 'guia' && e.level === app.nivelAtualId) { const [[p, q]] = segmentosGuia(e, false); testa(e.id, p, q); }
       if (e.cls === 'grid') for (const ax of e.eixos) testa(e.id, ax.a, ax.b);
-      if (e.cls === 'anot' && e.level === app.nivelAtualId) { const da = desenhoAnotacao(app.modelo, app.geos, e); for (const [p, q] of da.segs) testa(e.id, p, q); for (const tx of da.textos) testa(e.id, tx.p, [tx.p[0] + Math.cos(tx.ang) * 0.6, tx.p[1] + Math.sin(tx.ang) * 0.6]); }
+      if (e.cls === 'anot' && e.level === app.nivelAtualId && !e.vista) { const da = desenhoAnotacao(app.modelo, app.geos, e); for (const [p, q] of da.segs) testa(e.id, p, q); for (const tx of da.textos) testa(e.id, tx.p, [tx.p[0] + Math.cos(tx.ang) * 0.6, tx.p[1] + Math.sin(tx.ang) * 0.6]); }
       if (e.cls === 'dim' && e.level === app.nivelAtualId) { const [pa, pb] = resolverCota(app.modelo, e), dc = desenhoCota(pa, pb, e.off); if (dc) testa(e.id, dc.segs[0][0], dc.segs[0][1]); }
     }
     return melhor?.id || null;

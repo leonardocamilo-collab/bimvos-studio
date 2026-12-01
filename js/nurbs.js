@@ -57,6 +57,7 @@ export function alturas(e) {
 }
 
 export function rede(modelo, e) {
+  if (e.controle) return e.controle; // rede 3D livre (loft dos nós paramétricos, assado)
   const nu = e.nu ?? 6, nv = e.nv ?? 6, r = ((e.rot || 0) * Math.PI) / 180, u = [Math.cos(r), Math.sin(r)], n = v2.perp(u);
   const z0 = modelo.nivel(e.level).elevation + (e.base ?? 3), H = alturas(e);
   return H.map((col, i) => col.map((h, j) => { const q = v2.add(e.p, v2.add(v2.mul(u, (e.w * i) / (nu - 1)), v2.mul(n, (e.d * j) / (nv - 1)))); return [q[0], q[1], z0 + h]; }));
@@ -64,7 +65,7 @@ export function rede(modelo, e) {
 
 // avaliador da superfície do elemento (para a malha e para os nós paramétricos)
 export function superficie(modelo, e) {
-  const P = rede(modelo, e), g = Math.min(3, P.length - 1), gv = Math.min(3, P[0].length - 1);
+  const P = rede(modelo, e), g = Math.min(e.grauU ?? 3, P.length - 1), gv = Math.min(3, P[0].length - 1);
   const S = (u, v) => ponto(P, null, g, gv, Math.min(1, Math.max(0, u)), Math.min(1, Math.max(0, v)));
   const d = 1e-3;
   const normal = (u, v) => {
@@ -78,7 +79,7 @@ export function superficie(modelo, e) {
 }
 
 export function geometriaNurbs(modelo, e) {
-  if (!e.p || !(e.w > 0) || !(e.d > 0)) return null;
+  if (!e.controle && (!e.p || !(e.w > 0) || !(e.d > 0))) return null;
   const { S, normal, P } = superficie(modelo, e), N = e.resolucao ?? 28, t = e.espessura ?? 0.06;
   const top = [], bot = [];
   for (let i = 0; i <= N; i++) {

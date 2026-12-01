@@ -39,31 +39,39 @@ export class CotaNivel {
 // ---------- Texto: clique, escreva em Informações ----------
 export class Texto {
   constructor(app) { this.app = app; }
-  ativar() { paraPlanta(this.app); this.app.dica('Texto: clique onde vai o texto · escreva em Informações · a altura é em metros do desenho (0,25 = 5 mm em 1:50)'); }
+  ativar() { this.corte = noCorte(this.app); if (!this.corte) paraPlanta(this.app); this.app.dica(`Texto${this.corte ? ' no corte' : ''}: clique onde vai o texto · escreva em Informações · a altura é em metros do desenho (0,25 = 5 mm em 1:50)`); }
   desativar() { this.app.temp([]); }
-  mover(ev) { const e = encaixar(this.app, ev.x, ev.y); if (e) previa(this.app, { kind: 'texto', p: e.p, txt: 'Texto', tam: 0.25 }, e); }
+  mover(ev) { const e = encaixarVista(this, ev); if (e) previaVista(this, { kind: 'texto', p: e.p, txt: 'Texto', tam: 0.25 }, e); }
   baixar(ev) {
-    const e = encaixar(this.app, ev.x, ev.y);
+    const e = encaixarVista(this, ev);
     if (!e) return;
-    criar(this.app, 'Texto', 'texto', { p: e.p, txt: 'Texto', tam: 0.25 }, true);
+    criar(this.app, 'Texto', 'texto', { vista: this.corte || undefined, p: e.p, txt: 'Texto', tam: 0.25 }, true);
     setTimeout(() => { const x = document.querySelector('#e6_txt'); if (x) { x.focus(); x.select(); } }, 30);
   }
   valor() {}
 }
 
 // ---------- Etiqueta: clique no elemento e onde vai o texto (lê a informação do elemento) ----------
+// no corte aberto: o ponto vem do plano do corte, em (s, z); a anotação pertence à vista (e.vista)
+const noCorte = (app) => app.renderer.modo === 'corte' && app.vistaAtual ? app.vistaAtual.id : null;
+const encaixarVista = (t, ev) => { if (!t.corte) return encaixar(t.app, ev.x, ev.y); const q = t.app.noCorte(ev.x, ev.y); return q ? { p: [Math.round(q[0] * 100) / 100, Math.round(q[1] * 100) / 100], z: 0, corte: true } : null; };
+const previaVista = (t, anot, e) => {
+  if (!t.corte) return previa(t.app, anot, e);
+  const da = desenhoAnotacao(t.app.modelo, t.app.geos, { level: t.app.nivelAtualId, ...anot });
+  t.app.temp([{ segs: da.segs.map(([p, q]) => [t.app.corteP3(p), t.app.corteP3(q)]), cor: AZUL }]); return da;
+};
 export class Etiqueta {
   constructor(app) { this.app = app; this.ref = null; this.a = null; this.pts = []; }
-  ativar() { paraPlanta(this.app); this.ref = null; this.a = null; this.pts = []; this.app.dica('Rótulo: clique num elemento (ou num ponto vazio, para texto livre) e depois onde vai o texto · Shift no clique faz uma quebra na linha · o texto lê o elemento e se atualiza sozinho'); }
+  ativar() { this.corte = noCorte(this.app); if (!this.corte) paraPlanta(this.app); this.ref = null; this.a = null; this.pts = []; this.app.dica('Rótulo: clique num elemento (ou num ponto vazio, para texto livre) e depois onde vai o texto · Shift no clique faz uma quebra na linha · o texto lê o elemento e se atualiza sozinho'); }
   desativar() { this.ref = null; this.a = null; this.pts = []; this.app.temp([]); this.app.hover(null); }
   mover(ev) {
-    const e = encaixar(this.app, ev.x, ev.y);
+    const e = encaixarVista(this, ev);
     if (!e) return;
-    if (!this.a) { this.app.hover(this.app.renderer.escolher(ev.x, ev.y)); this.app.temp(marcarEncaixe(this.app, e), e); return; }
-    previa(this.app, { kind: 'etiqueta', ref: this.ref, p: this.a, pts: this.pts, q: e.p, tam: 0.2, conteudo: this.ref ? (this.app.opcoesRotulo?.conteudo || 'auto') : 'livre', txt: this.ref ? '' : 'Texto' }, e);
+    if (!this.a) { this.app.hover(this.app.renderer.escolher(ev.x, ev.y)); if (!this.corte) this.app.temp(marcarEncaixe(this.app, e), e); return; }
+    previaVista(this, { kind: 'etiqueta', ref: this.ref, p: this.a, pts: this.pts, q: e.p, tam: 0.2, conteudo: this.ref ? (this.app.opcoesRotulo?.conteudo || 'auto') : 'livre', txt: this.ref ? '' : 'Texto' }, e);
   }
   baixar(ev) {
-    const e = encaixar(this.app, ev.x, ev.y);
+    const e = encaixarVista(this, ev);
     if (!this.a) {
       const id = this.app.renderer.escolher(ev.x, ev.y);
       const ab = id && this.app.aberturaEm(ev.x, ev.y);
@@ -75,7 +83,7 @@ export class Etiqueta {
     if (!e) return;
     if (ev.shiftKey) { this.pts.push(e.p); return; } // quebra na linha de chamada
     const livre = !this.ref;
-    criar(this.app, 'Rótulo', 'etiqueta', { ref: this.ref, p: this.a, pts: this.pts.length ? this.pts : undefined, q: e.p, tam: 0.2, conteudo: livre ? 'livre' : (this.app.opcoesRotulo?.conteudo || 'auto'), txt: livre ? 'Texto' : '' });
+    criar(this.app, 'Rótulo', 'etiqueta', { vista: this.corte || undefined, ref: this.ref, p: this.a, pts: this.pts.length ? this.pts : undefined, q: e.p, tam: 0.2, conteudo: livre ? 'livre' : (this.app.opcoesRotulo?.conteudo || 'auto'), txt: livre ? 'Texto' : '' });
     if (livre) this.app.aviso('Rótulo de texto livre: edite o texto em Informações (| quebra a linha)');
     this.ref = null; this.a = null; this.pts = []; this.app.temp([]);
   }

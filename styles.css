@@ -603,6 +603,7 @@ body.modo-prancha .caixa, body.modo-prancha .abas-vistas .aba-vista:not(.ativa) 
 .ini-lista { padding-left: 18px; line-height: 1.7; color: var(--texto); max-width: 620px; }
 svg .f { fill: currentColor; stroke: none; }
 .rot-anot { position: absolute; white-space: nowrap; color: #1d1d1f; font-weight: 500; line-height: 1; transform-origin: 50% 100%; text-shadow: 0 0 3px #fff, 0 0 3px #fff; pointer-events: none; }
+.rot-marca { position: absolute; white-space: nowrap; color: #1b1a1a; font-weight: 600; line-height: 1; transform: translate(-50%,-100%); pointer-events: none; }
 .rot-anot.esq { transform-origin: 0 100%; }
 .rot-anot.sel { color: #3d6b00; }
 .tipos-abas { grid-template-columns: repeat(6, 1fr); margin: 4px 0 8px; }
@@ -811,6 +812,7 @@ textarea.memorial { width: 100%; min-height: 200px; font: 12px/1.5 ui-monospace,
 
 /* trava de eixo (setas, como no SketchUp) */
 .trava-eixo { position: fixed; left: 50%; bottom: 52px; transform: translateX(-50%); z-index: 19; padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.18); pointer-events: none; }
+.plano-desenho { position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%); z-index: 19; padding: 6px 14px; border-radius: 999px; font: 600 12px/1.2 inherit; color: #1f5ae6; background: #eef3ff; border: 1px solid #1f5ae6; cursor: pointer; }
 .trava-eixo.eixo-x { background: #d9342b; } .trava-eixo.eixo-y { background: #2a9a3a; } .trava-eixo.eixo-z { background: #1f5ae6; }
 
 .abre-linha { display: flex; align-items: center; gap: 8px; }
@@ -858,3 +860,18 @@ text.ed-cota { stroke: none; }
 .lista-det > div { display: grid; grid-template-columns: 50px 1fr auto auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(0,0,0,.06); }
 .lista-det small { grid-column: 2; color: #7a7a70; }
 [hidden] { display: none !important; }
+
+/* 0.14: grupos de nós (molduras com nome) */
+.nos-grupo { position: absolute; border-radius: 14px; background: color-mix(in srgb, var(--gcor) 14%, transparent); border: 1.5px solid color-mix(in srgb, var(--gcor) 70%, #1b1a1a); z-index: 0; pointer-events: none; }
+.nos-grupo-cab { pointer-events: auto; display: flex; align-items: center; gap: 4px; height: 26px; padding: 0 6px 0 10px; cursor: grab; border-radius: 12px 12px 0 0; background: color-mix(in srgb, var(--gcor) 45%, #fff); }
+.nos-grupo-cab input { border: 0; background: transparent; font: 600 12px/1 inherit; text-transform: uppercase; width: 100%; color: #1b1a1a; }
+.nos-grupo-cab button { border: 0; background: transparent; cursor: pointer; font-size: 15px; color: #313329; }
+.no { z-index: 1; }
+.no.multi { box-shadow: 0 0 0 2px #0a84ff, 0 6px 18px rgba(0,0,0,.12); }
+/* barra dos nós com mais botões: encolhe nome e exemplo antes de cortar os botões */
+.nos-nome { width: auto; flex: 0 1 200px; min-width: 110px; }
+.nos-ex select { max-width: 170px; min-width: 90px; }
+.nos-topo { overflow: hidden; }
+.nos-topo { gap: 7px; }
+.nos-topo .botao { padding-left: 9px; padding-right: 9px; }
+.nos-nome { min-width: 90px; }

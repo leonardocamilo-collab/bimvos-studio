@@ -103,7 +103,7 @@ export function desenhoAnotacao(modelo, geos, e) {
   if (e.kind === 'etiqueta') {
     // rótulo (ArchiCAD): linha de chamada com quebras, ponta (seta, ponto, traço ou nada), texto de uma ou mais linhas,
     // que lê o elemento pelo modelo de conteúdo (tipo, composição da parede, material, área…) e se atualiza sozinho
-    const el = e.ref ? modelo.el(e.ref) : null, a = (el && pontoDoElemento(modelo, geos, el)) || e.p, q = e.q || v2.add(a, [1.2, 0.8]);
+    const el = e.ref ? modelo.el(e.ref) : null, a = (el && !e.vista && pontoDoElemento(modelo, geos, el)) || e.p, /* no corte, a ponta fica onde se clicou */ q = e.q || v2.add(a, [1.2, 0.8]);
     const linhas = linhasRotulo(modelo, geos, el, e), tm = e.tam || 0.2, lh = tm * 1.45;
     const L = Math.max(0.6, ...linhas.map((t) => t.length * tm * 0.55)), dir = q[0] >= a[0] ? 1 : -1;
     const cam = [a, ...(e.pts || []), q];

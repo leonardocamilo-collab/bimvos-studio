@@ -11,6 +11,8 @@ import { pontoRotulo } from './ambientes.js';
 import { desenhoGrelha } from './grelha.js';
 import { resolverCota, desenhoCota } from './vistas.js';
 import { desenhoAnotacao } from './anotacoes.js';
+import { marcasDaVista } from './marcasDetalhe.js';
+import { fundoDetalhe, caixaDetalhe, todosItens } from './detalhes.js';
 import { corteVetorial } from './corteVetorial.js';
 import { linhasTrama, materialPorNome, representacao, sobreposicao, paredesExternas } from './atributos.js';
 import { v2 } from './math.js';
@@ -82,11 +84,11 @@ export class DXF {
   preencher(L, pol, aci = null) { for (const [i, j, k] of earcut2d(pol)) this.solido(L, pol[i], pol[j], pol[k], aci); }
   tramar(L, pol, trama, k = 20) { if (!trama || trama.tipo === 'vazio') return; if (trama.tipo === 'cheio') { this.preencher(L, pol); return; } for (const [a, b] of linhasTrama(pol, trama, k)) this.linha(L, a, b); }
   // cota alinhada: DIMENSION (tipo 1) + bloco anônimo *Dn com o desenho (linha, chamadas, traços e texto)
-  cota(L, pa, pb, off, tamTexto = 0.18) {
-    const dc = desenhoCota(pa, pb, off); if (!dc) return;
+  cota(L, pa, pb, off, tamTexto = 0.18, { k = 1, emCm = false } = {}) {
+    const dc = desenhoCota(pa, pb, off, k); if (!dc) return;
     const nome = `*D${++this.nDim}`, antes = this.alvo; this.alvo = [];
     for (const [p, q] of dc.segs) this.linha(L, p, q);
-    const valor = dc.valor.toFixed(2).replace('.', ',');
+    const cm = dc.valor * 100, valor = emCm ? (cm < 10 ? cm.toFixed(1).replace('.', ',') : String(Math.round(cm))) : dc.valor.toFixed(2).replace('.', ',');
     this.texto(L, dc.texto, tamTexto, valor, (dc.ang * 180) / Math.PI, 1);
     this.blocos.push({ nome, ents: this.alvo, anonimo: true }); this.alvo = antes;
     const u = v2.norm(v2.sub(pb, pa)), n = v2.perp(u), def = this.P(v2.add(pb, v2.mul(n, off))), mid = this.P(dc.texto), A = this.P(pa), B = this.P(pb);
@@ -226,11 +228,12 @@ function desenharPlanta(dx, modelo, geos, nivelId) {
   for (const e of modelo.elementos) if (e.cls === 'dim' && e.level === nivel.id && modelo.visivel(e)) { const [pa, pb] = resolverCota(modelo, e); dx.cota(Lc, pa, pb, e.off); }
   const Lt = dx.camada('texto');
   for (const e of modelo.elementos) {
-    if (e.cls !== 'anot' || e.level !== nivel.id || !modelo.visivel(e)) continue;
+    if (e.cls !== 'anot' || e.level !== nivel.id || e.vista || !modelo.visivel(e)) continue;
     const da = desenhoAnotacao(modelo, geos, e);
     for (const [p, q] of da.segs) dx.linha(Lt, p, q);
     for (const t of da.textos) dx.texto(Lt, t.p, t.tam || 0.22, t.txt, ((t.ang || 0) * 180) / Math.PI, t.alinha === 'esquerda' ? 0 : t.alinha === 'direita' ? 2 : 1);
   }
+  for (const mk of marcasDaVista(modelo, 'planta', nivel.id)) { const L = dx.camada('simbolo'); for (const [p, q] of mk.segs) dx.linha(L, p, q); for (const t of mk.textos) dx.texto(L, t.p, t.tam, t.txt, 0, 1); }
   for (const gr of modelo.elementos.filter((x) => x.cls === 'grid' && modelo.visivel(x))) {
     const dg = desenhoGrelha(gr), L = dx.camada('grid', gr, modelo);
     for (const [a, b] of dg.tracos) dx.linha(L, a, b);
@@ -256,6 +259,13 @@ function desenharCorte(dx, modelo, geos, sec, caixa) {
       dx.poli(dx.camada(cls, e, modelo), pts);
     }
   }
+  for (const e of modelo.elementos) {
+    if (e.cls !== 'anot' || e.vista !== sec.id || !modelo.visivel(e)) continue;
+    const da = desenhoAnotacao(modelo, geos, e), Lt = dx.camada('texto');
+    for (const [p, q] of da.segs) dx.linha(Lt, P(p), P(q));
+    for (const t of da.textos) dx.texto(Lt, P(t.p), t.tam || 0.22, t.txt, ((t.ang || 0) * 180) / Math.PI, t.alinha === 'esquerda' ? 0 : t.alinha === 'direita' ? 2 : 1);
+  }
+  for (const mk of marcasDaVista(modelo, 'corte', sec.id)) { const L = dx.camada('simbolo'); for (const [p, q] of mk.segs) dx.linha(L, P(p), P(q)); for (const t of mk.textos) dx.texto(L, P(t.p), t.tam, t.txt, 0, 1); }
   const Ln = dx.camada('nivel'), w = Q.s1 - Q.s0;
   for (const n of V.niveis) { if (n.cota < Q.z0 || n.cota > Q.z1) continue; dx.linha(Ln, [0, n.cota], [w + 1, n.cota]); dx.texto(Ln, [w + 1.2, n.cota + 0.05], 0.18, `${n.nome.toUpperCase()} ${n.cota >= 0 ? '+' : ''}${n.cota.toFixed(2).replace('.', ',')}`); }
   return { w: w + 4, h: Q.z1 - Q.z0, z0: Q.z0, linhas: V.linhas.length, cortes: V.cortes.length };
@@ -282,6 +292,40 @@ export function exportarDXF(modelo, geos, { niveis = [], secoes = [], caixa = nu
   }
   const texto = dx.montar();
   return { texto, desenhos, camadas: [...dx.camadas.keys()], blocos: dx.blocos.filter((b) => !b.anonimo).length, cotas: dx.nDim, entidades: (texto.match(/\n0\n(LINE|POLYLINE|TEXT|SOLID|INSERT|DIMENSION)\n/g) || []).length };
+}
+
+// ---------- um detalhe construtivo (em metros, 1:1; as cotas em centímetros) ----------
+export function exportarDetalheDXF(modelo, geos, det, secoes = []) {
+  const R = representacao(modelo), dx = new DXF().usarCanetas(R.canetas.papeis), esc = det.escala || 10, kc = esc / 50;
+  const fundo = fundoDetalhe(modelo, geos, det, secoes), cx = caixaDetalhe(det, fundo);
+  dx.dx = [-cx[0][0], -cx[0][1]];
+  const Lv = dx.camada('vista'), Lc = dx.camada('wall'), Lp = dx.camada('wall', null, null, '-POCHE');
+  for (const [a, b] of fundo.linhas) dx.linha(Lv, a, b);
+  for (const k of fundo.cortes) { dx.preencher(Lp, k.pts); dx.poli(Lc, k.pts); }
+  const camadaItem = (it) => dx.camada('det-' + (it.caneta || 'media'), null, null, it.tracejado === 'tracejada' ? '-TRAC' : it.tracejado === 'traco-ponto' ? '-EIXO' : '');
+  // tipo de linha das camadas tracejadas
+  const Lt = dx.camada('texto'), Lq = dx.camada('cota');
+  let nTxt = 0, nCota = 0;
+  for (const it of todosItens(det)) {
+    const L = camadaItem(it);
+    if (L.endsWith('-TRAC')) dx.camadas.set(L, [dx.camadas.get(L)[0], 'TRACEJADA']); else if (L.endsWith('-EIXO')) dx.camadas.set(L, [dx.camadas.get(L)[0], 'TRACOPONTO']);
+    if (it.t === 'linha') dx.linha(L, it.a, it.b);
+    else if (it.t === 'poli' && it.pts?.length > 1) {
+      if (it.fechada && it.fundo && /^#?(1b1a1a|000000|000)$/i.test(it.fundo)) dx.preencher(L, it.pts);
+      else if (it.fechada && it.trama) dx.tramar(dx.camada('det-trama', null, null, '-TRAMA'), it.pts, R.trama(it.trama), 1000 / esc);
+      dx.poli(L, it.pts, !!it.fechada);
+    } else if (it.t === 'texto') { dx.texto(Lt, it.p, it.tam || 0.02, it.txt || '', ((it.ang || 0) * 180) / Math.PI, it.alinha === 'centro' ? 1 : it.alinha === 'direita' ? 2 : 0); nTxt++; }
+    else if (it.t === 'rotulo') {
+      const pts = [it.a, ...(it.pts || []), it.q], dir = it.q[0] >= it.a[0] ? 1 : -1, tam = it.tam || 0.02, linhas = String(it.txt || '').split('|'), L2 = Math.max(...linhas.map((s) => s.length)) * tam * 0.55;
+      dx.poli(Lt, pts, false); dx.linha(Lt, it.q, [it.q[0] + dir * L2, it.q[1]]);
+      const d0 = v2.norm(v2.sub(pts[1], it.a)), n0 = v2.perp(d0), s = tam * 0.5;
+      dx.solido(Lt, it.a, v2.add(it.a, v2.add(v2.mul(d0, s * 1.6), v2.mul(n0, s * 0.5))), v2.add(it.a, v2.add(v2.mul(d0, s * 1.6), v2.mul(n0, -s * 0.5))));
+      linhas.forEach((s2, i) => dx.texto(Lt, [it.q[0] + dir * 0.004, it.q[1] + tam * 0.4 + (linhas.length - 1 - i) * tam * 1.45], tam, s2, 0, dir > 0 ? 0 : 2)); nTxt++;
+    } else if (it.t === 'cota') { dx.cota(Lq, it.a, it.b, it.off ?? 0.05 * kc * 5, it.tam || 0.1 * kc, { k: kc, emCm: true }); nCota++; }
+  }
+  dx.texto(dx.camada('titulo'), [0, -0.05 * kc * 4], 0.06 * kc * 2, `${det.numero || ''} ${det.nome || 'DETALHE'} · 1:${esc}`.toUpperCase());
+  const texto = dx.montar();
+  return { texto, camadas: [...dx.camadas.keys()], cotas: nCota, textos: nTxt, entidades: (texto.match(/\n0\n(LINE|POLYLINE|TEXT|SOLID|INSERT|DIMENSION)\n/g) || []).length };
 }
 
 // compatível com a 0.10: só a planta de um pavimento

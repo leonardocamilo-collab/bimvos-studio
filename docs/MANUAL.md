@@ -577,6 +577,29 @@ Em Informações: **Conteúdo** (automático, tipo, **composição da parede** �
 - À direita, as propriedades: caneta (fina 0,13 a extra 0,70), tipo de linha (tracejada para impermeabilização e oculto, traço-ponto para eixo), trama e fundo das regiões.
 - **Pôr na prancha** (ou Pranchas → Pôr uma vista → Detalhe) e **PDF** do detalhe sozinho. Documentação → Detalhes construtivos lista, abre e apaga.
 
+## 20. MARCAS DE DETALHE E DETALHE EM DXF (0.14)
+
+- Um detalhe que sai da planta ou de um corte, com recorte (F no editor), ganha a **marca** nessa vista: o recorte tracejado, a linha e a bolha com o **número** do detalhe e a **prancha** onde ele foi posto ("—" antes de pôr numa prancha).
+- **Duplo clique** na bolha (ou na borda do recorte) abre o detalhe.
+- No editor do detalhe, sem nada selecionado: **Marca** (mostrar ou ocultar) e **Bolha** (acima ou abaixo, à direita ou à esquerda).
+- **DXF** (botão no editor): o detalhe em metros, 1:1, com uma camada por caneta, as tracejadas em camada própria, tramas, textos, rótulos e cotas em centímetros. Abre no AutoCAD, no BricsCAD e no próprio ArchiCAD.
+
+## 21. PLANO DE DESENHO E BASE (0.14)
+
+- Numa ferramenta de desenho (Parede, Laje, Forma, Pilar, Viga, Objeto, Siga-me…), no **3D**, aperte **↑**: o plano de desenho sobe pelo eixo azul a partir do último ponto. Clique na altura ou digite (por exemplo 3, Enter). Um aviso azul embaixo mostra "Plano de desenho a +3,00 m"; tudo o que você desenhar nasce nessa altura. Clique no aviso para voltar ao nível.
+- **Paredes e pilares sobem e descem**: Mover com ↑ (eixo azul) ou Informações → **Base sobre o nível**. A altura da peça continua a mesma; o IFC acompanha.
+
+## 22. NURBS, LOFT E GRUPOS NOS NÓS (0.14)
+
+- Categoria **NURBS**: **Curva NURBS** (pontos de controle → curva suave), **Copiar curva** (cópias que sobem, andam, giram e diminuem) e **Loft** (a superfície entre duas ou mais curvas; "passa pelas curvas" ou "suave").
+- O loft tem espessura e material, alimenta o **Dividir superfície** (brises e painéis na casca) e, ao **Assar**, vira uma superfície NURBS do modelo (vai para o IFC).
+- Exemplos: **Torre torcida** (círculos que sobem, giram e diminuem) e **Cobertura em casca**.
+- **Grupos**: Shift + clique nos nós, **Agrupar**. A moldura tem nome (clique para mudar) e cor; arrastar o título move o grupo; × desfaz.
+
+## 23. RÓTULOS E TEXTOS NO CORTE (0.14)
+
+Com um corte aberto, as ferramentas **Etiqueta** e **Texto** desenham no corte. O rótulo lê o elemento clicado (composição da parede, material, tipo) e a ponta fica no ponto clicado. Vão para o PDF e o DXF do corte e não aparecem na planta.
+
 ## LICENÇAS EDUCACIONAIS
 
 Ajuda → Licenças educacionais.

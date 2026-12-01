@@ -2,6 +2,17 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.14.0 · 01/12/2026 · Marcas de detalhe, detalhe em DXF, plano de desenho no eixo azul, NURBS e loft nos nós, rótulos no corte
+
+- **Marca de detalhe** (`js/marcasDetalhe.js`): na planta ou no corte de onde o detalhe saiu, o recorte tracejado de cantos arredondados, a linha e a bolha com o número do detalhe em cima e a prancha onde ele está embaixo ("—" enquanto não está numa prancha). Aparece na tela, no PDF (planta e corte vetorial) e no DXF. Duplo clique na bolha ou na borda abre o detalhe. No editor (nada selecionado): mostrar ou ocultar a marca e o lado da bolha. A marca precisa do recorte (F).
+- **Detalhe em DXF** (botão DXF no editor): em metros, 1:1, com o fundo do modelo (vista e cortado com poché), uma camada por caneta (A-DET-FINA, -MEDIA, -GROSSA, -EXTRA), as tracejadas e traço-ponto em camadas próprias com o tipo de linha, tramas, textos, rótulos com seta e cotas DIMENSION em centímetros, e o título com a escala. `DXF.cota` aceita a escala dos traços e o valor em cm.
+- **Plano de desenho no eixo azul** (como subir uma aresta no SketchUp e continuar lá em cima): numa ferramenta de desenho (Parede, Laje, Forma, Pilar, Viga, Objeto, Siga-me, NURBS, Cobertura, Plataforma), no 3D, ↑ sobe o plano a partir do último ponto: clique na altura ou digite. O aviso azul embaixo mostra o plano; clique nele para voltar ao nível. O que essas ferramentas criam nasce na altura (base da parede e do pilar, topo da laje, z da forma e do objeto).
+- **Base de paredes e pilares** (`base`, Informações → Base sobre o nível): Mover na vertical sobe e desce paredes e pilares também. A malha, os vãos e os relevos acompanham; no IFC, o posicionamento local da parede e do pilar sobe junto.
+- **Nós NURBS** (nova categoria): Curva NURBS (B-spline pelos pontos de controle, grau e amostras), Copiar curva (subir, andar, girar e escalar por cópia) e **Loft** (superfície entre curvas: passando pelas curvas ou suave, com espessura e material). O loft devolve também a superfície para o Dividir superfície e **assa como elemento NURBS** com a rede de controle 3D (`controle`, `grauU` em `nurbs.js`). Exemplos: Torre torcida e Cobertura em casca.
+- **Grupos de nós** (como o Grupo do Grasshopper): Shift + clique escolhe vários nós, Agrupar faz a moldura colorida com nome; arrastar o título move o grupo; × desfaz.
+- **Rótulos e textos no corte:** com o corte aberto, as ferramentas Etiqueta e Texto desenham no plano do corte (`vista` na anotação); a ponta fica onde se clicou. Vão para o PDF e o DXF do corte e não aparecem na planta; a Seta seleciona.
+- Teste novo `test/v014.test.js` (25); o da 0.13 passa a esperar a parede subindo também.
+
 ## 0.13.0 · 01/12/2026 · Eixos e travas, esquadrias que abrem, programação visual, rótulos e detalhes construtivos
 
 - **Eixos X, Y, Z e travas (SketchUp):** setas travam o eixo (→ vermelho X, ← verde Y, ↑ azul Z, ↓ solta), com o aviso colorido embaixo e a reta do eixo inteira na tela; Shift segura o eixo inferido. O eixo azul é inferido sozinho (perto da vertical da base) no Mover/Copiar e no Medir: sobe e desce objetos, massas, lajes, vigas, coberturas, plataformas, perfis e NURBS (`moverVertical`); paredes, pilares e ambientes continuam presos ao nível. A origem mostra o eixo azul no 3D.

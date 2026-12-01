@@ -407,6 +407,24 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 4. E: um rótulo com três linhas (use |). D: cote a espessura da parede e da laje.
 5. Pôr na prancha; publique o PDF. Em planta, ponha um rótulo de composição numa parede externa.
 
+## EXERCÍCIO 39 · MARCA E DXF DO DETALHE (10 min)
+
+1. Abra o detalhe do exercício 38 e confira o recorte (F). Ponha o detalhe numa prancha.
+2. Abra o Corte AA: a bolha mostra D01 e o número da prancha. Dê duplo clique nela.
+3. No editor, DXF: abra o arquivo no seu CAD e confira as camadas por caneta e as cotas em centímetros.
+
+## EXERCÍCIO 40 · PLATIBANDA NO PLANO DE CIMA (10 min)
+
+1. No 3D, ferramenta Parede, aponte para um canto da casa e aperte ↑. Digite 3, Enter: o plano de desenho fica a +3,00 m.
+2. Desenhe as paredes da platibanda em volta da laje (altura 0,9). Clique no aviso azul para voltar ao nível.
+3. Selecione um pilar, M, ↑, 0,5: ele sobe meio metro. Confira a Base em Informações e exporte o IFC.
+
+## EXERCÍCIO 41 · TORRE TORCIDA E RÓTULO NO CORTE (20 min)
+
+1. Nós paramétricos → Exemplo: Torre torcida. Mude o giro por cópia para 20 e as cópias para 10. Assar no modelo.
+2. Shift + clique em Ponto e Pontos em círculo, Agrupar, e chame o grupo de BASE.
+3. Abra o Corte AA, ferramenta Etiqueta: clique numa parede cortada e ao lado. Em Informações, conteúdo Composição. Publique o PDF do corte.
+
 ---
 
 ### Próximos exercícios (com as próximas versões)

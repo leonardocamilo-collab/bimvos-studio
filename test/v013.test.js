@@ -23,7 +23,7 @@ const caixa = (P) => { const mn = [Infinity, Infinity, Infinity], mx = [-Infinit
 { const m = new Modelo(novoDocumento()); let o, w, s;
   m.operar('a', (d) => { o = m.criarObjeto(d, d.objectTypes[0].id, [1, 1]); w = m.criarParede(d, [0, 0], [3, 0]); s = m.criarLaje(d, [[0, 0], [2, 0], [2, 2], [0, 2]]); });
   let n; m.operar('v', (d) => { n = moverVertical(d, [o, w, s], 0.75); });
-  ok(n === 2 && perto(m.el(o).z, 0.75) && perto(m.el(s).offset, 0.75), 'eixo azul: objeto e laje sobem 75 cm; a parede fica no nível'); }
+  ok(n === 3 && perto(m.el(o).z, 0.75) && perto(m.el(s).offset, 0.75) && perto(m.el(w).base, 0.75), 'eixo azul: objeto, laje e parede (base) sobem 75 cm'); }
 
 // ---------- esquadrias que abrem ----------
 const m = new Modelo(novoDocumento());

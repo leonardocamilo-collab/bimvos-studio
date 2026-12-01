@@ -3,6 +3,7 @@
 // e os nós BIM, que mostram a prévia viva e, ao "assar", viram elementos de verdade (pilares, paredes, lajes,
 // objetos, massas) — que continuam ligados ao nó: assar de novo substitui os anteriores.
 import { MalhaBuilder } from './geom.js';
+import { nos as nosNurbs, base as baseNurbs, ponto as pontoNurbs } from './nurbs.js';
 
 const V = (x, k) => (Array.isArray(x) ? (x.length ? x[k % x.length] : 0) : x);
 const tam = (...xs) => Math.max(1, ...xs.map((x) => (Array.isArray(x) ? x.length : 1)));
@@ -37,6 +38,59 @@ function prisma(mb, pts, z0, z1) {
   for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; mb.poly([[p[0], p[1], lo], [q[0], q[1], lo], [q[0], q[1], hi], [p[0], p[1], hi]]); }
 }
 const ret = (c, w, d, rot = 0) => { const a = (rot * Math.PI) / 180, co = Math.cos(a), si = Math.sin(a); return [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([x, y]) => [c[0] + x * co - y * si, c[1] + x * si + y * co]); };
+
+// ---------- NURBS e loft ----------
+// curva B-spline (vetor de nós uniforme fixado nas pontas) pelos pontos de controle, amostrada em n pontos
+export function curvaBspline(C, grau = 3, n = 40) {
+  if (!ehPontos(C) || C.length < 2) return [];
+  const p = Math.max(1, Math.min(grau, C.length - 1)), k = nosNurbs(C.length, p), out = [];
+  for (let s = 0; s <= n; s++) {
+    const u = s / n; let x = 0, y = 0, z = 0, w = 0;
+    for (let i = 0; i < C.length; i++) { const b = baseNurbs(i, p, u, k); if (!b) continue; x += b * C[i][0]; y += b * C[i][1]; z += b * C[i][2]; w += b; }
+    out.push([x / w, y / w, z / w]);
+  }
+  return out;
+}
+// reamostra uma curva em m pontos igualmente espaçados (pelo comprimento)
+export function reamostrar(c, m) {
+  const P = c.fechada ? [...c.pts, c.pts[0]] : c.pts, L = [0];
+  for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]));
+  const tot = L[L.length - 1] || 1, out = [];
+  for (let k = 0; k < m; k++) {
+    const s = (tot * k) / (m - 1); let i = 1; while (i < L.length - 1 && L[i] < s) i++;
+    const f = (s - L[i - 1]) / ((L[i] - L[i - 1]) || 1), a = P[i - 1], b = P[i];
+    out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]);
+  }
+  return out;
+}
+// loft: rede de controle com uma fileira por curva; "reto" passa pelas curvas (grau 1 entre elas), "suave" é NURBS
+export function redeLoft(cs, m = 16) { return cs.map((c) => reamostrar(c, m)); }
+export function malhaLoft(rede, suave, res = 24, esp = 0) {
+  const nu = rede.length, nv = rede[0].length, gu = suave ? Math.min(3, nu - 1) : 1, gv = Math.min(3, nv - 1);
+  const S = (u, v) => pontoNurbs(rede, null, gu, gv, Math.min(1, Math.max(0, u)), Math.min(1, Math.max(0, v)));
+  const NU = Math.max(nu - 1, Math.round(res * (nu - 1) / Math.max(1, nu - 1))) * (suave ? 1 : Math.max(1, Math.round(res / (nu - 1) / 2))), NV = res;
+  const top = [];
+  for (let i = 0; i <= NU; i++) { top.push([]); for (let j = 0; j <= NV; j++) top[i].push(S(i / NU, j / NV)); }
+  const mb = new MalhaBuilder(); let area = 0;
+  const nrm = (a, b, c) => { const x = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], y = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; return [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; };
+  // normal média por vértice (para dar espessura)
+  const N = top.map((lin, i) => lin.map((q, j) => { const a = top[Math.min(NU, i + 1)][j], b = top[Math.max(0, i - 1)][j], c = top[i][Math.min(NV, j + 1)], d = top[i][Math.max(0, j - 1)];
+    const n = nrm(q, [q[0] + a[0] - b[0], q[1] + a[1] - b[1], q[2] + a[2] - b[2]], [q[0] + c[0] - d[0], q[1] + c[1] - d[1], q[2] + c[2] - d[2]]), l = Math.hypot(...n) || 1; return n.map((x) => x / l); }));
+  const bot = esp > 0 ? top.map((lin, i) => lin.map((q, j) => [q[0] - N[i][j][0] * esp, q[1] - N[i][j][1] * esp, q[2] - N[i][j][2] * esp])) : null;
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+    const a = top[i][j], b = top[i + 1][j], c = top[i + 1][j + 1], d = top[i][j + 1];
+    mb.poly([a, b, c]); mb.poly([a, c, d]); area += Math.hypot(...nrm(a, b, c)) / 2 + Math.hypot(...nrm(a, c, d)) / 2;
+    if (bot) { const A = bot[i][j], B = bot[i + 1][j], C = bot[i + 1][j + 1], D = bot[i][j + 1]; mb.poly([A, C, B]); mb.poly([A, D, C]); }
+    else { mb.poly([a, c, b]); mb.poly([a, d, c]); } // sem espessura: as duas faces
+  }
+  if (bot) { // bordas
+    const borda = (P, Q) => { for (let k = 0; k + 1 < P.length; k++) mb.poly([P[k], P[k + 1], Q[k + 1], Q[k]]); };
+    borda(top[0], bot[0]); borda([...bot[NU]], [...top[NU]]);
+    borda(bot.map((l) => l[0]), top.map((l) => l[0])); borda(top.map((l) => l[NV]), bot.map((l) => l[NV]));
+  }
+  return { mb, area };
+}
+
 const saidaBIM = (mb, bim, tipo, material) => ({ g: { malha: mb, n: bim.length, tipo, material, bim } });
 const opDoc = (col) => ({ doc: col }); // o editor preenche as opções com os tipos do projeto
 
@@ -103,6 +157,23 @@ export const NOS_MAIS = {
   retangulos: { nome: 'Retângulos em pontos', cat: 'Geometria', entradas: [['p', 'pontos'], ['w', 'largura'], ['d', 'profund.'], ['r', 'giro']], saidas: [['c', 'curvas']], params: [['w', 'Largura', 'num', 4], ['d', 'Profundidade', 'num', 4], ['r', 'Giro (graus)', 'num', 0]],
     calc: (e, p) => ({ c: (e.p || []).map((q, i) => ({ pts: ret(q, num(V(e.w ?? num(p.w), i)), num(V(e.d ?? num(p.d), i)), num(V(e.r ?? num(p.r), i))).map((x) => [x[0], x[1], q[2]]), fechada: true })) }) },
 
+
+  // ---------- NURBS ----------
+  curvaNurbs: { nome: 'Curva NURBS', cat: 'NURBS', entradas: [['p', 'pontos de controle']], saidas: [['c', 'curva'], ['p', 'pontos']], params: [['grau', 'Grau', 'num', 3], ['n', 'Amostras', 'num', 40]],
+    calc: (e, p) => { const pts = curvaBspline(e.p, Math.round(num(p.grau, 3)), Math.max(4, Math.min(400, Math.round(num(p.n, 40))))); return { c: pts.length ? { pts, fechada: false } : null, p: pts }; } },
+  curvaAltura: { nome: 'Copiar curva (subir, girar, escalar)', cat: 'NURBS', entradas: [['c', 'curva(s)'], ['dz', 'subir']], saidas: [['c', 'curvas']], params: [['dz', 'Subir por cópia (m)', 'num', 3], ['dx', 'Andar x por cópia', 'num', 0], ['dy', 'Andar y por cópia', 'num', 0], ['n', 'Cópias', 'num', 1], ['esc', 'Escala por cópia', 'num', 1], ['giro', 'Giro por cópia (graus)', 'num', 0]],
+    calc: (e, p) => { const base = curvas(e.c), out = [], n = Math.max(1, Math.min(100, Math.round(num(p.n, 1))));
+      for (const c of base) { const cx = c.pts.reduce((s2, q) => [s2[0] + q[0] / c.pts.length, s2[1] + q[1] / c.pts.length], [0, 0]); out.push(c);
+        for (let k = 1; k <= n; k++) { const dz = num(V(e.dz ?? num(p.dz), k - 1)) * k, sc = num(p.esc, 1) ** k, a = (num(p.giro) * k * Math.PI) / 180, co = Math.cos(a), si = Math.sin(a);
+          out.push({ pts: c.pts.map((q) => { const x = (q[0] - cx[0]) * sc, y = (q[1] - cx[1]) * sc; return [cx[0] + x * co - y * si + num(p.dx) * k, cx[1] + x * si + y * co + num(p.dy) * k, q[2] + dz]; }), fechada: c.fechada }); } }
+      return { c: out }; } },
+  loft: { nome: 'Loft (superfície entre curvas)', cat: 'NURBS', gera: true, bim: true, entradas: [['c', 'curvas (2 ou mais)']], saidas: [['g', 'superfície'], ['s', 'superfície (para dividir)']],
+    params: [['tipo', 'Passagem', 'sel', 'reto', [['reto', 'Passa pelas curvas'], ['suave', 'Suave (NURBS)']]], ['m', 'Pontos por curva', 'num', 16], ['res', 'Resolução', 'num', 24], ['esp', 'Espessura (m)', 'num', 0.05], ['cor', 'Material', 'sel', 'M-CON', [['M-CON', 'Concreto'], ['M-MAD', 'Madeira'], ['M-ALU', 'Alumínio'], ['M-ACO', 'Aço'], ['M-VID', 'Vidro']]]],
+    calc: (e, p, ctx) => { const cs = curvas(e.c).filter((c) => c.pts.length >= 2); if (cs.length < 2) return { g: null, s: null };
+      const rede = redeLoft(cs, Math.max(3, Math.min(60, Math.round(num(p.m, 16))))), suave = p.tipo === 'suave', { mb, area } = malhaLoft(rede, suave, Math.max(4, Math.min(80, Math.round(num(p.res, 24)))), Math.max(0, num(p.esp, 0.05)));
+      const nivel = ctx?.nivel, s = { cls: 'nurbs', controle: rede, grauU: suave ? 3 : 1, level: nivel };
+      return { g: { malha: mb, n: 1, tipo: 'superfícies', material: p.cor, area, bim: [{ cls: 'nurbs', controle: rede, grauU: suave ? 3 : 1, espessura: Math.max(0.005, num(p.esp, 0.05)), material: p.cor }] }, s }; } },
+
   // ---------- componentes (só geometria) ----------
   caixas: { nome: 'Caixas em pontos', cat: 'Componente', gera: true, entradas: [['p', 'pontos'], ['w', 'largura'], ['d', 'profund.'], ['h', 'altura'], ['r', 'giro']], saidas: [['g', 'geometria']],
     params: [['w', 'Largura', 'num', 0.5], ['d', 'Profundidade', 'num', 0.5], ['h', 'Altura', 'num', 1], ['r', 'Giro', 'num', 0], ['cor', 'Material', 'sel', 'M-MAD', [['M-MAD', 'Madeira'], ['M-ALU', 'Alumínio'], ['M-CON', 'Concreto'], ['M-ACO', 'Aço']]]],
@@ -132,5 +203,5 @@ export const NOS_MAIS = {
       (e.p || []).forEach((q, i) => { const rot = num(V(e.r ?? num(p.r), i)); prisma(mb, ret(q, t.w, t.d, rot), q[2], q[2] + t.h); bim.push({ cls: 'object', p: [q[0], q[1]], z: q[2], type: t.id, rot }); });
       return saidaBIM(mb, bim, 'objetos', t.material); } },
 };
-export const CATEGORIAS_MAIS = ['Matemática', 'Listas', 'BIM'];
+export const CATEGORIAS_MAIS = ['Matemática', 'Listas', 'NURBS', 'BIM'];
 void opDoc;

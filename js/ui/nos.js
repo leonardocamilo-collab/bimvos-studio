@@ -7,14 +7,14 @@ import { fmt } from '../math.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const COR = { Entrada: '#0a84ff', 'Matemática': '#ff9f0a', Listas: '#ff375f', 'Lógica': '#bf5af2', Geometria: '#30b0c7', Componente: '#8fd400', BIM: '#1b1a1a' };
+const COR = { Entrada: '#0a84ff', 'Matemática': '#ff9f0a', Listas: '#ff375f', 'Lógica': '#bf5af2', Geometria: '#30b0c7', NURBS: '#5e5ce6', Componente: '#8fd400', BIM: '#1b1a1a' };
 
 export function abrirNos(app, elId) {
   const m = app.modelo, el = m.el(elId);
   if (!el || el.cls !== 'param') return;
   const gid = el.grafo;
   const box = $('#nos');
-  const st = { pan: [0, 0], sel: null, arrasto: null, fio: null };
+  const st = { pan: [0, 0], sel: null, arrasto: null, fio: null, multi: new Set() };
   const G = () => m.doc.grafos[gid];
   const commit = (nome, fn) => m.operar(nome, (d) => fn(d.grafos[gid], d));
 
@@ -26,7 +26,7 @@ export function abrirNos(app, elId) {
       <label class="nos-ex">Exemplo <select id="nosEx"><option value="">escolha…</option>${EXEMPLOS.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select></label>
       <span class="nos-info" id="nosInfo"></span>
       <button class="botao pequeno" id="nosPrevia" title="Mostrar a prévia dos nós BIM (depois de assar, a prévia some)">Prévia BIM</button><button class="botao pequeno nos-assar" id="nosAssar" title="Os nós BIM viram pilares, paredes, lajes, objetos e massas de verdade (assar de novo substitui)">Assar no modelo</button>
-      <button class="botao pequeno" id="nosCentro">Centralizar</button><button class="botao pequeno primario" id="nosFechar">Fechar</button></div>
+      <button class="botao pequeno" id="nosAgrupar" title="Shift + clique nos nós para escolher vários; o grupo é uma moldura com nome que move junto (como o Grupo do Grasshopper)">Agrupar</button><button class="botao pequeno" id="nosCentro" title="Centralizar">Centro</button><button class="botao pequeno primario" id="nosFechar">Fechar</button></div>
     <div class="nos-corpo"><aside class="nos-paleta">${CATEGORIAS.map((c) => `<div class="nos-cat"><i style="background:${COR[c]}"></i>${c.toUpperCase()}</div>` +
       Object.entries(TIPOS).filter(([, t]) => t.cat === c).map(([k, t]) => `<button data-add="${k}">${esc(t.nome)}</button>`).join('')).join('')}</aside>
       <div class="nos-tela" id="nosTela"><svg class="nos-fios" id="nosFios"></svg><div class="nos-camada" id="nosCamada"></div></div></div>`;
@@ -56,7 +56,7 @@ export function abrirNos(app, elId) {
     camada.innerHTML = g.nos.map((no) => {
       const T = TIPOS[no.tipo], out = saidas.get(no.id) || {};
       const ligado = (ent) => g.fios.some((f) => f.para === no.id && f.ent === ent);
-      return `<div class="no${st.sel === no.id ? ' sel' : ''}${erros[no.id] ? ' erro' : ''}" data-no="${no.id}" style="left:${no.x}px;top:${no.y}px">
+      return `<div class="no${st.sel === no.id ? ' sel' : ''}${st.multi.has(no.id) ? ' multi' : ''}${erros[no.id] ? ' erro' : ''}" data-no="${no.id}" style="left:${no.x}px;top:${no.y}px">
         <div class="no-cab" style="--cor:${COR[T.cat]}"><span>${esc(T.nome)}</span><button class="no-x" title="Apagar o nó">×</button></div>
         <div class="no-portas"><div class="no-ent">${T.entradas.map(([k, r]) => `<div class="porta ent${ligado(k) ? ' ligada' : ''}" data-no="${no.id}" data-porta="${k}" title="${ligado(k) ? 'Clique para soltar o fio' : 'Entrada'}"><i></i>${esc(r)}</div>`).join('')}</div>
         <div class="no-sai">${T.saidas.map(([k, r]) => `<div class="porta sai" data-no="${no.id}" data-porta="${k}"><small>${esc(resumo(out[k]))}</small>${esc(r)}<i></i></div>`).join('')}</div></div>
@@ -66,7 +66,24 @@ export function abrirNos(app, elId) {
     const geo = app.geos.get(elId);
     $('#nosInfo').textContent = `${g.nos.length} nós · ${g.fios.length} fios · ${geo?.pecas ?? 0} peças no modelo`;
     ligar();
-    requestAnimationFrame(fios);
+    requestAnimationFrame(() => { grupos(); fios(); });
+  };
+  // grupos de nós: moldura com nome em volta dos nós (arrastar o título move o grupo; × desfaz)
+  const CORES_G = ['#bfff03', '#0a84ff', '#ff9f0a', '#bf5af2', '#30b0c7', '#ff375f'];
+  const grupos = () => {
+    camada.querySelectorAll('.nos-grupo').forEach((x) => x.remove());
+    for (const gr of G().grupos || []) {
+      const ds = gr.nos.map((id) => camada.querySelector(`.no[data-no="${id}"]`)).filter(Boolean); if (!ds.length) continue;
+      const x0 = Math.min(...ds.map((d) => d.offsetLeft)) - 14, y0 = Math.min(...ds.map((d) => d.offsetTop)) - 34, x1 = Math.max(...ds.map((d) => d.offsetLeft + d.offsetWidth)) + 14, y1 = Math.max(...ds.map((d) => d.offsetTop + d.offsetHeight)) + 14;
+      const f = document.createElement('div'); f.className = 'nos-grupo'; f.dataset.g = gr.id;
+      Object.assign(f.style, { left: x0 + 'px', top: y0 + 'px', width: x1 - x0 + 'px', height: y1 - y0 + 'px' }); f.style.setProperty('--gcor', gr.cor || '#bfff03');
+      f.innerHTML = `<div class="nos-grupo-cab"><input value="${esc(gr.nome)}" aria-label="Nome do grupo"><button title="Desfazer o grupo">×</button></div>`;
+      camada.prepend(f);
+      const cab = f.querySelector('.nos-grupo-cab');
+      cab.onmousedown = (ev) => { if (ev.target.closest('input,button')) return; ev.preventDefault(); st.arrastoG = { id: gr.id, x0: ev.clientX, y0: ev.clientY, pos: gr.nos.map((id) => { const n = G().nos.find((q) => q.id === id); return n ? [id, n.x, n.y] : null; }).filter(Boolean), moveu: false }; };
+      f.querySelector('input').onchange = (ev) => { const v = ev.target.value.trim() || 'Grupo'; commit('Nome do grupo', (g) => { g.grupos.find((x) => x.id === gr.id).nome = v; }); };
+      f.querySelector('button').onclick = () => { commit('Desfazer grupo', (g) => { g.grupos = g.grupos.filter((x) => x.id !== gr.id); }); desenhar(); };
+    }
   };
 
   const centroPorta = (no, porta, dir) => {
@@ -89,14 +106,16 @@ export function abrirNos(app, elId) {
   const ligar = () => {
     camada.querySelectorAll('.no').forEach((d) => {
       const id = d.dataset.no;
-      d.onmousedown = (ev) => { if (st.sel !== id && !ev.target.closest('input,select,.porta,button')) { st.sel = id; desenhar(); } };
+      d.onmousedown = (ev) => {
+        if (ev.shiftKey && !ev.target.closest('input,select,.porta,button')) { if (st.multi.has(id)) st.multi.delete(id); else st.multi.add(id); if (st.sel && !st.multi.has(st.sel)) st.multi.add(st.sel); st.sel = id; desenhar(); return; }
+        if (st.sel !== id && !ev.target.closest('input,select,.porta,button')) { st.sel = id; if (!st.multi.has(id)) st.multi.clear(); desenhar(); } };
       d.querySelector('.no-cab').onmousedown = (ev) => {
         if (ev.target.closest('button')) return;
         ev.preventDefault();
         const no = G().nos.find((n) => n.id === id);
         st.arrasto = { id, x0: ev.clientX, y0: ev.clientY, nx: no.x, ny: no.y, moveu: false };
       };
-      d.querySelector('.no-x').onclick = () => { commit('Apagar nó', (g) => { g.nos = g.nos.filter((n) => n.id !== id); g.fios = g.fios.filter((f) => f.de !== id && f.para !== id); }); desenhar(); };
+      d.querySelector('.no-x').onclick = () => { commit('Apagar nó', (g) => { g.nos = g.nos.filter((n) => n.id !== id); g.fios = g.fios.filter((f) => f.de !== id && f.para !== id); for (const gr of g.grupos || []) gr.nos = gr.nos.filter((x) => x !== id); g.grupos = (g.grupos || []).filter((gr) => gr.nos.length); }); desenhar(); };
       d.querySelectorAll('[data-p]').forEach((inp) => {
         const k = inp.dataset.p;
         const val = () => (inp.type === 'range' || (TIPOS[G().nos.find((n) => n.id === id).tipo].params.find((p) => p[0] === k)?.[2] === 'num') ? parseFloat(String(inp.value).replace(',', '.')) : inp.value);
@@ -133,6 +152,12 @@ export function abrirNos(app, elId) {
 
   // arrastos (nó, fio, tela)
   const mover = (ev) => {
+    if (st.arrastoG) {
+      const a = st.arrastoG, dx = ev.clientX - a.x0, dy = ev.clientY - a.y0; a.moveu = true;
+      for (const [id, x, y] of a.pos) { const no = m.doc.grafos[gid].nos.find((n) => n.id === id); no.x = x + dx; no.y = y + dy; const d = camada.querySelector(`.no[data-no="${id}"]`); if (d) { d.style.left = no.x + 'px'; d.style.top = no.y + 'px'; } }
+      const f = camada.querySelector(`.nos-grupo[data-g="${a.id}"]`); if (f) { f.style.transform = `translate(${dx}px, ${dy}px)`; }
+      fios(); return;
+    }
     if (st.arrasto) {
       const a = st.arrasto, no = m.doc.grafos[gid].nos.find((n) => n.id === a.id);
       no.x = a.nx + ev.clientX - a.x0; no.y = a.ny + ev.clientY - a.y0; a.moveu = true;
@@ -142,6 +167,12 @@ export function abrirNos(app, elId) {
     else if (st.panA) { st.pan = [st.panA.px + ev.clientX - st.panA.x, st.panA.py + ev.clientY - st.panA.y]; camada.style.transform = `translate(${st.pan[0]}px, ${st.pan[1]}px)`; fios(); }
   };
   const soltar = (ev) => {
+    if (st.arrastoG) {
+      const a = st.arrastoG; st.arrastoG = null;
+      if (a.moveu) { const fim = a.pos.map(([id]) => { const n = G().nos.find((q) => q.id === id); return [id, n.x, n.y]; }); for (const [id, x, y] of a.pos) { const n = G().nos.find((q) => q.id === id); n.x = x; n.y = y; }
+        commit('Mover grupo', (g) => { for (const [id, x, y] of fim) { const n = g.nos.find((q) => q.id === id); if (n) { n.x = x; n.y = y; } } }); desenhar(); }
+      return;
+    }
     if (st.arrasto) {
       const a = st.arrasto, no = m.doc.grafos[gid].nos.find((n) => n.id === a.id);
       if (a.moveu) { const x = no.x, y = no.y; no.x = a.nx; no.y = a.ny; commit('Mover nó', (g) => { const n = g.nos.find((q) => q.id === a.id); n.x = x; n.y = y; }); }
@@ -174,6 +205,13 @@ export function abrirNos(app, elId) {
     st.pan = [0, 0]; desenhar();
   };
   box.querySelector('.nos-nome').onchange = (ev) => { const v = ev.target.value.trim() || 'Paramétrico'; commit('Nome', (g, d) => { g.nome = v; d.elements[elId].name = v; }); };
+  $('#nosAgrupar').onclick = () => {
+    const ids = [...st.multi].filter((id) => G().nos.some((n) => n.id === id));
+    if (ids.length < 2) { app.aviso('Shift + clique em dois ou mais nós para agrupar'); return; }
+    const n = (G().grupos || []).length;
+    commit('Agrupar nós', (g) => { g.grupos ||= []; for (const gr of g.grupos) gr.nos = gr.nos.filter((x) => !ids.includes(x)); g.grupos = g.grupos.filter((gr) => gr.nos.length); g.grupos.push({ id: 'G' + Date.now().toString(36), nome: `Grupo ${n + 1}`, cor: CORES_G[n % CORES_G.length], nos: ids }); });
+    st.multi.clear(); desenhar();
+  };
   $('#nosCentro').onclick = () => { st.pan = [0, 0]; desenhar(); };
   $('#nosAssar').onclick = () => {
     let r = null;

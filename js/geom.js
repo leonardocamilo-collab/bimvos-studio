@@ -233,7 +233,7 @@ export function geometriaParede(modelo, w, junta) {
   const nv = modelo.nivel(w.level);
   const t = modelo.tipoParede(w.type).thickness;
   const H = modelo.alturaParede(w);
-  const z0 = nv.elevation;
+  const z0 = nv.elevation + (w.base || 0); // base deslocada do nível (Mover na vertical, ou Informações)
   const cm = caminho(w);
   const L = cm.L;
   if (L < 0.01) return null;
@@ -604,7 +604,7 @@ function prisma(pts, za, zb, angulo = 30) {
   return mb.finalizar(angulo);
 }
 export function geometriaPilar(modelo, c) {
-  const z0 = modelo.nivel(c.level).elevation;
+  const z0 = modelo.nivel(c.level).elevation + (c.base || 0);
   const z1 = c.height != null ? z0 + c.height : modelo.topoNivel(c.level);
   const tp = modelo.tipoPilar(c.type);
   if (tp.perfil) { const gp = geometriaPilarPerfil(c, tp, z0, z1); if (gp) return gp; }

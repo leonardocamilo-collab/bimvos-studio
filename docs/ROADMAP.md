@@ -51,3 +51,9 @@ Pendências anotadas na 0.10 (01/12/2026), com o que a pesquisa trouxe para cada
 - Rótulo nas vistas de corte (por cima da imagem/vetor) e rótulos associados às camadas no corte.
 - Nós: curvas NURBS como entrada, loft entre curvas, árvores de dados (listas de listas), clusters (nós agrupados), nós em Python/JS do usuário.
 - Mover na vertical de pilares e paredes (base deslocada do nível) e eixo travado nas ferramentas de desenho no 3D (linha guia em Z).
+
+## 11. O QUE FICOU PARA DEPOIS DA 0.14
+- Feito na 0.14: marca do detalhe, detalhe em DXF, rótulo no corte, paredes e pilares que sobem, plano de desenho no eixo azul, NURBS e loft nos nós, grupos de nós.
+- Ainda: árvores de dados (listas de listas) e clusters (grupo recolhido num nó só, com entradas e saídas), nós de script do usuário.
+- Linha guia vertical (Z) desenhada e encaixe em pontos no ar; paredes inclinadas.
+- Rótulo nas fachadas e nos detalhes lendo as camadas pelo corte; marca de detalhe na fachada.

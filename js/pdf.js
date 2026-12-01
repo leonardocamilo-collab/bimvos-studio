@@ -6,6 +6,7 @@ import { v2 } from './math.js';
 import { pontoRotulo } from './ambientes.js';
 import { resolverCota, desenhoCota, camCorte } from './vistas.js';
 import { desenhoAnotacao } from './anotacoes.js';
+import { marcasDaVista } from './marcasDetalhe.js';
 import { desenhoGrelha, R_BOLHA } from './grelha.js';
 import { TEXTO_MARCA } from './licenca.js';
 import { paraGeo, rumoDe, azimute } from './geo.js';
@@ -276,11 +277,13 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc, repr = null) {
   pena('cota'); c.push(`${rgb(R.caneta('texto').cor)} RG`);
   const anots = [];
   for (const e of modelo.elementos) {
-    if (e.cls !== 'anot' || e.level !== nivel.id || !modelo.visivel(e) || !op.anotacoes) continue;
+    if (e.cls !== 'anot' || e.level !== nivel.id || e.vista || !modelo.visivel(e) || !op.anotacoes) continue;
     const da = desenhoAnotacao(modelo, geos, e);
     for (const [p, q] of da.segs) linha(p, q);
     anots.push(da);
   }
+  // marcas dos detalhes desta planta (bolha com número e prancha)
+  if (op.anotacoes !== false) { pena('simbolo'); for (const mk of marcasDaVista(modelo, 'planta', nivel.id, 0.25 * esc / 50)) { for (const [a, b] of mk.segs) linha(a, b); anots.push(mk); } }
   pena('simbolo'); lw(R.caneta('simbolo').peso * 0.7); c.push('[3 1 0.5 1] 0 d');
   const secs = modelo.elementos.filter((e) => e.cls === 'section' && e.kind !== 'interna' && modelo.visivel(e));
   for (const e of secs) linha(e.a, e.b);
@@ -437,6 +440,19 @@ function desenharCorteVetorial(c, img, x0, y0, modelo) {
       if (s?.tracejado) c.push('[2 1] 0 d'); else if (DASH[r.tracejado]) c.push(DASH[r.tracejado]);
       poli(L, 'S'); c.push('[] 0 d');
     }
+  }
+  // rótulos e textos desenhados neste corte
+  if (img.secId && op.anotacoes !== false) for (const e of modelo.elementos) {
+    if (e.cls !== 'anot' || e.vista !== img.secId || !modelo.visivel(e)) continue;
+    const da = desenhoAnotacao(modelo, img.geos || new Map(), e); pena('cota'); c.push(`${rgb(R.caneta('texto').cor)} RG`);
+    for (const [a, b] of da.segs) c.push(`${X(a)} ${Y(a)} m ${X(b)} ${Y(b)} l S`);
+    for (const t of da.textos) { const tam = Math.max(1.6, Math.min(6, t.tam * k)), co = Math.cos(t.ang || 0), si = Math.sin(t.ang || 0), w = t.alinha === 'centro' ? String(t.txt).length * tam * 0.27 : t.alinha === 'direita' ? String(t.txt).length * tam * 0.54 : 0;
+      c.push(`0 g BT /F1 ${n2(tam * PT)} Tf ${n2(co)} ${n2(si)} ${n2(-si)} ${n2(co)} ${n2(+X(t.p) - (co * w - si * tam * 0.35) * PT)} ${n2(+Y(t.p) - (si * w + co * tam * 0.35) * PT)} Tm ${pdfTexto(t.txt)} Tj ET`); }
+  }
+  // marcas dos detalhes que saem deste corte
+  if (img.secId) for (const mk of marcasDaVista(modelo, 'corte', img.secId, 0.25 * img.escala / 50)) {
+    pena('simbolo'); for (const [a, b] of mk.segs) c.push(`${X(a)} ${Y(a)} m ${X(b)} ${Y(b)} l S`);
+    for (const t of mk.textos) { const tam = Math.max(1.6, Math.min(6, t.tam * k)), w = String(t.txt).length * tam * 0.27; c.push(`0 g BT /F2 ${n2(tam * PT)} Tf ${X([t.p[0] - w / k, 0])} ${Y([0, t.p[1]])} Td ${pdfTexto(t.txt)} Tj ET`); }
   }
   c.push('Q 0 g 0 G');
 }

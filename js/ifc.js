@@ -5,7 +5,7 @@
 import { secaoPerfil, FAMILIAS } from './perfis.js';
 import { v2 } from './math.js';
 import { area2d } from './geom.js';
-export const VERSAO = '0.13.0';
+export const VERSAO = '0.14.0';
 
 const CLASSES_IFC = {
   roof: { nome: 'Cobertura', tipo: (x) => `Cobertura ${x.kind} ${x.slope ?? 30}%` },
@@ -191,7 +191,7 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     const g = geos.get(w.id);
     if (!g) continue;
     const P = pav[w.level];
-    const lp = lugar(P.lp);
+    const lp = w.base ? lugar(P.lp, [0, 0, w.base]) : lugar(P.lp);
     const perfil = e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${poli(g.contornoBase || g.contorno)})`);
     const tipo = modelo.tipoParede(w.type);
     // corpo: a parede (com os chanfros) e, no mesmo corpo, cada saliência como mais uma extrusão (pilastra, friso, peitoril)
@@ -296,8 +296,8 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
   for (const c of modelo.elementos.filter((x) => x.cls === 'column' || x.cls === 'beam')) {
     const g = geos.get(c.id);
     if (!g) continue;
-    const P = pav[c.level], z = modelo.nivel(c.level).elevation;
-    const col = c.cls === 'column';
+    const col = c.cls === 'column', zb = col ? c.base || 0 : 0;
+    const P = pav[c.level], z = modelo.nivel(c.level).elevation + zb;
     const t = col ? modelo.tipoPilar(c.type) : modelo.tipoViga(c.type);
     let fo;
     if (g.ordem) { // coluna clássica: a malha inteira (base, fuste com caneluras e capitel)
@@ -316,7 +316,7 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     }
     naCamada(c, ultimaRep);
     const classe = col ? 'IFCCOLUMN' : 'IFCBEAM';
-    const ent = e(`${classe}(${G(c.id)},${OH},${str(c.name || t.name)},$,${str(t.name)},${lugar(P.lp)},${fo},${str(c.id)}${x3 ? '' : col ? ',.COLUMN.' : ',.BEAM.'})`);
+    const ent = e(`${classe}(${G(c.id)},${OH},${str(c.name || t.name)},$,${str(t.name)},${zb ? lugar(P.lp, [0, 0, zb]) : lugar(P.lp)},${fo},${str(c.id)}${x3 ? '' : col ? ',.COLUMN.' : ',.BEAM.'})`);
     P.itens.push(ent);
     const mt = modelo.material(t.material);
     if (mt) e(`IFCRELASSOCIATESMATERIAL(${G('mat-' + c.id)},${OH},$,$,(${ent}),${material(mt.name)})`);
