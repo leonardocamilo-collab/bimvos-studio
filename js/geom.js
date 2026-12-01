@@ -7,6 +7,7 @@ import { geometriaObjeto, geometriaMalha } from './objetos.js';
 import { dadosMalha } from './importar.js';
 import { geometriaNurbs } from './nurbs.js';
 import { geometriaVarredura, PERFIS } from './varredura.js';
+import { geometriaPlataforma, geometriaSubdivisao, geometriaLote, corteAterro } from './terreno.js';
 import { geometriaParam } from './parametrico.js';
 import { geometriaCobertura, geometriaEscada, geometriaGuardaCorpo, geometriaCortina, geometriaTerreno, geometriaClaraboia, cantosClaraboia } from './construcao.js';
 
@@ -518,11 +519,17 @@ export function construirTudo(modelo) {
   modelo.elementos.filter((e) => e.cls === 'object').forEach((o) => {
     try { const g = geometriaObjeto(modelo, o); if (g) res.set(o.id, g); } catch (e) { console.warn('objeto', o.id, e); }
   });
-  for (const [cls, fn] of [['column', geometriaPilar], ['beam', geometriaViga], ['zone', geometriaAmbiente], ['roof', geometriaCobertura], ['stair', geometriaEscada], ['railing', geometriaGuardaCorpo], ['curtain', geometriaCortina], ['terrain', geometriaTerreno], ['skylight', geometriaClaraboia], ['nurbs', geometriaNurbs], ['param', geometriaParam], ['sweep', geometriaVarredura]]) {
+  for (const [cls, fn] of [['column', geometriaPilar], ['beam', geometriaViga], ['zone', geometriaAmbiente], ['roof', geometriaCobertura], ['stair', geometriaEscada], ['railing', geometriaGuardaCorpo], ['curtain', geometriaCortina], ['pad', geometriaPlataforma], ['lote', geometriaLote], ['terrain', geometriaTerreno], ['skylight', geometriaClaraboia], ['nurbs', geometriaNurbs], ['param', geometriaParam], ['sweep', geometriaVarredura]]) {
     modelo.elementos.filter((e) => e.cls === cls).forEach((x) => {
       try { const g = fn(modelo, x); if (g) res.set(x.id, g); } catch (e) { console.warn(cls, x.id, e); }
     });
   }
+  // depois do terreno: subdivisões seguem a superfície; o proposto mede corte e aterro contra o existente
+  modelo.elementos.filter((e) => e.cls === 'subdiv').forEach((s) => { try { const g = geometriaSubdivisao(modelo, s, res.get(s.host)); if (g) res.set(s.id, g); } catch (e) { console.warn('subdiv', s.id, e); } });
+  modelo.elementos.filter((e) => e.cls === 'terrain' && e.base && res.get(e.id) && res.get(e.base)).forEach((t) => {
+    const gp = res.get(t.id), ge = res.get(t.base);
+    try { gp.terraplenagem = corteAterro(gp.pegada, ge.zEm, gp.zEm, 0.5); } catch (e) { console.warn('terraplenagem', t.id, e); }
+  });
   modelo.elementos.filter((e) => e.cls === 'mass').forEach((f) => {
     try { const g = geometriaForma(modelo, f); if (g) res.set(f.id, g); } catch (e) { console.warn('forma', f.id, e); }
   });
@@ -561,6 +568,9 @@ export function quantitativos(modelo, geos) {
     else if (e.cls === 'curtain' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'curtain', tipo: modelo.tipoCortina(e.type).name, nivel: modelo.nivel(e.level).name, area: g.area, comprimento: g.L, paineis: g.paineis }); }
     else if (e.cls === 'terrain' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'terrain', tipo: 'Terreno', nivel: modelo.nivel(e.level).name, area: g.area, volume: g.volume }); }
     else if (e.cls === 'skylight' && geos.get(e.id)) linhas.push({ id: e.id, cls: 'skylight', tipo: `Claraboia ${e.w ?? 0.9} × ${e.d ?? 0.9}`, nivel: modelo.nivel(e.level).name, area: geos.get(e.id).area, un: 1 });
+    else if (e.cls === 'pad' && geos.get(e.id)) { const g = geos.get(e.id), mv = geos.get(e.host)?.movimento?.[e.id]; linhas.push({ id: e.id, cls: 'pad', tipo: 'Plataforma', nivel: modelo.nivel(e.level).name, area: g.area, volume: g.volume, corte: mv?.corte, aterro: mv?.aterro }); }
+    else if (e.cls === 'subdiv' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'subdiv', tipo: e.name || 'Subdivisão', nivel: modelo.nivel(e.level).name, area: g.area }); }
+    else if (e.cls === 'lote' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'lote', tipo: e.name || 'Lote', nivel: modelo.nivel(e.level).name, area: g.area, comprimento: g.perimetro }); }
     else if (e.cls === 'sweep' && geos.get(e.id)) { const g = geos.get(e.id); linhas.push({ id: e.id, cls: 'sweep', tipo: PERFIS[e.kind]?.nome || 'Perfil', nivel: modelo.nivel(e.level).name, comprimento: g.L, volume: g.volume }); }
     else if (e.cls === 'nurbs' && geos.get(e.id)) linhas.push({ id: e.id, cls: 'nurbs', tipo: `Superfície ${e.forma}`, nivel: modelo.nivel(e.level).name, area: geos.get(e.id).area, volume: geos.get(e.id).volume });
     else if (e.cls === 'param' && geos.get(e.id)) linhas.push({ id: e.id, cls: 'param', tipo: e.name, nivel: modelo.nivel(e.level).name, un: geos.get(e.id).pecas });

@@ -2,7 +2,7 @@
 // paredes com camadas de material, vãos, portas e janelas, lajes, objetos (brep), pavimentos,
 // localização do terreno, norte, ponto de levantamento, camadas, propriedades e quantidades.
 
-export const VERSAO = '0.8.0';
+export const VERSAO = '0.9.0';
 
 const CLASSES_IFC = {
   roof: { nome: 'Cobertura', tipo: (x) => `Cobertura ${x.kind} ${x.slope ?? 30}%` },
@@ -12,6 +12,8 @@ const CLASSES_IFC = {
   terrain: { nome: 'Terreno', tipo: () => 'Terreno natural' },
   nurbs: { nome: 'Superfície NURBS', tipo: (x) => `NURBS ${x.forma}` },
   param: { nome: 'Fachada paramétrica', tipo: (x) => x.name || 'Paramétrico' },
+  pad: { nome: 'Plataforma', tipo: (x) => x.name || 'Plataforma' },
+  subdiv: { nome: 'Subdivisão', tipo: (x) => x.name || 'Subdivisão' },
   sweep: { nome: 'Siga-me', tipo: (x) => `Perfil ${x.kind || 'livre'} ${x.w ?? ''} x ${x.h ?? ''}` },
   skylight: { nome: 'Claraboia', tipo: (x) => `Claraboia ${x.w ?? 0.9} x ${x.d ?? 0.9}` },
 };
@@ -92,6 +94,13 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
   const norte = e(`IFCDIRECTION((${R(-Math.sin(na))},${R(Math.cos(na))}))`);
   const ctx = e(`IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,${eixoMundo},${norte})`);
   const body = e(`IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Body','Model',*,*,*,*,${ctx},$,.MODEL_VIEW.,$)`);
+  // georreferenciamento (IFC4): o ponto de levantamento vira IfcMapConversion para o SIRGAS 2000 / UTM
+  const geo = doc.project?.geo;
+  if (!x3 && geo && (geo.E0 || geo.N0)) {
+    const crs = e(`IFCPROJECTEDCRS(${str(geo.epsg ? 'EPSG:' + geo.epsg : geo.datum || 'SIRGAS 2000')},${str((geo.datum || 'SIRGAS 2000') + (geo.fuso ? ' / UTM ' + geo.fuso : ''))},${str(geo.datum || 'SIRGAS2000')},$,'UTM',${geo.fuso ? str(geo.fuso) : '$'},$)`);
+    const r = ((geo.rot || 0) * Math.PI) / 180;
+    e(`IFCMAPCONVERSION(${ctx},${crs},${R(geo.E0 || 0)},${R(geo.N0 || 0)},${R(geo.Z0 || 0)},${R(Math.cos(r))},${R(Math.sin(r))},1.)`);
+  }
   const unidades = [
     e(`IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)`), e(`IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.)`),
     e(`IFCSIUNIT(*,.VOLUMEUNIT.,$,.CUBIC_METRE.)`), e(`IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.)`)];
@@ -335,7 +344,7 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
   const noTerreno = [];
   const ENUM_COB = { quatro: '.HIP_ROOF.', duas: '.GABLE_ROOF.', uma: '.SHED_ROOF.', plana: '.FLAT_ROOF.' };
   const ENUM_ESC = { reta: '.STRAIGHT_RUN_STAIR.', L: '.QUARTER_TURN_STAIR.', U: '.HALF_TURN_STAIR.' };
-  for (const x of modelo.elementos.filter((y) => ['roof', 'stair', 'railing', 'curtain', 'terrain', 'skylight', 'nurbs', 'param', 'sweep'].includes(y.cls))) {
+  for (const x of modelo.elementos.filter((y) => ['roof', 'stair', 'railing', 'curtain', 'terrain', 'skylight', 'nurbs', 'param', 'sweep', 'pad', 'subdiv'].includes(y.cls) && !(y.cls === 'terrain' && y.mostrar === false))) {
     const g = geos.get(x.id);
     if (!g) continue;
     const terreno = x.cls === 'terrain';
@@ -355,8 +364,10 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     if (x.cls === 'param') ent = g.tipo === 'painel' ? e(`IFCPLATE(${base}${x3 ? '' : ',.CURTAIN_PANEL.'})`) : e(x3 ? `IFCBUILDINGELEMENTPROXY(${base},$)` : `IFCSHADINGDEVICE(${base},.LOUVER.)`);
     if (x.cls === 'skylight') ent = e(`IFCWINDOW(${base},${R(x.d ?? 0.9)},${R(x.w ?? 0.9)}${x3 ? '' : ',.SKYLIGHT.,.SINGLE_PANEL.,$'})`);
     if (terreno) ent = x3 ? e(`IFCBUILDINGELEMENTPROXY(${base},$)`) : e(`IFCGEOGRAPHICELEMENT(${base},.TERRAIN.)`);
+    if (x.cls === 'pad') ent = e(`IFCSLAB(${base},.BASESLAB.)`);
+    if (x.cls === 'subdiv') ent = x3 ? e(`IFCBUILDINGELEMENTPROXY(${base},$)`) : e(`IFCGEOGRAPHICELEMENT(${base},.USERDEFINED.)`);
     if (terreno) noTerreno.push(ent); else P.itens.push(ent);
-    const mid = x.cls === 'curtain' ? modelo.tipoCortina(x.type).material : x.cls === 'terrain' ? 'M-TER' : x.cls === 'railing' || x.cls === 'skylight' ? 'M-ALU' : x.cls === 'param' ? g.material : x.material;
+    const mid = x.cls === 'curtain' ? modelo.tipoCortina(x.type).material : x.cls === 'terrain' ? (x.material || 'M-TER') : x.cls === 'railing' || x.cls === 'skylight' ? 'M-ALU' : x.cls === 'param' ? g.material : x.material;
     const mt = mid && modelo.material(mid);
     if (mt) e(`IFCRELASSOCIATESMATERIAL(${G('mat-' + x.id)},${OH},$,$,(${ent}),${material(mt.name)})`);
     if (x.cls === 'roof') qtos(ent, 'Qto_RoofBaseQuantities', [['GrossArea', 'AREA', g.area], ['ProjectedArea', 'AREA', g.areaProjecao]]);

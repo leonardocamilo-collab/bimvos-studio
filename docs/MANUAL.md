@@ -215,6 +215,29 @@ Na prancha, selecione uma planta para dar a ela a sua vista do modelo, sobreposi
 
 **Propriedades e classificação**: com um elemento selecionado, Informações mostra as propriedades que valem para a classe dele e os sistemas de classificação. Para a NBR 15965, importe a tabela (CSV "código;nome" ou XML do ArchiCAD) em Gestor de atributos → Classificação. Tudo vai para o IFC.
 
+## 4b2e. MASSA E TERRENO (0.9, como no Revit)
+
+**Importar o levantamento:** Modelagem → Importar terreno. Escolha o CSV, TXT ou DXF da topografia. Confira a extensão e as cotas, o fuso UTM (Londrina: 22S) e a origem sugerida (o canto do levantamento, arredondado). Em DXF, marque as camadas com as curvas e os pontos. Crie o terreno.
+
+**Localização:** Projeto → Localização. Datum, fuso, E/N do ponto 0 ; 0 do modelo e norte verdadeiro. Se souber a coordenada de um marco, use "especificar coordenadas num ponto".
+
+**Modificar o terreno:** selecione o terreno e use, em Informações:
+- **Plataforma**: desenhe o platô; dê a cota em Informações. O corte e o aterro aparecem na plataforma e no terreno.
+- **Subdivisão**: calçada, via ou gramado sobre a superfície, com material.
+- **Criar terreno proposto**: o existente fica tracejado na planta e o proposto mostra corte, aterro e saldo contra ele.
+
+**Lote:** desenhe com a ferramenta Lote ou use Modelagem → Lote por rumos e distâncias (copie da matrícula, com os confrontantes). Selecione o lote para editar os recuos, ver os índices, abrir o **memorial descritivo** e criar o **envelope de zoneamento** (recuos + gabarito).
+
+**Massa:** desenhe uma Forma e puxe (U) até cruzar os níveis. Em Informações aparecem os **pavimentos de massa** (área por andar). Em "Modelar pela face": paredes, lajes, cobertura, pele de vidro ou o edifício inteiro.
+
+## 4b2f. GRUPOS E COMPONENTES (SketchUp)
+
+- Selecione e tecle **Ctrl+G** (grupo) ou **Ctrl+Shift+G** (componente).
+- Clicar num membro seleciona o grupo todo. **Duplo clique** entra para editar; **Esc** sai.
+- Copie um componente (C) para ter outras instâncias. Ao sair da edição de uma, todas mudam. Para separar uma, **Tornar único**.
+- **Explodir** solta os elementos. Tudo também está em Edição.
+- **Empurrar/Puxar (U)** pega o topo ou qualquer face lateral da forma.
+
 ## 4b3. DOCUMENTAÇÃO E PONTO DE VISTA: ANOTAÇÕES, ELEVAÇÃO, CÂMERA E AXONOMETRIA
 
 As anotações ficam na planta do nível (camada Cotas e cortes) e saem no PDF. Selecione com um clique sobre a linha ou o texto; Informações mostra o que dá para mudar.

@@ -4,15 +4,16 @@
 import { v2 } from './math.js';
 import { caminho } from './geom.js';
 import { r4 } from './model.js';
+import { aoMover, aoGirar } from './grupos.js';
 
 const R2 = (p) => [r4(p[0]), r4(p[1])];
 
 // aplica uma transformação de ponto a um elemento; ang (rad) para a rotação dos objetos; esp = espelhado
-function transformar(el, f, ang = 0, esp = false) {
+export function transformar(el, f, ang = 0, esp = false) {
   if (el.cls === 'wall') {
     el.a = R2(f(el.a)); el.b = R2(f(el.b));
     if (esp) el.bulge = -(el.bulge || 0);
-  } else if (el.cls === 'slab' || el.cls === 'mass' || el.cls === 'zone') el.pts = el.pts.map((p) => R2(f(p)));
+  } else if (el.cls === 'slab' || el.cls === 'mass' || el.cls === 'zone' || el.cls === 'pad' || el.cls === 'subdiv' || el.cls === 'lote') el.pts = el.pts.map((p) => R2(f(p)));
   else if (el.cls === 'beam' || el.cls === 'section') { el.a = R2(f(el.a)); el.b = R2(f(el.b)); }
   else if (el.cls === 'dim') { el.a = R2(f(el.a)); el.b = R2(f(el.b)); el.refA = null; el.refB = null; if (esp) el.off = -el.off; }
   else if (el.cls === 'column') { el.p = R2(f(el.p)); el.rot = norm360((esp ? -(el.rot || 0) : (el.rot || 0)) + (ang * 180) / Math.PI); }
@@ -37,15 +38,29 @@ function transformar(el, f, ang = 0, esp = false) {
 }
 const norm360 = (g) => Math.round((((g % 360) + 360) % 360) * 1000) / 1000;
 
-// copia os elementos (as aberturas das paredes copiadas vão junto); devolve os ids novos
+const PREFIXOS = { wall: 'PAR', slab: 'LAJ', object: 'OBJ', mesh: 'MAL', mass: 'FOR', column: 'PIL', beam: 'VIG', zone: 'AMB', section: 'COR', dim: 'COT', roof: 'COB', stair: 'ESC', railing: 'GCO', curtain: 'PCT', terrain: 'TER', anot: 'ANO', skylight: 'CLA', guia: 'GUI', grid: 'GRE', sweep: 'SIG', nurbs: 'NUR', param: 'PRM', pad: 'PLT', subdiv: 'SUB', lote: 'LOT' };
+export const prefixoDe = (el) => PREFIXOS[el.cls] || String(el.id).slice(0, 3);
+
+// copia os elementos (as aberturas das paredes copiadas vão junto); devolve os ids novos.
+// Grupos copiados viram grupos novos; componente copiado vira outra instância da mesma definição.
 export function copiar(modelo, d, ids, f = (p) => p, ang = 0, esp = false) {
-  const mapa = {};
+  const mapa = {}, mapaG = {};
   const lista = ids.map((id) => d.elements[id]).filter((e) => e && e.cls !== 'opening');
   for (const el of lista) {
-    const pref = { wall: 'PAR', slab: 'LAJ', object: 'OBJ', mesh: 'MAL', mass: 'FOR', column: 'PIL', beam: 'VIG', zone: 'AMB', section: 'COR', dim: 'COT', roof: 'COB', stair: 'ESC', railing: 'GCO', curtain: 'PCT', terrain: 'TER', anot: 'ANO', skylight: 'CLA', guia: 'GUI', grid: 'GRE', sweep: 'SIG', nurbs: 'NUR', param: 'PRM' }[el.cls];
     const novo = JSON.parse(JSON.stringify(el));
-    novo.id = modelo.novoId(pref);
+    novo.id = modelo.novoId(prefixoDe(el));
     transformar(novo, f, ang, esp);
+    if (el.grupo && d.grupos?.[el.grupo]) {
+      if (!mapaG[el.grupo]) {
+        const g = d.grupos[el.grupo], pre = g.def ? 'CMP' : 'GRP';
+        let n = Object.keys(d.grupos).length + 1; while (d.grupos[`${pre}-${n}`]) n++;
+        const ng = { ...JSON.parse(JSON.stringify(g)), id: `${pre}-${n}` };
+        if (ng.tf) { ng.tf.p = R2(f(g.tf.p)); ng.tf.rot = norm360((g.tf.rot || 0) + (ang * 180) / Math.PI); }
+        if (esp && ng.def) { delete ng.def; delete ng.tf; ng.tipo = 'grupo'; ng.nome += ' (espelhado)'; } // espelhado não é a mesma definição
+        d.grupos[ng.id] = ng; mapaG[el.grupo] = ng.id;
+      }
+      novo.grupo = mapaG[el.grupo];
+    }
     d.elements[novo.id] = novo;
     mapa[el.id] = novo.id;
   }
@@ -71,6 +86,7 @@ export function moverElementos(d, ids, dv) {
       el.s = Math.max(0, r4(el.s + v2.dot(dv, v2.norm(v2.sub(w.b, w.a)))));
     } else transformar(el, (p) => v2.add(p, dv));
   }
+  aoMover(d, ids, dv);
 }
 
 export const rotacao = (c, ang) => (p) => {
@@ -81,6 +97,7 @@ export const rotacao = (c, ang) => (p) => {
 export function girar(d, ids, c, ang) {
   const f = rotacao(c, ang);
   for (const id of ids) { const el = d.elements[id]; if (el && el.cls !== 'opening') transformar(el, f, ang); }
+  aoGirar(d, ids, c, ang);
 }
 
 export const reflexao = (a, b) => (p) => {
@@ -99,6 +116,8 @@ export function espelhar(modelo, d, ids, a, b, manter = false) {
     transformar(el, f, ang, true);
   }
   for (const o of Object.values(d.elements)) if (o.cls === 'opening' && ids.includes(o.wall)) o.flip = !o.flip;
+  // componente espelhado deixa de ser a mesma definição: vira grupo
+  for (const g of Object.values(d.grupos || {})) if (g.def && ids.some((id) => d.elements[id]?.grupo === g.id)) { delete g.def; delete g.tf; g.tipo = 'grupo'; g.nome += ' (espelhado)'; }
   return ids;
 }
 

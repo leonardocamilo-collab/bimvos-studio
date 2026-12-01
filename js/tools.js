@@ -3,15 +3,16 @@
 // Encaixes como no SketchUp: ponta, meio, na parede, cantos, eixos do eixo de trabalho; medida digitada (Enter).
 
 import { v2, closestOnSegment, fmt, parseNum, intersectLines } from './math.js';
-import { caminho, projetar, contornoPilar } from './geom.js';
+import { caminho, projetar, contornoPilar, area2d } from './geom.js';
 import { detectarAmbiente } from './ambientes.js';
 import { dentroPoligono } from './model.js';
 import { pontoRef, resolverCota, desenhoCota, camCorte } from './vistas.js';
 import { desenhoAnotacao } from './anotacoes.js';
-import { Cobertura, Escada, GuardaCorpo, Cortina, Terreno, varaMagica } from './ferramentasConstrucao.js';
+import { Cobertura, Escada, GuardaCorpo, Cortina, Terreno, Plataforma, Subdivisao, Lote, varaMagica } from './ferramentasConstrucao.js';
 import { CotaNivel, Texto, Etiqueta, CotaRaio, CotaAngulo, Camera } from './ferramentasDocumentacao.js';
 import { VistaInterna, Claraboia, LinhaGuia, Escala, SuperficieNurbs, Nos, segmentosGuia, Grelha, SigaMe } from './ferramentasAuxiliares.js';
 import { cruzamentosGrelha } from './grelha.js';
+import { ladoMaisPerto } from './massa.js';
 import { copiar, moverElementos, girar, espelhar, paralela, estender, aparar, dividir, cortesNaParede, rotacao, reflexao } from './edicao.js';
 
 const TOL_PX = 12;
@@ -30,7 +31,7 @@ export class Ferramentas {
       pilar: new Pilar(app), viga: new Viga(app), ambiente: new Ambiente(app),
       corte: new Corte(app), cota: new Cota(app),
       elevacao: new Corte(app, 'fachada'), cotanivel: new CotaNivel(app), texto: new Texto(app), etiqueta: new Etiqueta(app), cotaraio: new CotaRaio(app), cotaangulo: new CotaAngulo(app), camera: new Camera(app),
-      vistainterna: new VistaInterna(app), claraboia: new Claraboia(app), guia: new LinhaGuia(app), grelha: new Grelha(app), siga: new SigaMe(app), escala: new Escala(app), nurbs: new SuperficieNurbs(app), nos: new Nos(app),
+      vistainterna: new VistaInterna(app), claraboia: new Claraboia(app), guia: new LinhaGuia(app), grelha: new Grelha(app), plataforma: new Plataforma(app), subdivisao: new Subdivisao(app), lote: new Lote(app), siga: new SigaMe(app), escala: new Escala(app), nurbs: new SuperficieNurbs(app), nos: new Nos(app),
       cobertura: new Cobertura(app), escada: new Escada(app), guarda: new GuardaCorpo(app), cortina: new Cortina(app), terreno: new Terreno(app),
     };
     this.lista.copiar = this.lista.mover; // copiar = mover com Ctrl
@@ -719,7 +720,21 @@ class Forma {
 }
 const circulo = (c, r, n = 24) => Array.from({ length: n }, (_, i) => [c[0] + Math.cos((i / n) * Math.PI * 2) * r, c[1] + Math.sin((i / n) * Math.PI * 2) * r]);
 
-// ---------- empurrar/puxar (U): altura da forma ou da parede, no 3D ----------
+// lado i do polígono (anti-horário) deslocado d para fora; os vizinhos esticam (o SketchUp faz o mesmo numa caixa)
+export function ladoEmpurrado(P, i, d) {
+  const n = P.length, a = P[i], b = P[(i + 1) % n], u = v2.norm(v2.sub(b, a)), nf = [u[1], -u[0]];
+  const ant = P[(i - 1 + n) % n], prox = P[(i + 2) % n];
+  const corta = (p, q, r, s) => { const d1 = v2.sub(q, p), d2 = v2.sub(s, r), den = d1[0] * d2[1] - d1[1] * d2[0]; if (Math.abs(den) < 1e-9) return null; const t = ((r[0] - p[0]) * d2[1] - (r[1] - p[1]) * d2[0]) / den; return v2.add(p, v2.mul(d1, t)); };
+  const a2 = v2.add(a, v2.mul(nf, d)), b2 = v2.add(b, v2.mul(nf, d));
+  // as novas pontas correm sobre os lados vizinhos (mantém o ângulo das outras faces)
+  const na = corta(ant, a, a2, b2) || a2, nb = corta(prox, b, a2, b2) || b2;
+  const out = P.map((p) => [p[0], p[1]]);
+  out[i] = na; out[(i + 1) % n] = nb;
+  return out;
+}
+const dentroPol = (p, pol) => { let c = false; for (let i = 0, j = pol.length - 1; i < pol.length; j = i++) { const a = pol[i], b = pol[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+
+// ---------- empurrar/puxar (U): altura da forma ou da parede, no 3D; faces laterais da forma também ----------
 class Empurrar {
   constructor(app) { this.app = app; }
   ativar() {
@@ -746,6 +761,14 @@ class Empurrar {
       return;
     }
     const a = this.alvo;
+    if (a.lado != null) { // face lateral: empurra o lado ao longo da normal
+      const dd = ((ev.x - a.x0) * a.dir[0] + (ev.y - a.y0) * a.dir[1]) / (a.dir[0] ** 2 + a.dir[1] ** 2);
+      this.dNovo = Math.round(dd * 100) / 100;
+      const pts = ladoEmpurrado(a.P, a.lado, this.dNovo);
+      this.contorno({ ...a, pts }, a.h, COR.prev);
+      app.vcb('Distância', fmt(this.dNovo));
+      return;
+    }
     const dz = (a.y0 - ev.y) / a.ppm;
     let h = Math.round((a.h0 + dz) * 100) / 100;
     if (a.el.cls === 'wall') h = Math.max(0.1, h);
@@ -767,6 +790,19 @@ class Empurrar {
     const id = app.renderer.escolher(ev.x, ev.y);
     const inf = id && this.info(id);
     if (!inf) return;
+    // forma com altura: clique fora do topo pega a face lateral mais perto (SketchUp empurra qualquer face)
+    if (inf.el.cls === 'mass' && Math.abs(inf.h) > 1e-3) {
+      const zt0 = inf.zBase + Math.max(0, inf.h), rTop = app.renderer.noPlano(ev.x, ev.y, zt0);
+      const P = area2d(inf.pts) < 0 ? [...inf.pts].reverse() : inf.pts;
+      if (!(rTop && dentroPol(rTop, P))) {
+        const zm = inf.zBase + inf.h / 2, rMid = app.renderer.noPlano(ev.x, ev.y, zm) || rTop;
+        if (rMid) {
+          const i = ladoMaisPerto(P, rMid), a0 = P[i], b0 = P[(i + 1) % P.length], u = v2.norm(v2.sub(b0, a0)), n = [u[1], -u[0]]; // fora (anti-horário)
+          const mid = v2.lerp(a0, b0, 0.5), t0 = app.renderer.naTela([mid[0], mid[1], zm]), t1 = app.renderer.naTela([mid[0] + n[0], mid[1] + n[1], zm]);
+          if (t0 && t1) { this.alvo = { ...inf, id, P, lado: i, x0: ev.x, y0: ev.y, dir: [t1[0] - t0[0], t1[1] - t0[1]], h0: inf.h }; this.dNovo = 0; return; }
+        }
+      }
+    }
     // pixels por metro na vertical, no ponto clicado
     const c = inf.pts[0], zt = inf.zBase + inf.h;
     const t0 = app.renderer.naTela([c[0], c[1], zt]), t1 = app.renderer.naTela([c[0], c[1], zt + 1]);
@@ -777,6 +813,12 @@ class Empurrar {
   aplicar(h) {
     const a = this.alvo, m = this.app.modelo;
     if (!a) return;
+    if (a.lado != null) {
+      const dd = this.dNovo ?? 0;
+      if (Math.abs(dd) > 1e-4) m.operar('Empurrar/Puxar face', (d) => { d.elements[a.id].pts = ladoEmpurrado(a.P, a.lado, dd).map((p) => [Math.round(p[0] * 1e4) / 1e4, Math.round(p[1] * 1e4) / 1e4]); });
+      this.alvo = null; this.app.temp([]); this.app.vcb('', '');
+      return;
+    }
     m.operar('Empurrar/Puxar', (d) => {
       const el = d.elements[a.id];
       if (el.cls === 'mass') el.h = Math.round(h * 1000) / 1000;
@@ -788,6 +830,7 @@ class Empurrar {
   valor(txt) {
     const v = parseNum(txt);
     if (isNaN(v)) return;
+    if (this.alvo && this.alvo.lado != null) { this.dNovo = (this.dNovo ?? 0) < 0 ? -v : v; this.aplicar(); return; }
     if (this.alvo) { const sinal = (this.hNovo ?? this.alvo.h0) >= this.alvo.h0 ? 1 : -1; this.aplicar(this.alvo.h0 + sinal * v); return; }
     // sem alvo: puxa a forma que acabou de ser desenhada (como o SketchUp, depois do retângulo)
     const id = this.app.ultimaForma;

@@ -252,3 +252,41 @@ export class Cortina extends Cadeia {
     m.operar('Parede cortina', (d) => m.criarCortina(d, a, b, { level: this.app.nivelAtualId, ...this.app.opcoes06.curtain }));
   }
 }
+
+// ---------- terreno no nível do Revit: plataforma, subdivisão e lote ----------
+const terrenoSob = (app) => {
+  const sel = [...app.selecao].map((id) => app.modelo.el(id)).find((e) => e?.cls === 'terrain');
+  if (sel) return sel;
+  const ts = app.modelo.elementos.filter((e) => e.cls === 'terrain' && e.level === app.nivelAtualId && e.mostrar !== false);
+  return ts[ts.length - 1] || null;
+};
+export class Plataforma extends Contorno {
+  constructor(app) { super(app, 'pad', 'Plataforma'); }
+  ativar() { super.ativar(); if (!terrenoSob(this.app)) this.app.aviso('Crie ou importe um terreno antes da plataforma'); }
+  criar(pts) {
+    const app = this.app, m = app.modelo, t = terrenoSob(app), o = app.opcoes06.pad;
+    if (!t) { app.aviso('Sem terreno no nível'); return; }
+    let id; m.operar('Plataforma', (d) => { id = m.criarPlataforma(d, t.id, pts, { z: o.z, esp: o.esp, material: o.material }); });
+    app.selecionar(id);
+    const mv = app.geos.get(t.id)?.movimento?.[id];
+    app.aviso(mv ? `Plataforma na cota ${fmt(o.z)} · corte ${fmt(mv.corte, 1)} m³ · aterro ${fmt(mv.aterro, 1)} m³` : 'Plataforma criada');
+  }
+}
+export class Subdivisao extends Contorno {
+  constructor(app) { super(app, 'subdiv', 'Subdivisão'); this.ret = false; }
+  criar(pts) {
+    const app = this.app, m = app.modelo, t = terrenoSob(app), o = app.opcoes06.subdiv;
+    if (!t) { app.aviso('Sem terreno no nível'); return; }
+    let id; m.operar('Subdivisão do terreno', (d) => { id = m.criarSubdivisao(d, t.id, pts, { h: o.h, material: o.material, name: o.name }); });
+    app.selecionar(id);
+  }
+}
+export class Lote extends Contorno {
+  constructor(app) { super(app, 'lote', 'Lote'); }
+  ativar() { super.ativar(); this.app.dica('Lote: desenhe a divisa (dois cantos ou contorno) · ou Documentação → Lote por rumos e distâncias'); }
+  criar(pts) {
+    const app = this.app, m = app.modelo;
+    let id; m.operar('Lote', (d) => { id = m.criarLote(d, pts, { level: app.nivelAtualId }); });
+    app.selecionar(id);
+  }
+}

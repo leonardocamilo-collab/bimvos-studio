@@ -320,6 +320,20 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 
 ---
 
+## EXERCÍCIO 28 · DO LEVANTAMENTO AO ESTUDO DE MASSA (30 min)
+
+1. Projeto em branco. Modelagem → Importar terreno → `levantamento_utm_exemplo.csv` (está na pasta do Studio no Drive). Confira: fuso 22S, origem 482310 ; 7419870 ; 580.
+2. Modelagem → Lote por rumos e distâncias: N 0° E 30,00 (Rua Pará), N 90° E 15,00 (Lote 13), S 0° E 30,00 (Lote 15), S 90° W 15,00 (Lote 08). Confira 450,00 m² e fechamento 0,000.
+3. Mova o lote para cima do terreno. Selecione-o, recuos 5 / 1,5 / 3 / 1,5, gabarito 9. Envelope de zoneamento.
+4. Desenhe uma Forma de 10 × 14 dentro do envelope e puxe 6 m. Leia os pavimentos de massa e o CA no painel do lote.
+5. Plataforma embaixo da forma na cota 2,60. Anote corte e aterro.
+6. Selecione a forma → Edifício pela massa. Depois Ctrl+Shift+G para virar componente, copie ao lado e edite uma das cópias (duplo clique).
+7. Abra o memorial descritivo e baixe o .txt.
+
+**Confira:** a planta mostra V1…V4 com rumo e distância, e as curvas principais com a cota real.
+
+---
+
 ### Próximos exercícios (com as próximas versões)
 - 0.3: forma livre e empurrar/puxar; pilares, vigas e ambientes; tipos.
 - 0.4: mapa de vistas, cortes, fachadas e cotas.

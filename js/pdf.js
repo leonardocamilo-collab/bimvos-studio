@@ -7,6 +7,7 @@ import { resolverCota, desenhoCota, camCorte } from './vistas.js';
 import { desenhoAnotacao } from './anotacoes.js';
 import { desenhoGrelha, R_BOLHA } from './grelha.js';
 import { TEXTO_MARCA } from './licenca.js';
+import { paraGeo, rumoDe, azimute } from './geo.js';
 import { representacao, linhasTrama, hexRgb, paredesExternas, sobreposicao, faixasCamadas, materialPorNome } from './atributos.js';
 
 export const FORMATOS = { A4: [297, 210], A4V: [210, 297], A3: [420, 297], A2: [594, 420], A1: [841, 594] };
@@ -93,6 +94,7 @@ export function limitesPlanta(modelo, geos, nivelId) {
     if (e.cls === 'wall' && g) g.contorno.forEach(amplia);
     if ((e.cls === 'slab' || e.cls === 'mass' || e.cls === 'zone') && e.pts) e.pts.forEach(amplia);
     if ((e.cls === 'object' || e.cls === 'column') && g) g.pegada.forEach(amplia);
+    if ((e.cls === 'lote' || e.cls === 'pad') && g) g.pegada.forEach(amplia);
   }
   for (const gr of modelo.elementos.filter((e) => e.cls === 'grid' && modelo.visivel(e))) for (const t of desenhoGrelha(gr).textos) { amplia([t.p[0] - R_BOLHA, t.p[1] - R_BOLHA]); amplia([t.p[0] + R_BOLHA, t.p[1] + R_BOLHA]); }
   if (!isFinite(mn[0])) { mn = [0, 0]; mx = [10, 10]; }
@@ -122,6 +124,34 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc, repr = null) {
   if (op.ambientes === 'cor') {
     const cats = modelo.doc.zoneCats || [];
     for (const z of els.filter((x) => x.cls === 'zone')) { const s = sob(z); fundo(s?.cor || (cats.find((q) => q.id === z.cat) || cats[0])?.cor || R.caneta('ambiente').cor); poli(z.pts, 'f'); }
+  }
+  // terreno: curvas de nível (o existente tracejado, quando há proposto), principais mais grossas e rotuladas
+  // o terreno pode ser bem maior que o edifício: recorta no quadro da planta (com folga de 2 m)
+  const clipT = `q ${X([mn[0] - 2, 0])} ${Y([0, mn[1] - 2])} ${n2((mx[0] - mn[0] + 4) * k * PT)} ${n2((mx[1] - mn[1] + 4) * k * PT)} re W n`;
+  for (const t of els.filter((x) => x.cls === 'terrain')) {
+    const g = geos.get(t.id); if (!g) continue;
+    c.push(clipT);
+    pena('projecao'); lw(R.caneta('projecao').peso * 0.8);
+    if (t.mostrar === false) c.push('[1.5 1] 0 d');
+    for (const [a, b] of g.plan) linha(a, b);
+    if (t.mostrar !== false) { lw(R.caneta('projecao').peso * 2); for (const [a, b] of g.grossas || []) linha(a, b); }
+    c.push('[] 0 d');
+    if (t.mostrar !== false) { c.push(`${rgb('#6b5a3a')} rg`); for (const r of (g.rotulos || []).filter((r) => r.p[0] > mn[0] - 2 && r.p[0] < mx[0] + 2 && r.p[1] > mn[1] - 2 && r.p[1] < mx[1] + 2).slice(0, 80)) texto(c, ox + (r.p[0] - cx) * k - 3, oy + (r.p[1] - cy) * k + 0.4, 1.6, r.txt); c.push('0 g'); }
+    c.push('Q');
+  }
+  for (const e of els.filter((x) => x.cls === 'pad' || x.cls === 'subdiv')) { const g = geos.get(e.id); if (!g) continue; pena('projecao'); if (e.cls === 'subdiv') c.push('[0.8 0.6] 0 d'); for (const [a, b] of g.plan) linha(a, b); c.push('[] 0 d'); }
+  // lote: linha de divisa traço-ponto, com rumo e distância de cada lado
+  for (const l of els.filter((x) => x.cls === 'lote')) {
+    pena('simbolo', '#8a2b1f'); lw(0.35); c.push('[4 1 0.6 1] 0 d'); poli(l.pts, 'S'); c.push('[] 0 d');
+    const geo = modelo.doc.project?.geo;
+    c.push(`${rgb('#8a2b1f')} rg`);
+    l.pts.forEach((pa, i) => {
+      const pb = l.pts[(i + 1) % l.pts.length], E1 = paraGeo(geo, pa[0], pa[1]), E2 = paraGeo(geo, pb[0], pb[1]);
+      const mx2 = (pa[0] + pb[0]) / 2, my2 = (pa[1] + pb[1]) / 2;
+      texto(c, ox + (mx2 - cx) * k - 8, oy + (my2 - cy) * k + 1.2, 1.7, `${rumoDe(azimute(E1, E2))} · ${(Math.hypot(pb[0] - pa[0], pb[1] - pa[1])).toFixed(2).replace('.', ',')} m`);
+      texto(c, ox + (pa[0] - cx) * k + 0.8, oy + (pa[1] - cy) * k + 0.8, 1.8, `V${i + 1}`, true);
+    });
+    c.push('0 g');
   }
   // lajes do nível: projeção
   pena('projecao');

@@ -7,7 +7,8 @@
 // A caixa fica em pé, à esquerda, em duas colunas com nome; cada seção recolhe.
 export const GRUPOS = [
   { id: 'selecao', nome: 'Seleção', ferramentas: ['selecionar', 'medir'] },
-  { id: 'modelagem', nome: 'Modelagem', ref: 'ArchiCAD · Revit', ferramentas: ['parede', 'laje', 'pilar', 'viga', 'porta', 'janela', 'objeto', 'luminaria', 'cobertura', 'escada', 'guarda', 'cortina', 'claraboia', 'abertura', 'terreno', 'ambiente'] },
+  { id: 'modelagem', nome: 'Modelagem', ref: 'ArchiCAD · Revit', ferramentas: ['parede', 'laje', 'pilar', 'viga', 'porta', 'janela', 'objeto', 'luminaria', 'cobertura', 'escada', 'guarda', 'cortina', 'claraboia', 'abertura', 'ambiente'] },
+  { id: 'sitio', nome: 'Massa e terreno', ref: 'Revit · Massing & Site', ferramentas: ['terreno', 'plataforma', 'subdivisao', 'lote'] },
   { id: 'livre', nome: 'Desenho livre', ref: 'SketchUp · Morph', ferramentas: ['forma', 'empurrar', 'siga', 'escala'] },
   { id: 'vista', nome: 'Ponto de vista', ref: 'ArchiCAD', ferramentas: ['corte', 'elevacao', 'vistainterna', 'detalhe', 'camera'] },
   { id: 'documentacao', nome: 'Documentação', ref: 'ArchiCAD', ferramentas: ['cota', 'cotanivel', 'cotaraio', 'cotaangulo', 'texto', 'etiqueta'] },
@@ -30,7 +31,10 @@ export const FERRAMENTAS = {
   escada: { nome: 'Escada', pronta: true, desc: 'Reta, em L e em U, degraus por Blondel' },
   guarda: { nome: 'Guarda-corpo', curto: 'Guarda', pronta: true, desc: 'Vidro ou barras, 1,10 m (NBR 14718)' },
   cortina: { nome: 'Parede cortina', curto: 'Cortina', pronta: true, desc: 'Grade de montantes e travessas com perfis de alumínio ou aço' },
-  terreno: { nome: 'Terreno', pronta: true, desc: 'Contorno do lote, pontos cotados e curvas de nível' },
+  terreno: { nome: 'Terreno', pronta: true, desc: 'Contorno, pontos cotados, importação CSV/TXT/DXF e curvas de nível' },
+  plataforma: { nome: 'Plataforma', curto: 'Platô', pronta: true, desc: 'Building Pad: achata o terreno numa cota e mede corte e aterro' },
+  subdivisao: { nome: 'Subdivisão', curto: 'Subdiv.', pronta: true, desc: 'Calçada, via ou gramado sobre o terreno, com material próprio' },
+  lote: { nome: 'Lote', pronta: true, desc: 'Linha de divisa, recuos, memorial descritivo e envelope de zoneamento' },
   porta: { nome: 'Porta', tecla: 'D', pronta: true },
   janela: { nome: 'Janela', tecla: 'J', pronta: true },
   claraboia: { nome: 'Claraboia', pronta: true, desc: 'Sobre cobertura ou laje · a laje ganha o furo' },
@@ -82,7 +86,9 @@ export const MENUS = [
   { id: 'editar', nome: 'Edição', itens: [
     ['desfazer', 'Desfazer', 'Ctrl Z'], ['refazer', 'Refazer', 'Ctrl Shift Z'], '-',
     ['selTudo', 'Selecionar tudo', 'Ctrl A'], ['apagar', 'Apagar', 'Del'], '-',
-    ...EDICAO.filter((e) => e !== '|' && e[0] !== 'apagar').map((e) => [`edicao:${e[0]}`, e[1], e[2]]),
+    ...EDICAO.filter((e) => e !== '|' && e[0] !== 'apagar').map((e) => [`edicao:${e[0]}`, e[1], e[2]]), '-',
+    ['criarGrupo', 'Criar grupo', 'Ctrl G'], ['criarComponente', 'Criar componente', 'Ctrl Shift G'], ['editarGrupo', 'Editar grupo ou componente', 'duplo clique'], ['sairGrupo', 'Sair da edição do grupo', 'Esc'],
+    ['explodir', 'Explodir'], ['tornarUnico', 'Tornar único'],
   ] },
   { id: 'vista', nome: 'Vista', itens: [
     ['vistaPlanta', 'Planta', 'F2'], ['vista3d', '3D', 'F3'], ['marca:orto', 'Axonometria (projeção paralela)'], ['enquadrar', 'Enquadrar tudo', 'Shift Z'], '-',
@@ -94,7 +100,7 @@ export const MENUS = [
     ['sol', 'Estudo de sol e sombras'], ['salvarVista', 'Salvar a vista atual', 'Alt F7'],
   ] },
   { id: 'modelagem', nome: 'Modelagem', itens: [
-    ...ferramentasDe('modelagem'), '-', ...ferramentasDe('livre'), '-',
+    ...ferramentasDe('modelagem'), '-', ...ferramentasDe('livre'), '-', ...ferramentasDe('sitio'), ['importarTerreno', 'Importar terreno (CSV, TXT, DXF)…'], ['loteRumos', 'Lote por rumos e distâncias…'], '-',
     ['niveis', 'Definições de níveis…', 'Ctrl 7'], ['atualizarAmbientes', 'Atualizar ambientes'], ['reconhecer', 'Reconhecer peças selecionadas'], '-',
     ['verificar', 'Verificação do modelo (sobreposições)', '', '0.7'], ...ferramentasDe('parametrico'),
   ] },
@@ -106,7 +112,7 @@ export const MENUS = [
     ['publicar', 'Publicar…'],
   ] },
   { id: 'projeto', nome: 'Projeto', itens: [
-    ['local', 'Local, norte, levantamento e terreno…'], ['niveis', 'Níveis…'], '-',
+    ['local', 'Local, norte, levantamento e terreno…'], ['localizacao', 'Localização e ponto de levantamento (SIRGAS · UTM)…'], ['niveis', 'Níveis…'], '-',
     ['gestorAtributos', 'Gestor de atributos…'], ['at:tramas', 'Tramas…'], ['materiais', 'Materiais…'], ['at:zonas', 'Categorias das zonas…'], ['at:props', 'Gestor de propriedades…'], ['at:classif', 'Gestor de classificação…'], ['tipos', 'Tipos de parede, laje, esquadria, pilar, viga e perfil…'], ['camadasComb', 'Combinações de camadas…'], '-',
     ['eixoReset', 'Voltar ao eixo do projeto'],
   ] },

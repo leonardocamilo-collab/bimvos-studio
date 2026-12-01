@@ -37,8 +37,30 @@ import { cotarPlanta, ambientesAutomaticos, cotasAltura } from './documentar.js'
 import { htmlPropriedades, ligarPropriedades } from './ui/propriedades.js';
 import { hexRgb, representacao, sobreposicao, paredesExternas, linhasTrama, faixasCamadas, materialPorNome } from './atributos.js';
 import { TIPOS_LICENCA, lerLicenca, guardarLicenca, ativarLicenca, estadoLicenca, gerarCodigo, marcaEducacional, br as dataBr } from './licenca.js';
+import { paraGeo, rumoDe, azimute } from './geo.js';
+import { membros, criarGrupo, criarComponente, sincronizarComponente, explodir, tornarUnico, contarInstancias, novaInstancia, grupoEmComponente } from './grupos.js';
+import { pavimentosDeMassa, resumoPavimentos, paredesPelaFace, lajesPelosPavimentos, coberturaPelaFace, cortinaPelaFace } from './massa.js';
+import { dialogoImportarTerreno, dialogoLocalizacao, dialogoLotePorRumos } from './ui/sitio.js';
 import { desenhoGrelha, eixosGrelha, lerEspacamentos, cruzamentosGrelha } from './grelha.js';
 const CHAVE_LOCAL = 'bimvos-studio:projeto';
+
+// traço e vazio em metros de modelo (para linhas de divisa e o terreno existente)
+function tracejar(segs, traco = 0.6, vazio = 0.3, ponto = 0) {
+  const out = [];
+  for (const s of segs) {
+    const [a, b] = s, L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-6) continue;
+    const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], P = (t) => [a[0] + u[0] * t, a[1] + u[1] * t];
+    for (let t = 0; t < L; t += traco + vazio + (ponto ? ponto + vazio : 0)) {
+      out.push([P(t), P(Math.min(L, t + traco))]);
+      if (ponto && t + traco + vazio < L) out.push([P(t + traco + vazio), P(Math.min(L, t + traco + vazio + ponto))]);
+    }
+  }
+  return out;
+}
+// linha dupla fina para ler a curva principal mais grossa na tela
+function deslocarSegs(segs, d) {
+  return segs.map(([a, b]) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / L * d, (b[0] - a[0]) / L * d]; return [[a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]]]; });
+}
 
 class App {
   constructor() {
@@ -119,6 +141,7 @@ class App {
     const itens = [], ctx = { externas: paredesExternas(this.modelo, this.geos) };
     for (const [id, g] of this.geos) {
       const e = this.modelo.el(id);
+      if (!g.solid) continue;
       const sob = sobreposicao(this.modelo, e, ctx);
       if (sob?.ocultar) continue;
       const cor = e.cls === 'wall' ? this.modelo.tipoParede(e.type).color : e.cls === 'slab' ? this.modelo.tipoLaje(e.type).color
@@ -130,7 +153,8 @@ class App {
         : e.cls === 'nurbs' ? (this.modelo.material(e.material)?.color || '#d9d6cf')
         : e.cls === 'param' ? (this.modelo.material(g.material)?.color || '#b98a5e')
         : e.cls === 'curtain' ? (this.modelo.material(this.modelo.tipoCortina(e.type).material)?.color || '#8e949a')
-        : e.cls === 'terrain' ? (this.modelo.material('M-TER')?.color || '#a8b98a')
+        : e.cls === 'terrain' ? (this.modelo.material(e.material || 'M-TER')?.color || '#a8b98a')
+        : e.cls === 'pad' || e.cls === 'subdiv' || e.cls === 'sweep' ? (this.modelo.material(e.material)?.color || '#c9c9c4')
         : e.cls === 'zone' ? ((CATEGORIAS_AMBIENTE.find((c) => c[0] === e.cat) || CATEGORIAS_AMBIENTE[0])[2])
         : (this.modelo.material(this.modelo.tipoObjeto(e.type).material)?.color || '#e8e6e1');
       itens.push({ id, poche: sob?.cor ? hexRgb(sob.cor) : null, geo: g, cor: sob?.cor || (e.cls === 'zone' ? ((this.modelo.doc.zoneCats || []).find((q) => q.id === e.cat)?.cor || cor) : cor), nivel: e.level, dupla: e.cls === 'mesh' || e.cls === 'nurbs' || e.cls === 'param' || (e.cls === 'mass' && !(Math.abs(e.h || 0) > 1e-4)) });
@@ -181,8 +205,9 @@ class App {
       it.oculto = (planta && it.nivel !== this.nivelAtualId) || !this.modelo.visivel(el) || (!planta && el.cls === 'zone')
         || (planta && el.cls === 'object' && !op.mobiliario) || (planta && el.cls === 'zone' && op.ambientes !== 'cor');
       const g = this.geos.get(it.id);
-      if (planta && !it.oculto && g && g.plan) segs.push(...g.plan);
+      if (planta && !it.oculto && g && g.plan) segs.push(...(el.cls === 'terrain' && el.mostrar === false ? tracejar(g.plan, 0.5, 0.35) : el.cls === 'terrain' && g.grossas ? [...g.plan, ...deslocarSegs(g.grossas, 0.03)] : g.plan));
       if (planta && el.cls === 'terrain') it.oculto = true; // em planta o terreno vale pelas curvas de nível
+      if (el.cls === 'terrain' && el.mostrar === false) it.oculto = true; // terreno existente substituído pelo proposto
     }
     if (planta) {
       // símbolos de corte (em todos os níveis) e cotas do nível
@@ -193,6 +218,7 @@ class App {
         if (e.cls === 'section' && e.kind === 'interna' && e.caixa && e.level === this.nivelAtualId && !vistos.has(e.grupo)) { vistos.add(e.grupo); segs.push(...simboloInterna(e.caixa)); }
         if (e.cls === 'guia' && e.level === this.nivelAtualId) segs.push(...segmentosGuia(e));
         if (e.cls === 'grid' && op.eixos) segs.push(...desenhoGrelha(e).segs);
+        if (e.cls === 'lote' && e.level === this.nivelAtualId && this.geos.get(e.id)) segs.push(...tracejar(this.geos.get(e.id).plan, 1.2, 0.25, 0.15));
         if (e.cls === 'dim' && e.level === this.nivelAtualId && op.cotas) { const [pa, pb] = resolverCota(this.modelo, e), dc = desenhoCota(pa, pb, e.off); if (dc) segs.push(...dc.segs); }
         if (e.cls === 'anot' && e.level === this.nivelAtualId && op.anotacoes) segs.push(...desenhoAnotacao(this.modelo, this.geos, e).segs);
       }
@@ -315,10 +341,51 @@ class App {
       if (ab && ab.parede === id) id = ab.id;
     }
     if (!somar) this.selecao.clear();
-    if (id) { if (somar && this.selecao.has(id)) this.selecao.delete(id); else this.selecao.add(id); }
+    // clicar fora do grupo em edição sai dele (como no SketchUp)
+    if (this.editando && id && this.modelo.el(id)?.grupo !== this.editando) this.sairGrupo(false);
+    const g = id && this.modelo.el(id)?.grupo;
+    const juntos = g && g !== this.editando && this.modelo.doc.grupos?.[g] ? membros(this.modelo.doc, g) : id ? [id] : [];
+    if (id) { if (somar && this.selecao.has(id)) juntos.forEach((x) => this.selecao.delete(x)); else juntos.forEach((x) => this.selecao.add(x)); }
     this.marcarSelecao();
     this.ui.atualizar();
   }
+  // seleção por área também pega o grupo inteiro
+  expandirGrupos() {
+    const d = this.modelo.doc;
+    for (const id of [...this.selecao]) { const g = d.elements[id]?.grupo; if (g && g !== this.editando && d.grupos?.[g]) membros(d, g).forEach((x) => this.selecao.add(x)); }
+  }
+
+  // ---------- grupos e componentes (SketchUp) ----------
+  grupoDaSelecao() {
+    const d = this.modelo.doc, gs = new Set([...this.selecao].map((id) => d.elements[id]?.grupo).filter(Boolean));
+    if (gs.size !== 1) return null;
+    const gid = [...gs][0];
+    return membros(d, gid).every((id) => this.selecao.has(id)) ? gid : null;
+  }
+  agrupar(componente = false) {
+    const ids = [...this.selecao].filter((id) => this.modelo.el(id)?.cls !== 'opening');
+    if (!ids.length) { this.aviso('Selecione o que vai no ' + (componente ? 'componente' : 'grupo')); return; }
+    const gid = this.modelo.operar(componente ? 'Criar componente' : 'Criar grupo', (d) => componente ? criarComponente(this.modelo, d, ids) : criarGrupo(this.modelo, d, ids));
+    this.selecao = new Set(membros(this.modelo.doc, gid)); this.selecionar(null, true);
+    this.aviso(componente ? 'Componente criado: copie para ter outras instâncias; editar uma muda todas' : 'Grupo criado: duplo clique para editar por dentro');
+  }
+  editarGrupo(gid = this.grupoDaSelecao()) {
+    if (!gid) { this.aviso('Selecione um grupo ou componente'); return; }
+    this.editando = gid; this.selecao.clear(); this.marcarSelecao();
+    const g = this.modelo.doc.grupos[gid];
+    $('#editandoGrupo').hidden = false;
+    $('#editandoGrupo').innerHTML = `Editando ${g.tipo === 'componente' ? 'o componente' : 'o grupo'} <b>${esc(g.nome)}</b>${g.def ? ` · ${contarInstancias(this.modelo.doc, g.def)} instâncias` : ''} · Esc sai`;
+    this.ui.atualizar();
+  }
+  sairGrupo(limpar = true) {
+    const gid = this.editando; if (!gid) return;
+    this.editando = null; $('#editandoGrupo').hidden = true;
+    const g = this.modelo.doc.grupos?.[gid];
+    if (g?.def) { const n = this.modelo.operar('Atualizar componente', (d) => sincronizarComponente(this.modelo, d, gid)); if (n) this.aviso(`Componente atualizado em ${n + 1} instâncias`); }
+    if (limpar) { this.selecao = new Set(membros(this.modelo.doc, gid)); this.marcarSelecao(); this.ui.atualizar(); }
+  }
+  explodirGrupo() { const gid = this.grupoDaSelecao(); if (!gid) { this.aviso('Selecione um grupo ou componente'); return; } this.modelo.operar('Explodir', (d) => explodir(d, gid)); this.ui.atualizar(); this.aviso('Explodido: os elementos voltam a ser soltos'); }
+  tornarUnicoGrupo() { const gid = this.grupoDaSelecao(); if (!gid || !this.modelo.doc.grupos[gid].def) { this.aviso('Selecione uma instância de componente'); return; } this.modelo.operar('Tornar único', (d) => tornarUnico(this.modelo, d, gid)); this.ui.atualizar(); this.aviso('Esta instância agora tem a definição só dela'); }
 
   // paredes e lajes ganham cor; porta/janela selecionada ganha um contorno próprio
   marcarSelecao() {
@@ -414,6 +481,14 @@ class App {
           const t = this.renderer.naTela([dc.texto[0], dc.texto[1], z]);
           if (t) h.push(`<div class="rot-cota${this.selecao.has(e.id) ? ' sel' : ''}" style="left:${t[0]}px;top:${t[1]}px;transform:translate(-50%,-50%) rotate(${(-dc.ang * 180 / Math.PI).toFixed(2)}deg)">${fmt(dc.valor)}</div>`);
         }
+        if (e.cls === 'terrain' && e.level === this.nivelAtualId && e.mostrar !== false) for (const r of this.geos.get(e.id)?.rotulos || []) { const t = this.renderer.naTela([r.p[0], r.p[1], z]); if (t) h.push(`<div class="rot-curva" style="left:${t[0]}px;top:${t[1]}px;transform:translate(-50%,-50%) rotate(${-r.ang}deg)">${r.txt}</div>`); }
+        if (e.cls === 'lote' && e.level === this.nivelAtualId && this.geos.get(e.id)) {
+          const P = e.pts, geo = m.doc.project.geo;
+          P.forEach((p, i) => { const q = P[(i + 1) % P.length], mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], t = this.renderer.naTela([mid[0], mid[1], z]);
+            const En = paraGeo(geo, p[0], p[1]), Eq = paraGeo(geo, q[0], q[1]); let ang = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+            if (t) h.push(`<div class="rot-lote" style="left:${t[0]}px;top:${t[1]}px;transform:translate(-50%,-50%) rotate(${-ang}deg)">${rumoDe(azimute(En, Eq))} · ${fmt(v2.dist(p, q))} m</div>`);
+            const tv = this.renderer.naTela([p[0], p[1], z]); if (tv) h.push(`<div class="rot-vertice" style="left:${tv[0]}px;top:${tv[1]}px">V${i + 1}</div>`); });
+        }
         if (e.cls === 'grid' && opR.eixos) {
           const esc2 = this.renderer.cam2.escala, px = Math.max(8, Math.min(40, 0.42 / esc2)), sel = this.selecao.has(e.id);
           for (const tx of desenhoGrelha(e).textos) { const t = this.renderer.naTela([tx.p[0], tx.p[1], z]); if (t) h.push(`<div class="rot-eixo${sel ? ' sel' : ''}" style="left:${t[0]}px;top:${t[1]}px;font-size:${px.toFixed(1)}px">${esc(tx.txt)}</div>`); }
@@ -450,6 +525,7 @@ class App {
   caixa() {
     let mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
     for (const g of this.geos.values()) {
+      if (!g.solid) { for (const q of g.pegada || []) for (let k = 0; k < 2; k++) { mn[k] = Math.min(mn[k], q[k]); mx[k] = Math.max(mx[k], q[k]); } continue; }
       const p = g.solid.pos;
       for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[i + k]); mx[k] = Math.max(mx[k], p[i + k]); }
     }
@@ -571,7 +647,15 @@ class App {
     };
     cv.addEventListener('pointerup', fim);
     cv.addEventListener('pointercancel', fim);
-    cv.addEventListener('dblclick', () => { const f = this.ferramentas.atual; if (f.tecla) f.tecla({ key: 'Enter' }); });
+    cv.addEventListener('dblclick', (ev) => {
+      const f = this.ferramentas.atual;
+      // duplo clique num grupo (com a Seta) entra nele para editar, como no SketchUp
+      if (this.ferramentas.nomeAtual === 'selecionar') {
+        const r = cv.getBoundingClientRect(), id = this.renderer.escolher(ev.clientX - r.left, ev.clientY - r.top), g = id && this.modelo.el(id)?.grupo;
+        if (g && g !== this.editando) { this.editarGrupo(g); this.selecionar(id); return; }
+      }
+      if (f.tecla) f.tecla({ key: 'Enter' });
+    });
     cv.addEventListener('wheel', (e) => {
       e.preventDefault();
       const p = pos(e);
@@ -599,6 +683,7 @@ class App {
       if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); this.salvarArquivo(); return; }
       if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); this.selecao = new Set(this.modelo.elementos.filter((x) => x.cls !== 'opening' && this.modelo.visivel(x) && !this.modelo.travado(x)).map((x) => x.id)); this.selecionar(null, true); return; }
       if (mod && e.key.toLowerCase() === 'p') { e.preventDefault(); this.ui.dialogoPDF(); return; }
+      if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); this.agrupar(e.shiftKey); return; }
       if (!$('#inicio').hidden) return;
       if (e.key === 'F2') { e.preventDefault(); this.vistaSalva = null; this.modo('planta'); return; }
       if (e.key === 'F3') { e.preventDefault(); this.vistaSalva = null; this.modo('3d'); return; }
@@ -618,7 +703,7 @@ class App {
       if ((/^[0-9.,;-]$/.test(e.key) || matriz) && !mod) { const v = $('#vcb'); v.value = ''; v.focus(); return; }
       if (this.ferramentas.atual.tecla?.(e)) { e.preventDefault(); this.pedirDesenho(); return; }
       if (mod) return;
-      if (e.key === 'Escape') { this.ferramentas.usar('selecionar'); this.selecionar(null); return; }
+      if (e.key === 'Escape') { if (this.editando && this.ferramentas.nomeAtual === 'selecionar') { this.sairGrupo(); return; } this.ferramentas.usar('selecionar'); this.selecionar(null); return; }
       if (e.key === 'Delete' || e.key === 'Backspace') { this.apagarSelecao(); return; }
       const k = e.key.toLowerCase();
       if (ATALHOS[k] && !mod && !e.shiftKey) { if (ATALHOS[k] === 'forma') this.ferramentas.lista.forma.modo = k === 'l' ? 'contorno' : 'retangulo'; this.ferramentas.usar(ATALHOS[k]); return; }
@@ -858,7 +943,7 @@ class App {
   // Forma → Elemento: reconhece peças do SketchUp (pela geometria) e converte formas
   reconhecerPecas(ids) {
     const m = this.modelo, conta = { parede: 0, laje: 0, forma: 0 };
-    const pos = Object.fromEntries(ids.map((id) => [id, this.geos.get(id)?.solid.pos]).filter(([, p]) => p && p.length));
+    const pos = Object.fromEntries(ids.map((id) => [id, this.geos.get(id)?.solid?.pos]).filter(([, p]) => p && p.length));
     const novos = m.operar('Reconhecer elementos', (d) => Object.entries(pos).map(([id, p]) => { const r = reconhecer(m, d, id, p); if (r) conta[r.tipo]++; return r?.id; }).filter(Boolean));
     this.selecao = new Set(novos); this.selecionar(null, true);
     this.aviso(`Reconhecido: ${conta.parede} parede(s), ${conta.laje} laje(s), ${conta.forma} forma(s)`);
@@ -1146,7 +1231,7 @@ class UI {
       };
     });
   }
-  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.8.0<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
+  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.9.0<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
 
   dialogoAtalhos() {
     const linhas = [...GRUPOS.flatMap((g) => g.ferramentas.filter((id) => FERRAMENTAS[id].pronta && FERRAMENTAS[id].tecla).map((id) => [FERRAMENTAS[id].tecla, FERRAMENTAS[id].nome, g.nome])),
@@ -1309,7 +1394,9 @@ class UI {
     const sel = [...app.selecao].map((id) => m.el(id)).filter(Boolean);
     const f = app.ferramentas?.nomeAtual;
     let h = '';
-    if (sel.length === 1) h = this.painelElemento(sel[0]);
+    const gSel = app.grupoDaSelecao();
+    if (gSel) h = this.painelGrupo(gSel);
+    else if (sel.length === 1) h = this.painelElemento(sel[0]);
     else if (sel.length > 1) {
       h = `<h2>${sel.length} elementos</h2><p class="sub">${[...new Set(sel.map((e) => CLASSES[e.cls].nome))].join(', ')}</p>`;
       const paredes = sel.filter((e) => e.cls === 'wall');
@@ -1509,6 +1596,13 @@ class UI {
         campo('Altura (puxar)', 'fh', fmt(e.h || 0), '0 = só a face') + campo('Base sobre o nível', 'fz', fmt(e.z || 0)) +
         `<label class="campo"><span>Cor</span><input type="color" id="fcor" value="${e.color || '#e6e4de'}"></label>` +
         '<div class="grupo"><div class="grupo-tit">QUANTIDADES</div>' + leitura('Área', fmt(area) + ' m²') + leitura('Volume', fmt(area * Math.abs(e.h || 0), 3) + ' m³') + '</div>' +
+        (() => { const pv = pavimentosDeMassa(m, e), r = resumoPavimentos(pv); return pv.length ? `<div class="grupo"><div class="grupo-tit">PAVIMENTOS DE MASSA (${pv.length})</div><table class="tabela"><thead><tr><th>Nível</th><th>Área</th><th>Pé</th><th>Volume</th></tr></thead><tbody>${pv.map((p) => `<tr><td>${esc(p.nome)}</td><td>${fmt(p.area)}</td><td>${fmt(p.altura)}</td><td>${fmt(p.volume, 1)}</td></tr>`).join('')}</tbody></table>` + leitura('Área bruta total', fmt(r.area) + ' m²') + leitura('Área de fachada', fmt(r.fachada) + ' m²') + '</div>' : '<p class="sub">Puxe a forma até cruzar os níveis para ter pavimentos de massa (área por andar, como no Revit).</p>'; })() +
+        '<div class="grupo"><div class="grupo-tit">MODELAR PELA FACE (REVIT)</div>' +
+        campoSel('Paredes do tipo', 'mfParede', m.doc.wallTypes.map((t) => [t.id, t.name]), app.opcoesParede.type) +
+        campoSel('Lajes do tipo', 'mfLaje', m.doc.slabTypes.map((t) => [t.id, t.name]), m.doc.slabTypes[0].id) +
+        '<div class="linha-acoes"><button class="botao" data-mf="paredes">Paredes pela face</button><button class="botao" data-mf="lajes">Lajes pelos pavimentos</button></div>' +
+        '<div class="linha-acoes"><button class="botao" data-mf="cobertura">Cobertura pela face</button><button class="botao" data-mf="cortina">Pele de vidro pela face</button></div>' +
+        '<div class="linha-acoes"><button class="botao primario" data-mf="tudo">Edifício pela massa</button></div></div>' +
         '<div class="grupo"><div class="grupo-tit">FORMA → ELEMENTO</div>' +
         campoSel('Paredes do tipo', 'convTipo', m.doc.wallTypes.map((t) => [t.id, t.name]), app.opcoesParede.type) +
         '<div class="linha-acoes"><button class="botao" data-conv="laje">Virar laje</button><button class="botao" data-conv="paredes">Virar paredes</button></div>' +
@@ -1542,12 +1636,50 @@ class UI {
     return '';
   }
 
+  painelGrupo(gid) {
+    const m = this.app.modelo, g = m.doc.grupos[gid], ids = membros(m.doc, gid), d = m.doc;
+    const porCls = {}; for (const id of ids) { const c = CLASSES[d.elements[id].cls]?.plural || d.elements[id].cls; porCls[c] = (porCls[c] || 0) + 1; }
+    return `<h2>${g.tipo === 'componente' ? 'Componente' : 'Grupo'}</h2><p class="sub"><span class="etiqueta">${g.tipo === 'componente' ? 'definição ' + esc(g.def) : 'grupo'}</span> ${gid}</p>` +
+      campo('Nome', 'grNome', g.nome) +
+      '<div class="grupo"><div class="grupo-tit">CONTEÚDO</div>' + Object.entries(porCls).map(([k, n]) => leitura(k, String(n))).join('') + (g.def ? leitura('Instâncias', String(contarInstancias(d, g.def))) : '') + '</div>' +
+      '<div class="linha-acoes"><button class="botao primario" data-gr="editar">Editar por dentro</button><button class="botao" data-gr="explodir">Explodir</button></div>' +
+      (g.def ? '<div class="linha-acoes"><button class="botao" data-gr="instancia">Mais uma instância</button><button class="botao" data-gr="unico">Tornar único</button></div>' : '<div class="linha-acoes"><button class="botao" data-gr="componente">Virar componente</button></div>') +
+      '<p class="sub">Mova, copie e gire o grupo como um elemento só. Duplo clique entra para editar; Esc sai.' + (g.def ? ' Editar uma instância muda todas ao sair.' : '') + '</p>' +
+      '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
+  }
+
   ligarInspetor(sel, f) {
     const app = this.app, m = app.modelo, box = $('#inspetor');
     const v = (id) => box.querySelector('#' + id);
     const num = (id) => { const x = v(id); return x && x.value.trim() !== '' ? parseNum(x.value) : null; };
     box.querySelectorAll('[data-obj]').forEach((b) => (b.onclick = () => { app.opcoesObjeto.type = b.dataset.obj; this.inspetor(); }));
     box.querySelectorAll('[data-modo-forma]').forEach((b) => (b.onclick = () => { const t = app.ferramentas.lista.forma; t.modo = b.dataset.modoForma; t.pts = []; t.dicaModo(); this.inspetor(); }));
+    const gSel = app.grupoDaSelecao();
+    if (gSel) {
+      const nm = box.querySelector('#grNome'); if (nm) nm.onchange = () => m.operar('Nome do grupo', (d) => { d.grupos[gSel].nome = nm.value; if (d.grupos[gSel].def) d.definicoes[d.grupos[gSel].def].nome = nm.value; });
+      box.querySelectorAll('[data-gr]').forEach((b) => (b.onclick = () => {
+        const k = b.dataset.gr;
+        if (k === 'editar') app.editarGrupo(gSel);
+        if (k === 'explodir') app.explodirGrupo();
+        if (k === 'unico') app.tornarUnicoGrupo();
+        if (k === 'instancia') { const nid = m.operar('Nova instância', (d) => novaInstancia(m, d, gSel, [2, 0])); app.selecao = new Set(membros(m.doc, nid)); app.selecionar(null, true); }
+        if (k === 'componente') { const nid = m.operar('Grupo em componente', (d) => grupoEmComponente(m, d, gSel)); app.selecao = new Set(membros(m.doc, nid)); app.selecionar(null, true); }
+      }));
+    }
+    box.querySelectorAll('[data-mf]').forEach((b) => (b.onclick = () => {
+      const k = b.dataset.mf, id = sel[0].id, tp = box.querySelector('#mfParede')?.value, tl = box.querySelector('#mfLaje')?.value;
+      if (!pavimentosDeMassa(m, m.el(id)).length) { app.aviso('A massa não cruza nenhum nível: puxe a altura primeiro'); return; }
+      const ids = m.operar({ paredes: 'Paredes pela face', lajes: 'Lajes pelos pavimentos', cobertura: 'Cobertura pela face', cortina: 'Pele de vidro pela face', tudo: 'Edifício pela massa' }[k], (d) => {
+        if (k === 'paredes') return paredesPelaFace(m, d, id, tp);
+        if (k === 'lajes') return lajesPelosPavimentos(m, d, id, tl);
+        if (k === 'cobertura') return coberturaPelaFace(m, d, id);
+        if (k === 'cortina') return cortinaPelaFace(m, d, id, app.ladoMassa ?? null);
+        const r = [...paredesPelaFace(m, d, id, tp), ...lajesPelosPavimentos(m, d, id, tl), ...coberturaPelaFace(m, d, id)];
+        return r;
+      });
+      app.selecao = new Set(ids); app.selecionar(null, true);
+      app.aviso(`${ids.length} elementos criados pela face da massa`);
+    }));
     box.querySelectorAll('[data-conv]').forEach((b) => (b.onclick = () => {
       const k = b.dataset.conv;
       if (k === 'reconhecer') app.reconhecerPecas(sel.filter((e) => e.cls === 'mesh' || e.cls === 'mass').map((e) => e.id));

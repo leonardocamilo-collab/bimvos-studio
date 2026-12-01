@@ -1,6 +1,8 @@
 // Painéis de Informações dos elementos de Construção da 0.6, descritos por campos.
 // O mesmo descritor serve à ferramenta (opções de desenho) e ao elemento selecionado.
 
+import { criarProposto, dialogoImportarTerreno, dialogoMemorial } from './sitio.js';
+import { envelopeZoneamento, indicesDoLote } from '../massa.js';
 import { fmt, parseNum } from '../math.js';
 import { abrirNos } from './nos.js';
 
@@ -8,7 +10,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const leitura = (rot, val) => `<div class="campo"><span>${rot}</span><span class="leitura">${esc(val)}</span></div>`;
 
 // ferramenta → classe do elemento
-export const FERR06 = { siga: 'sweep', nurbs: 'nurbs', cobertura: 'roof', escada: 'stair', guarda: 'railing', cortina: 'curtain', terreno: 'terrain', claraboia: 'skylight' };
+export const FERR06 = { plataforma: 'pad', subdivisao: 'subdiv', lote: 'lote', siga: 'sweep', nurbs: 'nurbs', cobertura: 'roof', escada: 'stair', guarda: 'railing', cortina: 'curtain', terreno: 'terrain', claraboia: 'skylight' };
 
 export const OPCOES06 = () => ({
   roof: { kind: 'quatro', slope: 30, beiral: 0.5, thickness: 0.12, offset: 0, material: 'M-TEL', lado: -1 },
@@ -16,6 +18,9 @@ export const OPCOES06 = () => ({
   railing: { kind: 'vidro', height: 1.1, offset: 0 },
   curtain: { type: 'PC-ALU50', height: null, offset: 0, mod: null, trav: null },
   terrain: { z: 0, zPonto: 0, equidistancia: 1 },
+  pad: { z: 0, esp: 0.3, material: 'M-CON' },
+  subdiv: { h: 0.03, material: 'M-CAL', name: 'Calçada' },
+  lote: {},
   skylight: { w: 0.9, d: 0.9, rot: 0 },
   sweep: { kind: 'platibanda', w: 0.19, h: 0.8, z: 0, lado: 'dentro', material: 'M-REB' },
   nurbs: { forma: 'onda', amplitude: 0.8, ondas: 1, base: 3, espessura: 0.06, material: 'M-CON' },
@@ -53,8 +58,12 @@ function campos(m, cls, kind) {
     ['offset', 'Base (m)', 'num'],
   ];
   if (cls === 'terrain') return [
-    ['equidistancia', 'Curvas a cada (m)', 'num'],
+    ['equidistancia', 'Curvas a cada (m)', 'num'], ['principal', 'Curva principal a cada', 'num', 'curvas (rotuladas)'], ['esp', 'Espessura abaixo (m)', 'num'],
+    ['material', 'Material', 'sel', m.doc.materials.map((x) => [x.id, x.name])],
   ];
+  if (cls === 'pad') return [['z', 'Cota da plataforma (m)', 'num', 'relativa ao nível'], ['esp', 'Espessura (m)', 'num'], ['material', 'Material', 'sel', m.doc.materials.map((x) => [x.id, x.name])], ['name', 'Nome', 'txt']];
+  if (cls === 'subdiv') return [['name', 'Nome', 'txt'], ['h', 'Altura sobre o terreno (m)', 'num'], ['material', 'Material', 'sel', m.doc.materials.map((x) => [x.id, x.name])]];
+  if (cls === 'lote') return [['name', 'Nome', 'txt'], ['gabarito', 'Gabarito (altura máxima, m)', 'num', 'para o envelope']];
   if (cls === 'nurbs') return [
     ['forma', 'Forma', 'sel', [['onda', 'Onda'], ['ondas2', 'Ondas cruzadas'], ['sela', 'Sela (paraboloide)'], ['cupula', 'Cúpula']]],
     ['amplitude', 'Amplitude (m)', 'num'], ['ondas', 'Ondas', 'num'], ['base', 'Altura da base (m)', 'num', 'acima do nível'],
@@ -102,7 +111,7 @@ function lerCampo(box, pre, [k, , tipo]) {
   return isNaN(n) ? undefined : n;
 }
 
-const TITULO = { sweep: ['Siga-me', 'IfcBuildingElementProxy'], grid: ['Sistema de grelha', 'IfcGrid'], nurbs: ['Superfície NURBS', 'IfcBuildingElementProxy'], param: ['Paramétrico', 'IfcShadingDevice'], anot: ['Anotação', '2D'], skylight: ['Claraboia', 'IfcWindow · SKYLIGHT'], guia: ['Linha guia', 'apoio'], roof: ['Cobertura', 'IfcRoof'], stair: ['Escada', 'IfcStair'], railing: ['Guarda-corpo', 'IfcRailing'], curtain: ['Parede cortina', 'IfcCurtainWall'], terrain: ['Terreno', 'IfcGeographicElement'] };
+const TITULO = { sweep: ['Siga-me', 'IfcBuildingElementProxy'], grid: ['Sistema de grelha', 'IfcGrid'], nurbs: ['Superfície NURBS', 'IfcBuildingElementProxy'], param: ['Paramétrico', 'IfcShadingDevice'], anot: ['Anotação', '2D'], skylight: ['Claraboia', 'IfcWindow · SKYLIGHT'], guia: ['Linha guia', 'apoio'], roof: ['Cobertura', 'IfcRoof'], stair: ['Escada', 'IfcStair'], railing: ['Guarda-corpo', 'IfcRailing'], curtain: ['Parede cortina', 'IfcCurtainWall'], terrain: ['Terreno', 'IfcGeographicElement'], pad: ['Plataforma', 'IfcSlab · BASESLAB'], subdiv: ['Subdivisão do terreno', 'IfcGeographicElement'], lote: ['Lote', 'divisa'] };
 const DICA = {
   sweep: 'Com uma forma, laje, cobertura, ambiente ou guarda-corpo selecionado, o perfil corre pelo contorno dele. Sem seleção: clique os pontos do caminho; clique no primeiro para fechar, Enter para deixar aberto.',
   nurbs: 'Dois cantos opostos em planta. A forma (onda, sela, cúpula), a altura e a espessura ficam aqui e mudam a superfície na hora.',
@@ -111,6 +120,9 @@ const DICA = {
   railing: 'Clique em cada canto; Enter termina. Barras com vão de até 11 cm.',
   curtain: 'Clique no começo e em cada canto, como a parede. A grade segue o perfil.',
   skylight: 'Clique sobre uma cobertura (a claraboia segue a água) ou uma laje (que ganha o furo). R gira 90°.',
+  pad: 'Desenhe a plataforma sobre o terreno (Revit: Building Pad). A superfície fica plana na cota dela e o corte e o aterro saem em Informações.',
+  subdiv: 'Desenhe a área (calçada, via, gramado) sobre o terreno. Ela segue a superfície, com material próprio.',
+  lote: 'Desenhe a divisa do lote, ou use Projeto → Lote por rumos e distâncias.',
   terrain: 'Desenhe o contorno do lote. Depois dê a cota de cada canto e acrescente pontos cotados.',
 };
 
@@ -135,14 +147,25 @@ function quantidades(m, e, g) {
   if (e.cls === 'sweep') q.push(leitura('Comprimento', fmt(g.L) + ' m'), leitura('Seção', fmt(g.areaPerfil * 10000, 0) + ' cm²'), leitura('Volume', fmt(g.volume, 3) + ' m³'), leitura('Caminho', `${e.caminho.length} pontos · ${e.fechado ? 'fechado' : 'aberto'}`));
   if (e.cls === 'param') { const gr = m.doc.grafos?.[e.grafo]; q.push(leitura('Peças', String(g.pecas)), leitura('Nós', String(gr?.nos.length || 0))); }
   if (e.cls === 'skylight') q.push(leitura('Área de luz', fmt(g.area) + ' m²'), leitura('Sobre', m.el(e.host) ? (m.el(e.host).cls === 'roof' ? 'cobertura' : 'laje') : '—'));
-  if (e.cls === 'terrain') q.push(leitura('Área do lote', fmt(g.area) + ' m²'), leitura('Superfície', fmt(g.areaSuperficie) + ' m²'), leitura('Cotas', `${fmt(g.zMin)} a ${fmt(g.zMax)} m`),
-    leitura('Volume acima de 0', fmt(g.volume, 1) + ' m³'), leitura('Triângulos', String(g.triangulos)));
+  if (e.cls === 'terrain') {
+    const Z0 = m.doc.project?.geo?.Z0 || 0;
+    q.push(leitura('Área em planta', fmt(g.area) + ' m²'), leitura('Superfície', fmt(g.areaSuperficie) + ' m²'), leitura('Cotas', `${fmt(g.zMin + Z0)} a ${fmt(g.zMax + Z0)} m${Z0 ? ' (reais)' : ''}`),
+      leitura('Pontos · triângulos', `${(g.pontos || 0).toLocaleString('pt-BR')} · ${g.triangulos.toLocaleString('pt-BR')}`), leitura('Curvas de nível', String(g.curvas)));
+    if (e.origem?.arquivo) q.push(leitura('Importado de', `${e.origem.arquivo}${e.origem.epsg ? ' · EPSG:' + e.origem.epsg : ''}`));
+    const pads = Object.entries(g.movimento || {});
+    if (pads.length) { const c = pads.reduce((s, [, v]) => s + v.corte, 0), a = pads.reduce((s, [, v]) => s + v.aterro, 0); q.push(leitura(`Plataformas (${pads.length}) · corte`, fmt(c, 1) + ' m³'), leitura('Plataformas · aterro', fmt(a, 1) + ' m³')); }
+    if (g.terraplenagem) q.push(leitura('Corte (contra o existente)', fmt(g.terraplenagem.corte, 1) + ' m³'), leitura('Aterro (contra o existente)', fmt(g.terraplenagem.aterro, 1) + ' m³'), leitura('Saldo', fmt(g.terraplenagem.liquido, 1) + ' m³ ' + (g.terraplenagem.liquido >= 0 ? '(bota-fora)' : '(empréstimo)')));
+  }
+  if (e.cls === 'pad') { const mv = g.mv; q.push(leitura('Área', fmt(g.area) + ' m²'), leitura('Volume da placa', fmt(g.volume, 2) + ' m³')); if (mv) q.push(leitura('Corte', fmt(mv.corte, 1) + ' m³'), leitura('Aterro', fmt(mv.aterro, 1) + ' m³'), leitura('Saldo', fmt(mv.liquido, 1) + ' m³')); }
+  if (e.cls === 'subdiv') q.push(leitura('Área', fmt(g.area) + ' m²'));
+  if (e.cls === 'lote') q.push(leitura('Área', fmt(g.area) + ' m²'), leitura('Perímetro', fmt(g.perimetro) + ' m'), leitura('Vértices', String(e.pts.length)));
   return '<div class="grupo"><div class="grupo-tit">QUANTIDADES</div>' + q.join('') + '</div>';
 }
 
 export function painelElemento06(app, e) {
   if (!TITULO[e.cls]) return null;
-  const m = app.modelo, g = app.geos.get(e.id);
+  const m = app.modelo, g0 = app.geos.get(e.id);
+  const g = g0 && e.cls === 'pad' ? { ...g0, mv: app.geos.get(e.host)?.movimento?.[e.id] } : g0;
   let [t, ifc] = TITULO[e.cls];
   if (e.cls === 'anot') t = { nivel: 'Cota de nível', texto: 'Texto', etiqueta: 'Etiqueta', raio: 'Cota radial', angulo: 'Cota de ângulo' }[e.kind] || t;
   const niveis = m.niveisOrdenados().map((l) => [l.id, l.name]);
@@ -150,11 +173,20 @@ export function painelElemento06(app, e) {
   let extra = '';
   if (e.cls === 'grid') extra = `<div class="grupo"><div class="grupo-tit">EIXOS (${e.eixos.length})</div>` + e.eixos.map((x, i) => `<label class="campo"><span>Eixo ${i + 1}</span><input data-gn="${i}" value="${esc(x.nome)}"></label>`).join('') + '<div class="linha-acoes"><button class="botao" data-a6="grelha">Refazer pelos espaçamentos…</button></div></div>';
   if (e.cls === 'terrain') {
-    extra = '<div class="grupo"><div class="grupo-tit">CANTOS DO LOTE · COTA (m)</div>' +
+    extra = '<div class="grupo"><div class="grupo-tit">MODIFICAR O TERRENO (REVIT)</div><div class="linha-acoes"><button class="botao" data-a6="plataforma">Plataforma</button><button class="botao" data-a6="subdivisao">Subdivisão</button></div>' +
+      (e.base ? '<div class="linha-acoes"><button class="botao" data-a6="verExistente">Mostrar o existente</button></div>' : '<div class="linha-acoes"><button class="botao" data-a6="proposto">Criar terreno proposto</button></div>') +
+      '<div class="linha-acoes"><button class="botao" data-a6="importarTerreno">Importar pontos…</button></div></div>' +
+      (e.pts.length > 40 ? `<p class="sub">${e.pts.length} pontos no contorno e ${(e.pontos || []).length} por dentro (importados).</p>` : '<div class="grupo"><div class="grupo-tit">CANTOS DO LOTE · COTA (m)</div>' +
       e.pts.map((p, i) => `<label class="campo"><span>${i + 1} · ${fmt(p[0])} ; ${fmt(p[1])}</span><input data-tz="${i}" value="${fmt(p[2] || 0)}"></label>`).join('') + '</div>' +
       `<div class="grupo"><div class="grupo-tit">PONTOS COTADOS (${(e.pontos || []).length})</div>` +
       (e.pontos || []).map((p, i) => `<label class="campo"><span>${fmt(p[0])} ; ${fmt(p[1])} <button class="mini" data-tdel="${i}" title="Tirar o ponto">×</button></span><input data-tp="${i}" value="${fmt(p[2])}"></label>`).join('') +
-      '<div class="linha-acoes"><button class="botao" data-a6="pontos">Adicionar pontos cotados</button></div></div>';
+      '<div class="linha-acoes"><button class="botao" data-a6="pontos">Adicionar pontos cotados</button></div></div>');
+  }
+  if (e.cls === 'lote') {
+    const r = e.recuos || [5, 1.5, 3, 1.5];
+    extra = '<div class="grupo"><div class="grupo-tit">RECUOS POR LADO (m)</div>' + e.pts.map((_, i) => `<label class="campo"><span>Lado ${i + 1}${i === 0 ? ' (frente)' : ''}${e.lados?.[i]?.conf ? ' · ' + esc(e.lados[i].conf) : ''}</span><input data-rec="${i}" value="${fmt(r[i] ?? r[r.length - 1] ?? 0)}"></label>`).join('') +
+      '<div class="linha-acoes"><button class="botao primario" data-a6="envelope">Envelope de zoneamento</button></div><div class="linha-acoes"><button class="botao" data-a6="memorial">Memorial descritivo</button></div></div>' +
+      (() => { const ix = indicesDoLote(m, app.geos, e.id); return ix ? '<div class="grupo"><div class="grupo-tit">ESTUDO DE MASSA NO LOTE</div>' + leitura('Projeção das massas', fmt(ix.projecao) + ' m²') + leitura('Taxa de ocupação', fmt(ix.to * 100, 1) + '%') + leitura('Área dos pavimentos', fmt(ix.construida) + ' m²') + leitura('Coeficiente (CA)', fmt(ix.ca, 2)) + '</div>' : ''; })();
   }
   return `<h2>${t}</h2><p class="sub"><span class="etiqueta">${ifc}</span> ${e.id}</p>` +
     sel('Nível', 'e6_level', niveis, e.level) + sel('Camada', 'e6_layer', m.doc.layers.map((l) => [l.id, l.name]), e.layer) +
@@ -177,6 +209,13 @@ export function ligar06(app, box, sel, f) {
     box.querySelectorAll('[data-tdel]').forEach((b) => (b.onclick = (ev) => { ev.preventDefault(); m.operar('Tirar ponto', (d) => { d.elements[id].pontos.splice(+b.dataset.tdel, 1); }); }));
     box.querySelectorAll('[data-gn]').forEach((x) => (x.onchange = () => { const v = x.value.trim(); if (v) m.operar('Nome do eixo', (d) => { d.elements[id].eixos[+x.dataset.gn].nome = v; }); }));
     box.querySelectorAll('[data-a6=grelha]').forEach((b) => (b.onclick = () => app.ui.dialogoGrelha(id)));
+    box.querySelectorAll('[data-a6]').forEach((b) => { const k = b.dataset.a6; const acoes = {
+      plataforma: () => app.ferramentas.usar('plataforma'), subdivisao: () => app.ferramentas.usar('subdivisao'), proposto: () => criarProposto(app, id),
+      verExistente: () => m.operar('Mostrar existente', (d) => { const b0 = d.elements[d.elements[id].base]; if (b0) b0.mostrar = !b0.mostrar; }),
+      importarTerreno: () => dialogoImportarTerreno(app.ui), memorial: () => dialogoMemorial(app.ui, id),
+      envelope: () => { const nid = m.operar('Envelope de zoneamento', (d) => envelopeZoneamento(m, d, id)); if (nid) { app.selecionar(nid); app.aviso('Envelope: o volume que os recuos e o gabarito permitem'); } else app.aviso('Os recuos não deixam área no lote'); } };
+      if (acoes[k]) b.onclick = acoes[k]; });
+    box.querySelectorAll('[data-rec]').forEach((x) => (x.onchange = () => { const v = parseNum(x.value); if (!isNaN(v)) m.operar('Recuo', (d) => { const l = d.elements[id]; l.recuos = l.pts.map((_, i) => (i === +x.dataset.rec ? v : (l.recuos || [5, 1.5, 3, 1.5])[i] ?? (l.recuos || [])[(l.recuos || []).length - 1] ?? 0)); }); }));
     box.querySelectorAll('[data-a6=nos]').forEach((b) => (b.onclick = () => abrirNos(app, id)));
     box.querySelectorAll('[data-a6=pontos]').forEach((b) => (b.onclick = () => { const t = app.ferramentas.lista.terreno; t.alvo = id; app.ferramentas.usar('terreno'); }));
     return;

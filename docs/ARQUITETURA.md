@@ -79,6 +79,11 @@ js/
   ferramentasConstrucao.js  Cobertura, Escada, Guarda-corpo, Parede cortina, Terreno
   construcao.js        geometria desses cinco (águas, lances e Blondel, grade, Delaunay e curvas de nível)
   ui/paineis06.js      os painéis de Informações deles (e das anotações), descritos por campos
+  geo.js               levantamento: lerPontos (CSV/TXT/XYZ), lerDXF, casco, desbaste, UTM ↔ local, rumos, memorial
+  terreno.js           plataforma, subdivisão, corte e aterro (TIN com grade de busca), curvas principais, lote e recuos
+  massa.js             pavimentos de massa, modelar pela face, envelope de zoneamento, índices do lote
+  grupos.js            grupos e componentes (definições, instâncias, sincronizar, tornar único, explodir)
+  ui/sitio.js          importar terreno, localização, lote por rumos, memorial, terreno proposto
   atributos.js         canetas, tramas (linhasTrama), vistas do modelo, sobreposição gráfica, propriedades, classificação
   ui/gestorAtributos.js  Gestor de atributos (abas) · ui/propriedades.js  propriedades e classificação em Informações
   grelha.js            sistema de grelha: eixosGrelha, desenhoGrelha (bolhas), cruzamentosGrelha

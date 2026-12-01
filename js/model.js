@@ -26,6 +26,9 @@ export const CLASSES = {
   railing: { nome: 'Guarda-corpo', plural: 'Guarda-corpos', ifc: 'IfcRailing' },
   curtain: { nome: 'Parede cortina', plural: 'Paredes cortina', ifc: 'IfcCurtainWall' },
   terrain: { nome: 'Terreno', plural: 'Terrenos', ifc: 'IfcGeographicElement' },
+  pad: { nome: 'Plataforma', plural: 'Plataformas', ifc: 'IfcSlab' },
+  subdiv: { nome: 'Subdivisão do terreno', plural: 'Subdivisões do terreno', ifc: 'IfcGeographicElement' },
+  lote: { nome: 'Lote', plural: 'Lotes', ifc: '' },
   anot: { nome: 'Anotação', plural: 'Anotações', ifc: '' },
   skylight: { nome: 'Claraboia', plural: 'Claraboias', ifc: 'IfcWindow' },
   guia: { nome: 'Linha guia', plural: 'Linhas guia', ifc: '' },
@@ -47,7 +50,7 @@ export const COMBINACOES_PADRAO = [
   { id: 'CB-IMP', name: 'Implantação', on: ['L-PAR', 'L-LAJ', 'L-COB', 'L-TER', 'L-COT'] },
 ];
 
-export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB', section: 'L-COT', dim: 'L-COT', roof: 'L-COB', stair: 'L-CIR', railing: 'L-CIR', curtain: 'L-FAC', terrain: 'L-TER', anot: 'L-COT', skylight: 'L-COB', guia: 'L-REF', grid: 'L-REF', sweep: 'L-FOR', nurbs: 'L-FOR', param: 'L-FAC' };
+export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB', section: 'L-COT', dim: 'L-COT', roof: 'L-COB', stair: 'L-CIR', railing: 'L-CIR', curtain: 'L-FAC', terrain: 'L-TER', pad: 'L-TER', subdiv: 'L-TER', lote: 'L-TER', anot: 'L-COT', skylight: 'L-COB', guia: 'L-REF', grid: 'L-REF', sweep: 'L-FOR', nurbs: 'L-FOR', param: 'L-FAC' };
 
 // categorias de ambiente (cor de fundo na planta)
 export const CATEGORIAS_AMBIENTE = [
@@ -73,6 +76,11 @@ export const MATERIAIS_PADRAO = [
   ['M-FIB', 'Telha metálica', '#9ea4a8', 150, 'Cobertura'],
   ['M-ALU', 'Alumínio', '#8e949a', 700, 'Metal'],
   ['M-TER', 'Terra e grama', '#a8b98a', 10, 'Terreno'],
+  ['M-GRA', 'Grama', '#86a85e', 10, 'Terreno'],
+  ['M-CAL', 'Calçada de concreto', '#d3d0c8', 20, 'Piso'],
+  ['M-PAV', 'Piso intertravado', '#a29e96', 20, 'Piso'],
+  ['M-ASF', 'Asfalto', '#5b5d60', 20, 'Piso'],
+  ['M-BRI', 'Brita', '#b5b1a7', 15, 'Terreno'],
 ];
 
 // Biblioteca de objetos: medidas em metros (largura x profundidade x altura); a forma é paramétrica
@@ -129,6 +137,8 @@ export function migrar(doc) {
   for (const e of Object.values(doc.elements || {})) {
     if (CAMADA_PADRAO[e.cls] && !e.layer) e.layer = CAMADA_PADRAO[e.cls];
   }
+  doc.grupos ||= {}; doc.definicoes ||= {};
+  for (const gid of Object.keys(doc.grupos)) if (!Object.values(doc.elements).some((e) => e.grupo === gid)) delete doc.grupos[gid]; // grupo vazio some
   doc.zoneCats ||= CATEGORIAS_AMBIENTE.map(([id, nome, cor]) => ({ id, nome, cor }));
   migrarAtributos(doc);
   return doc;
@@ -408,11 +418,29 @@ export class Modelo {
       mod: props.mod ?? null, trav: props.trav ?? null, name: '', layer: props.layer || CAMADA_PADRAO.curtain };
     return id;
   }
+  criarPlataforma(d, host, pts, props = {}) {
+    const id = this.novoId('PLT');
+    d.elements[id] = { id, cls: 'pad', host, level: props.level || d.elements[host]?.level || d.levels[0].id, pts: pts.map((p) => [r4(p[0]), r4(p[1])]), z: r4(props.z ?? 0), esp: props.esp ?? 0.3,
+      material: props.material || 'M-CON', name: props.name || 'Plataforma', layer: props.layer || CAMADA_PADRAO.pad };
+    return id;
+  }
+  criarSubdivisao(d, host, pts, props = {}) {
+    const id = this.novoId('SUB');
+    d.elements[id] = { id, cls: 'subdiv', host, level: props.level || d.elements[host]?.level || d.levels[0].id, pts: pts.map((p) => [r4(p[0]), r4(p[1])]), h: props.h ?? 0.03,
+      material: props.material || 'M-CAL', name: props.name || 'Calçada', layer: props.layer || CAMADA_PADRAO.subdiv };
+    return id;
+  }
+  criarLote(d, pts, props = {}) {
+    const id = this.novoId('LOT');
+    d.elements[id] = { id, cls: 'lote', level: props.level || d.levels[0].id, pts: pts.map((p) => [r4(p[0]), r4(p[1])]), name: props.name || 'Lote', lados: props.lados || null,
+      recuos: props.recuos || [5, 1.5, 3, 1.5], gabarito: props.gabarito ?? 10, layer: props.layer || CAMADA_PADRAO.lote };
+    return id;
+  }
   criarTerreno(d, pts, props = {}) {
     const id = this.novoId('TER');
     d.elements[id] = { id, cls: 'terrain', level: props.level || d.levels[0].id, pts: pts.map((p) => [r4(p[0]), r4(p[1]), r4(p[2] ?? props.z ?? 0)]),
-      pontos: (props.pontos || []).map((p) => [r4(p[0]), r4(p[1]), r4(p[2])]), equidistancia: props.equidistancia ?? 1, esp: 1,
-      name: '', layer: props.layer || CAMADA_PADRAO.terrain };
+      pontos: (props.pontos || []).map((p) => [r4(p[0]), r4(p[1]), r4(p[2])]), equidistancia: props.equidistancia ?? 1, principal: props.principal ?? 5, esp: props.esp ?? 1,
+      base: props.base || null, mostrar: true, origem: props.origem || null, name: props.name || '', layer: props.layer || CAMADA_PADRAO.terrain };
     return id;
   }
 

@@ -6,6 +6,7 @@ import { abrirPainel } from './bandeja.js';
 import { fecharOutras } from './abas.js';
 import { dialogoTipos } from './tipos.js';
 import { abrirGestorAtributos } from './gestorAtributos.js';
+import { dialogoImportarTerreno, dialogoLotePorRumos, dialogoLocalizacao } from './sitio.js';
 
 // marcas (✓): ajudas de desenho e painéis visíveis
 const PAINEL = { caixa: 'sem-caixa', navegador: 'sem-navegador', bandeja: 'sem-bandeja', infobox: 'sem-infobox', abas: 'sem-abas' };
@@ -42,7 +43,7 @@ export function comandos(app, ui) {
 
     novaFolha: () => app.novaFolha(), projetoLegal: () => app.projetoLegal(), cotarPlanta: () => app.cotarPlantaAuto(), ambientesAuto: () => app.ambientesAuto(), publicar: () => app.publicarCaderno(),
     quadroAreas: () => ui.dialogoQuadro('areas'), quadroEsquadrias: () => ui.dialogoQuadro('esquadrias'), estatisticas: () => ui.dialogoQuadro('legal'),
-    local: () => ui.dialogoProjeto(), materiais: () => abrirGestorAtributos(ui, 'materiais'), gestorAtributos: () => abrirGestorAtributos(ui, 'canetas'),
+    local: () => ui.dialogoProjeto(), materiais: () => abrirGestorAtributos(ui, 'materiais'), gestorAtributos: () => abrirGestorAtributos(ui, 'canetas'), criarGrupo: () => app.agrupar(false), criarComponente: () => app.agrupar(true), editarGrupo: () => app.editarGrupo(), sairGrupo: () => app.sairGrupo(), explodir: () => app.explodirGrupo(), tornarUnico: () => app.tornarUnicoGrupo(), importarTerreno: () => dialogoImportarTerreno(ui), loteRumos: () => dialogoLotePorRumos(ui), localizacao: () => dialogoLocalizacao(ui),
     eixoReset: () => app.modelo.operar('Eixo de trabalho', (d) => { d.workAxes = { origin: [0, 0], angle: 0 }; }),
     atalhos: () => ui.dialogoAtalhos(), catalogo: () => ui.dialogoCatalogo(), sobre: () => ui.dialogoLicencas('regras'), licencas: () => ui.dialogoLicencas(),
     inicio: () => abrirInicio(app), aprendizado: () => abrirInicio(app, 'aprender'), novidades: () => abrirInicio(app, 'novidades'),

@@ -691,3 +691,13 @@ dialog.largo { width: min(980px, 94vw); }
 .amostra { width: 40px; height: 24px; display: block; }
 .linha-acoes.esq { justify-content: flex-start; }
 .sel-local { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(0,0,0,.12); }
+
+/* terreno e lote */
+.rot-curva { position: absolute; font-size: 10px; color: #6b5a3a; background: rgba(250,250,247,.85); padding: 0 2px; pointer-events: none; white-space: nowrap; }
+.rot-lote { position: absolute; font-size: 10px; color: #8a2b1f; pointer-events: none; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.rot-vertice { position: absolute; transform: translate(-50%, -140%); font-size: 10px; font-weight: 700; color: #8a2b1f; pointer-events: none; text-shadow: 0 0 3px #fff; }
+
+/* edição de grupo/componente (SketchUp): faixa no alto da vista */
+.editando-grupo { position: fixed; top: 112px; left: 50%; transform: translateX(-50%); z-index: 30; background: #1b1a1a; color: #f4f8e8; font-size: 12px; padding: 6px 14px; border-radius: 99px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.editando-grupo b { color: #bfff03; font-weight: 600; }
+textarea.memorial { width: 100%; min-height: 200px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid rgba(0,0,0,.12); border-radius: 8px; padding: 10px; background: #fafaf7; resize: vertical; box-sizing: border-box; }

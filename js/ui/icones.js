@@ -23,6 +23,9 @@ export const ICONES = {
   cortina: '<rect x="4" y="3.5" width="16" height="17" rx="1.2"/><path d="M9.3 3.5v17M14.7 3.5v17M4 9.2h16M4 14.8h16"/>',
   claraboia: '<path d="M2.5 18 12 6l9.5 12"/><path d="M9.6 13.4 12 10.4l2.4 3-2.4 2.4z"/>',
   abertura: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.8"/><path d="M8.5 19.5v-9h7v9" stroke-dasharray="2 2"/>',
+  plataforma: '<path d="M2.5 17c2.2-3 4-4.6 5.6-3.6L10 14.5h6l1.6-1.2c1.5-1 2.7.4 3.9 2"/><path d="M7 14.5 10 11h6l3 3.5"/><path d="M2.5 20h19"/>',
+  subdivisao: '<path d="M2.5 15c2.5-3.6 4.6-5 7-3s4.4-4.4 7.2-4.4c2 0 3.4 1.4 4.8 3"/><path d="M7.5 12.8 11 16.8l5-6" stroke-dasharray="1.6 1.6"/><path d="M2.5 20h19"/>',
+  lote: '<path d="M4 6.5 18.5 4 20 17.5 6 20z" stroke-dasharray="3 1.5 .6 1.5"/><circle cx="4" cy="6.5" r="1.2" class="f"/><circle cx="18.5" cy="4" r="1.2" class="f"/><circle cx="20" cy="17.5" r="1.2" class="f"/><circle cx="6" cy="20" r="1.2" class="f"/>',
   terreno: '<path d="M2.5 16c2.5-3.8 4.6-5.5 7-3.2s4.4-4.8 7.2-4.8c2 0 3.4 1.6 4.8 3.2"/><path d="M2.5 20h19"/>',
   ambiente: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M8 10.5h8M8 13.8h5"/>',
 

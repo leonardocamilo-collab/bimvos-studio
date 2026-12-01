@@ -30,7 +30,7 @@ ok(!foraDosMenus.length, `toda ferramenta de modelagem, vista e documentação e
 const marcas = MENUS.flatMap((m) => m.itens).filter((i) => Array.isArray(i) && i[0].startsWith('marca:')).map((i) => i[0].slice(6));
 ok(['grade', 'origem', 'pontos', 'meio', 'naParede', 'eixos', 'guias', 'passo'].every((k) => marcas.includes(k)), 'Vista: as ajudas de desenho ligam e desligam');
 ok(['caixa', 'navegador', 'bandeja', 'infobox', 'abas'].every((k) => marcas.includes(k)), 'Janela: cada painel aparece e some');
-ok(GRUPOS.map((g) => g.id).join() === 'selecao,modelagem,livre,vista,documentacao,auxiliares,parametrico', 'caixa em seções: Seleção, Modelagem, Desenho livre, Ponto de vista, Documentação, Eixos e guias, Paramétrico');
+ok(GRUPOS.map((g) => g.id).join() === 'selecao,modelagem,sitio,livre,vista,documentacao,auxiliares,parametrico', 'caixa em seções: Seleção, Modelagem, Massa e terreno, Desenho livre, Ponto de vista, Documentação, Eixos e guias, Paramétrico');
 ok(NAVEGADOR.map((a) => a.id).join() === 'projeto,vistas,pranchas,publicar', 'Navegador com os quatro mapas');
 ok(PAINEIS[0].id === 'info' && PAINEIS.length === 7, 'Bandeja com Informações em cima e 7 painéis');
 

@@ -2,6 +2,7 @@
 // Cada função devolve { solid, frame?, glass?, plan, pegada, ...medidas } como as de geom.js.
 
 import { MalhaBuilder, area2d, earcut2d } from './geom.js';
+import { pontosComPlataformas, tin, curvasPrincipais, corteAterro } from './terreno.js';
 import { v2, intersectLines } from './math.js';
 
 const EPS = 1e-7;
@@ -339,8 +340,10 @@ export function geometriaTerreno(modelo, t) {
   if (!t.pts || t.pts.length < 3) return null;
   const zb = modelo.nivel(t.level).elevation;
   const borda = t.pts.map((p) => [p[0], p[1], p[2] ?? 0]);
-  const todos = [...borda, ...(t.pontos || []).filter((p) => dentro(p, borda))];
-  const tris = delaunay(todos).filter((tr) => { const c = [0, 1].map((k) => (todos[tr[0]][k] + todos[tr[1]][k] + todos[tr[2]][k]) / 3); return dentro(c, borda); });
+  const original = [...borda, ...(t.pontos || []).filter((p) => dentro(p, borda))];
+  const todos = pontosComPlataformas(modelo, t, original); // plataformas achatam a superfície (Revit: Building Pad)
+  const T = tin(todos);
+  const tris = T.tris.filter((tr) => { const c = [0, 1].map((k) => (todos[tr[0]][k] + todos[tr[1]][k] + todos[tr[2]][k]) / 3); return dentro(c, borda); });
   const mb = new MalhaBuilder();
   const P3 = todos.map((p) => [p[0], p[1], zb + p[2]]);
   for (const tr of tris) mb.poly(tr.map((k) => P3[k]));
@@ -363,7 +366,7 @@ export function geometriaTerreno(modelo, t) {
         const a = q[e], b = q[(e + 1) % 3];
         if ((a[2] - zc) * (b[2] - zc) < 0 || (Math.abs(a[2] - zc) < 1e-9 && Math.abs(b[2] - zc) > 1e-9)) { const s = (zc - a[2]) / (b[2] - a[2]); cortes.push([a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s]); }
       }
-      if (cortes.length >= 2 && v2.dist(cortes[0], cortes[1]) > 1e-6) { plan.push([cortes[0], cortes[1]]); curvas.push(zc); }
+      if (cortes.length >= 2 && v2.dist(cortes[0], cortes[1]) > 1e-6) { const s = [cortes[0], cortes[1]]; s.z = Math.round(zc * 1e6) / 1e6; plan.push(s); curvas.push(zc); }
     }
   }
   B.forEach((p, i) => plan.push([p, B[(i + 1) % B.length]]));
@@ -373,8 +376,14 @@ export function geometriaTerreno(modelo, t) {
   // volume acima do nível de referência (para movimento de terra)
   let vol = 0;
   for (const tr of tris) { const q = tr.map((k) => todos[k]); vol += Math.abs(area2d(q)) * (q[0][2] + q[1][2] + q[2][2]) / 3; }
-  return { solid, plan, pegada: borda, area, areaSuperficie: area3, volume: vol, triangulos: tris.length, zMin: Math.min(...zs), zMax: z1, curvas: new Set(curvas).size, z0: zmin, z1: zb + z1,
-    zEm: (p) => { for (const tr of tris) { const [a, b, c] = tr.map((k) => todos[k]); const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); const l1 = ((b[1] - c[1]) * (p[0] - c[0]) + (c[0] - b[0]) * (p[1] - c[1])) / d, l2 = ((c[1] - a[1]) * (p[0] - c[0]) + (a[0] - c[0]) * (p[1] - c[1])) / d, l3 = 1 - l1 - l2; if (l1 >= -1e-9 && l2 >= -1e-9 && l3 >= -1e-9) return zb + l1 * a[2] + l2 * b[2] + l3 * c[2]; } return null; } };
+  const { grossas, rotulos } = curvasPrincipais(plan, eq, t.principal || 5, (modelo.doc.project?.geo?.Z0 || 0) + zb);
+  // movimento de terra de cada plataforma: superfície original × plataforma
+  const movimento = {};
+  const pads = modelo.elementos.filter((e) => e.cls === 'pad' && e.host === t.id && e.pts?.length >= 3);
+  if (pads.length) { const O = tin(original); for (const pd of pads) movimento[pd.id] = corteAterro(pd.pts, O.zEm, () => pd.z ?? 0); }
+  const dentroB = (p) => dentro(p, borda);
+  return { solid, plan, grossas, rotulos, pegada: borda, area, areaSuperficie: area3, volume: vol, triangulos: tris.length, pontos: todos.length, zMin: Math.min(...zs), zMax: z1, curvas: new Set(curvas).size, z0: zmin, z1: zb + z1, movimento,
+    zRel: (p) => (dentroB(p) ? T.zEm(p) : null), zEm: (p) => { if (!dentroB(p)) return null; const z = T.zEm(p); return z == null ? null : zb + z; } };
 }
 
 // =====================================================================

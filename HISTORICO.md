@@ -2,6 +2,29 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.9.0 · 01/12/2026 · Massa e terreno do Revit, grupos e componentes do SketchUp
+
+Por quê: a modelagem livre do SketchUp (puxar, grupo, componente) junto com o terreno e a massa do Revit, que precisam aceitar o levantamento real, georreferenciado.
+
+**Terreno (Revit Toposolid)**
+- **Importar terreno** (Modelagem → Importar terreno): CSV, TXT, XYZ (x, y, z nos três primeiros números; aceita "ponto; E; N; cota" de estação total e vírgula decimal) e DXF ASCII com POINT, LINE, LWPOLYLINE com elevação, POLYLINE 3D e 3DFACE, escolhendo as camadas (Revit: "Adicionar pontos das camadas selecionadas"). Duplicados ficam com a maior cota e o desbaste em grade limita os pontos (Revit: 10.000; aqui 2.500 por padrão), sem perder a borda.
+- **Ponto de levantamento** (Projeto → Localização): datum SIRGAS 2000, fuso UTM (EPSG 31978 a 31985), E/N/cota do ponto 0 ; 0 e norte verdadeiro; "especificar coordenadas num ponto". Coordenadas UTM viram locais automaticamente. IFC 4: IfcProjectedCRS + IfcMapConversion.
+- **Plataforma** (Building Pad): achata o terreno numa cota, com espessura e material, e mede corte, aterro e saldo contra a superfície original. IfcSlab .BASESLAB.
+- **Subdivisão** (Sub-Divide): calçada, via, gramado seguindo a superfície, com altura e material (novos: grama, calçada, intertravado, asfalto, brita).
+- **Terreno proposto** (Graded Region): copia o existente como proposto (fase nova), o existente sai da vista e fica tracejado em planta; corte, aterro e saldo (bota-fora ou empréstimo) contra o existente.
+- **Curvas principais** a cada N curvas, mais grossas e rotuladas na cota real (com a cota do levantamento). Em planta e no PDF, recortadas no quadro da prancha.
+- **Lote** (Property Line): desenhado ou **por rumos e distâncias** (rumo N 82°30'00" E ou azimute), com erro de fechamento e precisão; confrontantes por lado; rumo e distância em cada lado e vértices V1…Vn na planta e no PDF; **memorial descritivo** com N/E, azimute, rumo, distância e confrontante, em texto e CSV.
+
+**Massa (Revit Massing)**
+- **Pavimentos de massa**: área, pé-direito, volume e fachada por nível (o nível do topo não gera pavimento, como no Revit).
+- **Modelar pela face**: paredes pela face (face externa na face da massa, por pavimento), lajes pelos pavimentos, cobertura pela face de cima, pele de vidro pela face e "Edifício pela massa" de uma vez.
+- **Envelope de zoneamento**: o lote recuado (frente, laterais, fundos) até o gabarito; o painel do lote mostra projeção, taxa de ocupação, área dos pavimentos e CA das massas dentro dele.
+
+**SketchUp**
+- **Grupos e componentes**: Ctrl+G cria grupo, Ctrl+Shift+G cria componente; clicar seleciona o grupo inteiro; duplo clique entra para editar (faixa "Editando…"), Esc ou clicar fora sai. Copiar um componente cria outra instância; editar uma instância atualiza todas ao sair; girar e mover levam a base; tornar único, explodir, grupo em componente, mais uma instância. Os membros seguem sendo elementos BIM normais (IFC, quantitativos e plantas não mudam).
+- **Empurrar/Puxar nas faces laterais** da forma: clique na lateral e puxe; as faces vizinhas mantêm a inclinação.
+- Testes novos: `test/terreno.test.js` (42) e `test/grupos.test.js` (17).
+
 ## 0.8.0 · 30/11/2026 · Atributos e representação (Opções → Atributos do Elemento do ArchiCAD)
 
 Por quê: até aqui o mesmo modelo saía sempre com a mesma cara. No ArchiCAD, canetas, tramas, opções de vista do modelo e sobreposição gráfica fazem o mesmo modelo virar estudo, aprovação ou executivo sem duplicar nada.
