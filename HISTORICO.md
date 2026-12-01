@@ -2,6 +2,16 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.11.0 · 01/12/2026 · Análise solar, cortes vetoriais e DXF completo
+
+- **Análise solar** (`js/analiseSolar.js`, `js/ui/painelSolar.js`, Vista → Análise solar): método do céu cumulativo (Robinson e Stone, o do Ladybug e do Radiance), com os 145 trechos de Tregenza. Cada ponto das faces (amostras de 1 m, 50 cm ou 25 cm) soma os trechos de céu que enxerga, pelo cosseno, com raios contra o modelo inteiro numa BVH. Saem a radiação (kWh/m² no período) e as horas de sol direto (limiar de 120 W/m² da OMM). O reflexo do chão (albedo 0,2) só conta para quem vê o céu.
+- Clima: arquivo EPW (EnergyPlus), inclusive o .zip do climate.onebuilding.org, aberto no próprio navegador. Sem arquivo, usa um céu claro estimado (Meinel), avisando que dá valores acima do real. O EPW fica guardado no navegador, fora do arquivo e do Desfazer.
+- Painel com período (ano, verão, inverno, cada mês), faixa de horas, legenda (escala de tudo ou só das fachadas), média da seleção, médias por orientação de fachada (só as faces externas), potencial fotovoltaico da cobertura (ou da laje mais alta), exportar .csv, **carta solar** estereográfica e **rosa dos ventos** do EPW. O mapa some quando o modelo muda.
+- Renderizador: camada da análise com cor por vértice.
+- **Corte e fachada vetoriais** (`js/corteVetorial.js`): o plano corta as malhas (laços fechados = poché) e as arestas além do plano passam por um z-buffer em software (linhas ocultas removidas). No PDF, cortes e fachadas saem vetoriais por padrão (escolha "Imagem com cores" no diálogo para o desenho antigo); o caderno de pranchas também.
+- **DXF completo** (`js/dxf.js`, Arquivo → Exportar DXF…): plantas e cortes/fachadas escolhidos, lado a lado, com títulos. Cotas como DIMENSION com o bloco anônimo *D (editáveis no CAD); mobiliário (por tipo e espelhamento) e componentes como BLOCK e INSERT; poché em SOLID; tramas dos materiais e da representação em camadas …-TRAMA; textos com acento no formato \U+00E9; tabelas de tipos de linha, estilo de texto e de cota.
+- Teste novo `test/analise.test.js` (25). 429 verificações.
+
 ## 0.10.0 · 01/12/2026 · Atalhos, Definições do elemento, perfis da caixa e DXF
 
 - **Atalhos de teclado personalizados** (`js/ui/atalhos.js`): todo comando tem atalho, incluindo as ferramentas, a edição, todos os itens de menu e as marcas da Vista. O editor (Ajuda → Atalhos de teclado) tem busca, Gravar (captura a combinação), remover, exportar e importar (.json) e voltar ao padrão. Fica guardado no navegador como diferença do padrão. Os menus mostram o atalho do usuário. Ctrl, Alt e F valem também com o Início aberto.

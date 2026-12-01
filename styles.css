@@ -736,3 +736,41 @@ textarea.memorial { width: 100%; min-height: 200px; font: 12px/1.5 ui-monospace,
 .cor-campo input[type=checkbox] { width: auto; flex: none; margin: 0; }
 .cor-campo input[type=color] { width: 44px !important; height: 26px; padding: 2px !important; border-radius: 7px; flex: none; cursor: pointer; }
 .cor-campo input[type=color]:disabled { opacity: .3; }
+
+/* análise solar */
+.painel-solar { position: fixed; right: 312px; top: 112px; width: 336px; max-height: calc(100vh - 190px); overflow: auto; z-index: 18; background: rgba(255,255,255,.96); backdrop-filter: blur(18px); border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.14); padding: 12px 14px 14px; font-size: 12.5px; }
+.ps-topo { display: flex; justify-content: space-between; align-items: center; font-family: Poppins, sans-serif; letter-spacing: .04em; }
+.ps-fonte { color: #6b6b60; font-size: 11.5px; margin: 4px 0 8px; }
+.ps-linha { display: flex; gap: 6px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+.ps-linha a { font-size: 11px; color: #6b6b60; }
+.ps-linha .primario { flex: 1; }
+.ps-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.ps-grade label { display: grid; gap: 3px; font-size: 11px; color: #6b6b60; }
+.ps-grade select, .ps-horas input { font: inherit; font-size: 12px; padding: 5px 6px; border-radius: 8px; border: 1px solid rgba(0,0,0,.12); background: #fff; color: #1b1a1a; }
+.ps-horas { display: flex; gap: 4px; align-items: center; color: #1b1a1a; }
+.ps-horas input { width: 48px; }
+.ps-chk { display: flex; gap: 6px; align-items: center; margin: 8px 0 2px; font-size: 12px; }
+.ps-prog { height: 4px; background: #eee; border-radius: 2px; overflow: hidden; margin: 6px 0; }
+.ps-prog i { display: block; height: 100%; width: 0; background: #bfff03; transition: width .1s; }
+.ps-abas { display: flex; gap: 2px; background: #f1f1ec; border-radius: 9px; padding: 2px; margin: 10px 0 8px; }
+.ps-abas button { flex: 1; border: 0; background: transparent; padding: 5px; border-radius: 7px; font: inherit; font-size: 12px; cursor: pointer; }
+.ps-abas button.ativo { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.1); font-weight: 600; }
+.ps-barra { height: 12px; border-radius: 6px; }
+.ps-escala { display: flex; justify-content: space-between; font-size: 11px; color: #555; margin-top: 3px; }
+.ps-escala span:nth-child(2) { color: #888; }
+.ps-sub { font-size: 10px; letter-spacing: .06em; color: #8a8a80; margin: 12px 0 4px; }
+.ps-ori div { display: grid; grid-template-columns: 64px 1fr 40px; align-items: center; gap: 6px; margin: 2px 0; font-size: 11.5px; }
+.ps-ori i { display: block; height: 8px; background: #313329; border-radius: 4px; }
+.ps-ori b { text-align: right; }
+.ps-fv { display: grid; gap: 6px; margin-top: 12px; }
+.ps-fv > div { background: #f4f8e8; border-radius: 10px; padding: 8px 10px; display: grid; }
+.ps-fv b { font-size: 16px; font-family: Poppins, sans-serif; }
+.ps-fv small { color: #6b6b60; font-size: 10.5px; }
+.ps-sel { margin-top: 8px; background: #1b1a1a; color: #f4f8e8; border-radius: 8px; padding: 6px 9px; }
+.ps-sel b { color: #bfff03; }
+.ps-dica { color: #7a7a70; font-size: 11px; margin-top: 8px; line-height: 1.4; }
+.ps-carta { display: grid; place-items: center; }
+.ps-escolha { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; font-size: 11px; color: #6b6b60; }
+.ps-escolha span { margin-right: auto; }
+.ps-escolha button { border: 1px solid rgba(0,0,0,.12); background: #fff; border-radius: 7px; padding: 3px 8px; font: inherit; font-size: 11px; cursor: pointer; }
+.ps-escolha button.ativo { background: #1b1a1a; color: #bfff03; border-color: #1b1a1a; }

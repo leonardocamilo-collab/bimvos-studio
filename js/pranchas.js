@@ -120,7 +120,8 @@ export function conteudoFolha(modelo, geos, folha, imgs, num, total, secoes = []
     } else if (v.tipo === 'corte') {
       const img = imgs?.get(`${v.ref}|${v.escala}`);
       const cx = caixaVista(modelo, geos, v, img);
-      if (img) { imagens.push(img); desenharImagem(c, img, cx.x0, cx.y0, `Im${imagens.length}`); }
+      if (img?.vetor) desenharImagem(c, img, cx.x0, cx.y0, null);
+      else if (img) { imagens.push(img); desenharImagem(c, img, cx.x0, cx.y0, `Im${imagens.length}`); }
       else c.push(`0.6 G ${(0.2 * 72 / 25.4).toFixed(2)} w [2 2] 0 d ${(cx.x0 * 72 / 25.4).toFixed(2)} ${(cx.y0 * 72 / 25.4).toFixed(2)} ${((cx.x1 - cx.x0) * 72 / 25.4).toFixed(2)} ${((cx.y1 - cx.y0) * 72 / 25.4).toFixed(2)} re S [] 0 d 0 G`);
       tituloVista(c, cx.x0, cx.y0 - 6, nome, `Escala 1:${v.escala}`);
       escalas.add(v.escala);

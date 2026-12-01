@@ -91,6 +91,14 @@ export class Renderer {
     this.prog = compilar(gl, VS, FS);
     this.progL = compilar(gl, VSL, FSL);
     this.progP = compilar(gl, VS, FSPICK);
+    // análise solar: cor por vértice (vai no atributo da normal), sem luz, como as legendas do Ladybug
+    this.progA = compilar(gl, `#version 300 es
+in vec3 aPos; in vec3 aNor; uniform mat4 uVP; out vec3 vCor; out vec3 vPos;
+void main(){ vCor = aNor; vPos = aPos; gl_Position = uVP * vec4(aPos, 1.0); }`, `#version 300 es
+precision highp float;
+in vec3 vCor; in vec3 vPos; uniform vec4 uPlano; out vec4 cor;
+void main(){ if (dot(uPlano.xyz, vPos) > uPlano.w) discard; cor = vec4(vCor, 1.0); }`);
+    this.analise = null;
     this.progS = compilar(gl, VS, `#version 300 es
 precision highp float;
 void main(){}`);
@@ -135,6 +143,13 @@ void main(){}`);
     }
     gl.bindVertexArray(null);
     return { vao, b, bn, n: dados.length / 3 };
+  }
+
+  // resultado da análise solar: triângulos com cor por vértice
+  definirAnalise(pos, cores) {
+    if (this.analise) this._soltar({ tri: this.analise });
+    this.analise = pos && pos.length ? this._buf(pos, cores) : null;
+    this.desenhar?.();
   }
 
   _malha(m) {
@@ -448,6 +463,12 @@ void main(){}`);
       gl.depthMask(true); gl.disable(gl.BLEND);
     }
     gl.disable(gl.POLYGON_OFFSET_FILL);
+    if (this.analise && !planta) {
+      const A = this.progA; gl.useProgram(A.p);
+      gl.uniformMatrix4fv(A.u.uVP, false, VP); gl.uniform4fv(A.u.uPlano, pl.v);
+      gl.bindVertexArray(this.analise.vao); gl.drawArrays(gl.TRIANGLES, 0, this.analise.n);
+      gl.useProgram(P.p);
+    }
 
     // arestas
     const L = this.progL;

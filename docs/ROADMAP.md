@@ -15,7 +15,8 @@ Pendências anotadas na 0.10 (01/12/2026), com o que a pesquisa trouxe para cada
 
 ## 3. DWG E DXF
 - **Feito na 0.10:** DXF R12 ASCII da planta (camadas por classe e pela camada do modelo, cor ACI, tipo de linha, textos dos ambientes e eixos). Abre em AutoCAD, BricsCAD, DraftSight, QCAD, LibreCAD, ArchiCAD e Revit.
-- **Próximo DXF:** cortes e fachadas vetoriais, cotas como DIMENSION, hachuras como HATCH, blocos (BLOCK/INSERT) para objetos e componentes, e pranchas no espaço do papel (DXF 2013).
+- **Feito na 0.11:** cortes e fachadas vetoriais (linhas ocultas removidas), cotas como DIMENSION, poché em SOLID e tramas em camadas, blocos (BLOCK/INSERT) para mobiliário e componentes.
+- **Próximo DXF:** HATCH associativo e pranchas no espaço do papel, que pedem o DXF 2000 ou mais novo (com handles e a seção OBJECTS).
 - **DWG nativo:** o caminho profissional é o ODA Drawings SDK (ou o ODA inWEB, para a web), que é proprietário e pago por associação: o nível Commercial cobre menos de 100 cópias distribuídas, e o Sustaining é ilimitado e libera a web. A LibreDWG é livre, mas tem licença GPLv3 (obrigaria abrir o código do Studio) e só escreve até o DWG r2000/r2004. Recomendação: DXF completo agora e ODA quando a versão desktop for vendida.
 
 ## 4. PLUGINS
@@ -29,7 +30,7 @@ Pendências anotadas na 0.10 (01/12/2026), com o que a pesquisa trouxe para cada
 - Render a partir da vista 3D, e memorial descritivo e caderno de encargos a partir das propriedades e classificações (0.8).
 
 ## 6. ANÁLISE SOLAR E DE VENTO
-- **Solar:** já há sol e sombras pela posição real (0.2). O próximo passo é ler arquivos climáticos EPW (os mesmos do EnergyPlus e do Ladybug), mapear a radiação acumulada nas faces (kWh/m²), as horas de sol por janela, a carta solar e o estudo de sombra no lote vizinho. Tudo no navegador, com a grade de pontos e o raio de sombra do próprio renderizador.
+- **Solar (feito na 0.11):** EPW, céu cumulativo, radiação e horas de sol nas faces, carta solar, rosa dos ventos, potencial fotovoltaico. Próximo: sombra projetada no lote vizinho (horas de sombra por mês), entorno importado (OpenStreetMap), conforto térmico (graus-hora) e cálculo num Web Worker.
 - **Vento:** o método que cabe no navegador é o de Lattice Boltzmann (LBM) na GPU. Hoje já existem ferramentas web que fazem um "esboço de vento" (D3Q19 rodando na GPU), e o SimScale usa LBM na nuvem para conforto do pedestre. Plano: um estudo rápido 2D e 3D em WebGPU, honesto quanto ao que é (intuição de projeto, e não laudo), com a rosa dos ventos do EPW.
 
 ## 7. ORÇAMENTO E PLANEJAMENTO DA OBRA

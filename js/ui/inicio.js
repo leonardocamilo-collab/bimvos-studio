@@ -56,7 +56,11 @@ export function abrirInicio(app, aba = 'inicio') {
   if (aba === 'aprender') corpo = `<div class="ini-tit">APRENDIZADO</div><p class="ini-p">Exercícios curtos do Caderno, na ordem em que as ferramentas se encaixam no projeto. O manual completo explica cada área da tela.</p><div class="ini-grade">` +
     EXERCICIOS.map(([t, s, u]) => `<a class="ini-cartao" href="${DOCS}${u}" target="_blank" rel="noopener"><span class="ini-ico">${ICO('<path d="M6 4.5h9l3 3v12H6z"/><path d="M9 11h6M9 14.5h6"/>')}</span><b>${esc(t)}</b><small>${esc(s)}</small></a>`).join('') +
     `<a class="ini-cartao" href="${DOCS}MANUAL.md" target="_blank" rel="noopener"><span class="ini-ico">${ICO('<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z"/><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H19"/>')}</span><b>Manual de uso</b><small>A tela, as ferramentas e os atalhos</small></a></div>`;
-  if (aba === 'novidades') corpo = `<div class="ini-tit">NOVIDADES · 0.10</div><ul class="ini-lista">
+  if (aba === 'novidades') corpo = `<div class="ini-tit">NOVIDADES · 0.11</div><ul class="ini-lista">
+    <li><b>Análise solar</b> (Vista): as faces ganham cores pela radiação do ano ou da estação, já com as sombras do próprio modelo. Médias por fachada, potencial fotovoltaico da cobertura, carta solar e rosa dos ventos. Lê o arquivo climático EPW (até o .zip do climate.onebuilding.org).</li>
+    <li><b>Cortes e fachadas vetoriais</b> no PDF: linhas e poché, com as linhas ocultas removidas, nítidos em qualquer escala.</li>
+    <li><b>DXF completo:</b> plantas, cortes e fachadas lado a lado; cotas editáveis; mobiliário e componentes como blocos; poché e tramas.</li>
+    </ul><div class="ini-tit">0.10</div><ul class="ini-lista">
     <li><b>Atalhos do seu jeito:</b> Ajuda → Atalhos de teclado. Qualquer comando, ferramenta ou item de menu: Gravar e apertar a combinação. Exporta e importa.</li>
     <li><b>Definições do elemento (Ctrl T):</b> como no ArchiCAD, com miniatura, geometria, planta e corte (linha, espessura, trama e fundo do corte; linha e trama em vista; tipo de linha), cor no 3D, classificação e favoritos.</li>
     <li><b>Ocultar o resto do modelo</b> na edição de grupo (Ctrl Shift H), como no SketchUp.</li>
@@ -109,7 +113,7 @@ export function abrirInicio(app, aba = 'inicio') {
     <a class="botao" href="https://github.com/leonardocamilo-collab/bimvos-studio/blob/main/HISTORICO.md" target="_blank" rel="noopener">Histórico completo</a>`;
   el.innerHTML = `<div class="ini-janela" role="dialog" aria-label="Início">
     <nav class="ini-lado">${lado.map(([k, n, p]) => `<button data-aba="${k}" class="${k === aba ? 'ativo' : ''}">${ICO(p)}${n}</button>`).join('')}
-      <div class="ini-rodape">BIMVOS Studio 0.10<br>${esc((() => { const e = estadoLicenca(lerLicenca()); return e.ativa ? e.rotulo : 'Licença educacional (protótipo)'; })())}</div></nav>
+      <div class="ini-rodape">BIMVOS Studio 0.11<br>${esc((() => { const e = estadoLicenca(lerLicenca()); return e.ativa ? e.rotulo : 'Licença educacional (protótipo)'; })())}</div></nav>
     <section class="ini-corpo"><div class="ini-cab"><h1>${aba === 'aprender' ? 'Aprender' : aba === 'novidades' ? 'Novidades' : 'BIMVOS Studio'}</h1>${temProjeto ? '<button class="mini ini-fechar" data-x="fechar" title="Fechar (Esc)">×</button>' : ''}</div>${corpo}</section></div>`;
   el.hidden = false;
   document.body.classList.add('no-inicio');

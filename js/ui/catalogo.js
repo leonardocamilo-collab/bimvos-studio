@@ -92,7 +92,7 @@ export const MENUS = [
     ['inicio', 'Início…'], ['novo', 'Novo projeto…', 'Ctrl N'], ['abrir', 'Abrir…', 'Ctrl O'], ['exemplo', 'Abrir o exemplo (casa)'], '-',
     ['salvar', 'Salvar (.bimvos)', 'Ctrl S'], '-',
     ['importarSkp', 'Importar SketchUp (.skp)…'], ['importarIfc', 'Importar IFC…', '', '0.7'], ['importarDwg', 'Importar DWG/DXF…', '', '0.7'], '-',
-    ['ifc', 'Exportar IFC (2x3, 4, 4.3)…'], ['pdf', 'Pranchas em PDF…', 'Ctrl P'], ['dxf', 'Exportar planta em DXF (CAD)'], ['png', 'Salvar imagem da vista'],
+    ['ifc', 'Exportar IFC (2x3, 4, 4.3)…'], ['pdf', 'Pranchas em PDF…', 'Ctrl P'], ['dxf', 'Exportar DXF (plantas, cortes e fachadas)…'], ['png', 'Salvar imagem da vista'],
   ] },
   { id: 'editar', nome: 'Edição', itens: [
     ['desfazer', 'Desfazer', 'Ctrl Z'], ['refazer', 'Refazer', 'Ctrl Shift Z'], '-',
@@ -108,7 +108,7 @@ export const MENUS = [
     ['marca:eixos', 'Travar nos eixos'], ['marca:guias', 'Guias de alinhamento'], ['marca:passo', 'Passo de 1 cm'], '-',
     ['apagarGuias', 'Apagar as linhas guia do nível'], '-',
     ['at:mvo', 'Opções de vista do modelo…'], ['at:sobre', 'Sobreposição gráfica…'], ['at:canetas', 'Canetas & cores…'], '-',
-    ['sol', 'Estudo de sol e sombras'], ['salvarVista', 'Salvar a vista atual', 'Alt F7'],
+    ['sol', 'Estudo de sol e sombras'], ['analiseSolar', 'Análise solar: radiação, carta solar e ventos…'], ['salvarVista', 'Salvar a vista atual', 'Alt F7'],
   ] },
   { id: 'modelagem', nome: 'Modelagem', itens: [
     ...ferramentasDe('modelagem'), '-', ...ferramentasDe('livre'), '-', ...ferramentasDe('sitio'), ['importarTerreno', 'Importar terreno (CSV, TXT, DXF)…'], ['loteRumos', 'Lote por rumos e distâncias…'], '-',

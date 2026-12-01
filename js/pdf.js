@@ -42,7 +42,7 @@ function pranchaCorte(modelo, img, op, num, total) {
   desenharImagem(c, img, (ax0 + ax1) / 2 - wmm / 2 - 12, (ay0 + ay1) / 2 - hmm / 2, 'Im1');
   tituloVista(c, ax0, ay0 - 4, img.nome, `Escala 1:${img.escala}`);
   c.push(carimbo(modelo, { ...op, mestre: op.mestre || (modelo.doc.masters || []).find((x) => x.formato === (op.formato || 'A3')) }, W, H, String(img.nome).toUpperCase(), img.escala, num, total));
-  return { W, H, conteudo: c.join('\n'), escala: img.escala, imagens: [img] };
+  return { W, H, conteudo: c.join('\n'), escala: img.escala, imagens: img.vetor ? [] : [img] };
 }
 
 // carimbo (canto inferior direito) e moldura
@@ -342,7 +342,8 @@ function escalaGrafica(c, x, y, esc) {
 // corte/fachada (imagem) com o canto inferior esquerdo em (x0, y0), mais as linhas de nível
 function desenharImagem(c, img, x0, y0, nome) {
   const k = 1000 / img.escala, wmm = img.larguraM * k, hmm = img.alturaM * k;
-  c.push(`q ${mmPt(wmm)} 0 0 ${mmPt(hmm)} ${mmPt(x0)} ${mmPt(y0)} cm /${nome} Do Q`);
+  if (img.vetor) desenharCorteVetorial(c, img, x0, y0);
+  else c.push(`q ${mmPt(wmm)} 0 0 ${mmPt(hmm)} ${mmPt(x0)} ${mmPt(y0)} cm /${nome} Do Q`);
   c.push(`0.04 0.36 0.71 RG 0.04 0.36 0.71 rg [2 1] 0 d ${n2(0.13 * PT)} w`);
   for (const l of img.niveis) {
     const y = y0 + (l.cota - img.z0) * k;
@@ -374,6 +375,19 @@ function desenharImagem(c, img, x0, y0, nome) {
     c.push('0 g 0 G');
   }
   return { w: wmm + 26, h: hmm };
+}
+
+// corte/fachada em linhas: poché cheio e contorno grosso no que o plano corta; linhas finas no que fica em vista
+function desenharCorteVetorial(c, img, x0, y0) {
+  const k = 1000 / img.escala, V = img.vetor, X = (p) => mmPt(x0 + (p[0] - img.s0) * k), Y = (p) => mmPt(y0 + (p[1] - img.z0) * k);
+  c.push('q 1 J 1 j');
+  c.push(`0.3 0.3 0.3 RG ${n2(0.13 * PT)} w`);
+  for (const l of V.linhas) if (!l.vidro) c.push(`${X(l.a)} ${Y(l.a)} m ${X(l.b)} ${Y(l.b)} l S`);
+  c.push(`0.35 0.55 0.6 RG ${n2(0.1 * PT)} w`);
+  for (const l of V.linhas) if (l.vidro) c.push(`${X(l.a)} ${Y(l.a)} m ${X(l.b)} ${Y(l.b)} l S`);
+  c.push(`0.18 0.18 0.18 rg 0 0 0 RG ${n2(0.35 * PT)} w`);
+  for (const ct of V.cortes) for (const L of ct.laços) c.push(`${X(L[0])} ${Y(L[0])} m ${L.slice(1).map((p) => `${X(p)} ${Y(p)} l`).join(' ')} h B`);
+  c.push('Q 0 g 0 G');
 }
 
 // quadro (tabela): { titulo, colunas: [[rótulo, largura mm, 'e'|'d']], linhas: [[...]], total: [...] } com o canto superior esquerdo em (x, y)

@@ -100,7 +100,10 @@ js/
   ui/nos.js            editor de nós (gaveta embaixo do desenho)
   model.js             documento, classes, tipos, camadas, materiais
   geom.js · objetos.js · edicao.js · ambientes.js · vistas.js · sol.js
-  dxf.js               DXF R12 da planta (camadas por classe, ACI, tipos de linha)
+  dxf.js               DXF R12: classe DXF (camadas, POLYLINE, SOLID, TEXT, DIMENSION com bloco *D, BLOCK/INSERT); plantas e cortes lado a lado
+  corteVetorial.js     corte/fachada vetoriais: interseção das malhas com o plano (laços de poché) e linhas ocultas por z-buffer em software
+  analiseSolar.js      análise solar: EPW, céu claro, céu cumulativo (Tregenza), BVH e raio, amostras, carta solar, rosa dos ventos
+  ui/painelSolar.js    painel da análise solar (clima, período, legenda, orientações, fotovoltaico, .csv)
   renderer.js          WebGL2: 3D, planta, corte, sombras
   ifc.js · pdf.js · pranchas.js · svgpdf.js · importar.js
 ```

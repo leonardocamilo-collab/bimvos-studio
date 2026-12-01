@@ -13,7 +13,8 @@ import { Renderer } from './renderer.js';
 import { FORMATOS as FORMATOS_PDF, NOME_FORMATO } from './pdf.js';
 import { Ferramentas } from './tools.js';
 import { exportarIFC, ESQUEMAS } from './ifc.js';
-import { dxfPlanta } from './dxf.js';
+import { exportarDXF as montarDXF } from './dxf.js';
+import { corteVetorial } from './corteVetorial.js';
 import { exportarPDF, FORMATOS, ESCALAS } from './pdf.js';
 import { fmt, parseNum, v2 } from './math.js';
 import { casaExemplo } from './exemplo.js';
@@ -131,6 +132,8 @@ class App {
     this.renderer.definirCena(this.itensCena());
     this.renderer.ucs = this.modelo.doc.workAxes;
     if (this.renderer.sol.ativo) this.atualizarSol();
+    // o mapa da análise solar fica velho quando o modelo muda: apaga e avisa (o painel guarda as opções)
+    if (!inicio && this.renderer.analise && this.analiseSolar?.resultado) { this.analiseSolar.resultado = null; this.renderer.definirAnalise(null); this.aoSelecionarSolar?.(); this.aviso('O modelo mudou: recalcule a análise solar'); }
     // aberturas: selecionáveis pela esquadria dentro da parede (o clique na esquadria seleciona a abertura)
     this.mapaAberturas();
     this.aplicarVisibilidade();
@@ -737,11 +740,11 @@ class App {
     this.baixar(this.nomeArquivo(suf + '.ifc'), txt, 'application/x-step');
     this.aviso(`${ESQUEMAS[esquema].nome} exportado`);
   }
-  // planta do pavimento ativo em DXF R12 (camadas por classe e por camada do modelo)
-  exportarDXF() {
-    const r = dxfPlanta(this.modelo, this.geos, this.nivelAtualId);
-    this.baixar(this.nomeArquivo(`_${r.nivel.replace(/\s+/g, '_')}.dxf`), new TextEncoder().encode(r.texto.replace(/\n/g, '\r\n')), 'application/dxf');
-    this.aviso(`Planta em DXF: ${r.entidades} entidades em ${r.camadas.length} camadas`);
+  // DXF: plantas e cortes/fachadas escolhidos, lado a lado no espaço do modelo, em metros
+  exportarDXF(op = {}) {
+    const r = montarDXF(this.modelo, this.geos, { niveis: op.niveis || [this.nivelAtualId], secoes: (op.cortesIds || []).map((id) => this.secoes().find((x) => x.id === id)).filter(Boolean), caixa: this.caixa(), escala: op.escala || 50 });
+    this.baixar(this.nomeArquivo('.dxf'), new TextEncoder().encode(r.texto.replace(/\n/g, '\r\n')), 'application/dxf');
+    this.aviso(`DXF: ${r.desenhos} desenho${r.desenhos > 1 ? 's' : ''}, ${r.entidades} entidades em ${r.camadas.length} camadas, ${r.blocos} blocos`);
   }
 
   async exportarPDF(op) {
@@ -776,6 +779,11 @@ class App {
     const [W, H] = FORMATOS_PDF[op.formato] || FORMATOS_PDF.A3;
     const larg = W - 2 * 15 - 40, alt = H - 2 * 15 - 34 - 25;
     const escala = op.escala || [25, 50, 75, 100, 125, 200, 250, 500].find((e) => ((s1 - s0) * 1000) / e <= larg && ((z1 - z0) * 1000) / e <= alt) || 500;
+    // vetorial (padrão do PDF publicado): linhas e poché, com as linhas ocultas removidas, sem passar pela placa de vídeo
+    if (op.vetorial) {
+      const vetor = corteVetorial(this.modelo, this.geos, s, this.caixa());
+      return { nome: s.name, vetor, larguraM: s1 - s0, alturaM: z1 - z0, escala, z0, s0, alturas: cotasAltura(this.modelo, this.geos, s), niveis: this.modelo.niveisOrdenados().map((l) => ({ nome: l.name, cota: l.elevation })) };
+    }
     const pxmm = dpi / 25.4, wpx = Math.max(8, Math.round(((s1 - s0) * 1000 / escala) * pxmm)), hpx = Math.max(8, Math.round(((z1 - z0) * 1000 / escala) * pxmm));
     const cv = document.createElement('canvas');
     cv.width = wpx; cv.height = hpx;
@@ -933,7 +941,7 @@ class App {
     const imgs = new Map();
     for (const f of folhas) for (const v of f.vistas.filter((x) => x.tipo === 'corte')) {
       const k = `${v.ref}|${v.escala}`;
-      if (!imgs.has(k)) { const img = await this.imagemCorte(v.ref, { formato: f.formato, escala: v.escala }, 200); if (img) imgs.set(k, img); }
+      if (!imgs.has(k)) { const img = await this.imagemCorte(v.ref, { formato: f.formato, escala: v.escala, vetorial: this.modelo.doc.project.cortesImagem !== true }, 200); if (img) imgs.set(k, img); }
     }
     this.marcarEducacional();
     const r = exportarCaderno(m, this.geos, folhas, imgs, this.secoes());
@@ -1035,6 +1043,7 @@ class UI {
 
   atualizar() {
     const m = this.app.modelo, d = m.doc;
+    this.app.aoSelecionarSolar?.();
     if (document.activeElement !== $('#nomeProjeto')) $('#nomeProjeto').value = d.name;
     { const at = m.doc.atributos, r = m.doc.project.repr; const op = (lista, v) => lista.map((x) => `<option value="${x.id}"${x.id === v ? ' selected' : ''}>${esc(x.nome)}</option>`).join('');
       $('#reprMvo').innerHTML = op(at.mvo, r.mvo); $('#reprSobre').innerHTML = op(at.sobreposicoes, r.sobre); $('#reprCanetas').innerHTML = op(at.canetas, r.canetas); }
@@ -1242,7 +1251,7 @@ class UI {
       };
     });
   }
-  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.10<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
+  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.11<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
 
   // editor de atalhos: qualquer comando, gravar a tecla pressionando-a; exportar e importar
   dialogoAtalhos(filtro = '') {
@@ -1389,6 +1398,7 @@ class UI {
     this.abrirDialogo(`<h2>PRANCHAS EM PDF</h2><p class="sub">Uma planta por nível, em escala, com carimbo. Vetorial: imprime nítido em qualquer tamanho.</p>
       <div class="grade2">
         <label class="campo"><span>Formato</span><select id="fFmt">${Object.keys(FORMATOS).map((k) => `<option${k === 'A3' ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
+        <label class="campo"><span>Cortes e fachadas</span><select id="fVet"><option value="1">Vetoriais (linhas, como CAD)</option><option value="0">Imagem com cores e materiais</option></select></label>
         <label class="campo"><span>Escala</span><select id="fEsc"><option value="">Automática</option>${ESCALAS.map((e) => `<option value="${e}">1:${e}</option>`).join('')}</select></label>
       </div>
       <div class="grupo"><div class="grupo-tit">PLANTAS (UMA PRANCHA POR NÍVEL)</div>
@@ -1400,7 +1410,25 @@ class UI {
         const ns = [...dlg.querySelectorAll('.check input[data-k=n]:checked')].map((i) => i.value);
         const ss = [...dlg.querySelectorAll('.check input[data-k=s]:checked')].map((i) => i.value);
         if (!ns.length && !ss.length) { this.app.aviso('Escolha ao menos uma planta ou um corte'); return; }
-        this.app.exportarPDF({ formato: dlg.querySelector('#fFmt').value, escala: parseInt(dlg.querySelector('#fEsc').value, 10) || null, niveis: niveis.map((l) => l.id).filter((id) => ns.includes(id)), cortesIds: ss });
+        this.app.exportarPDF({ vetorial: dlg.querySelector('#fVet').value === '1', formato: dlg.querySelector('#fFmt').value, escala: parseInt(dlg.querySelector('#fEsc').value, 10) || null, niveis: niveis.map((l) => l.id).filter((id) => ns.includes(id)), cortesIds: ss });
+        dlg.close();
+      };
+    });
+  }
+
+  // DXF: escolhe as plantas e os cortes/fachadas; tudo vai num arquivo, lado a lado, em metros
+  dialogoDXF() {
+    const m = this.app.modelo, comAlgo = new Set(m.elementos.map((e) => e.level)), niveis = m.niveisOrdenados();
+    this.abrirDialogo(`<h2>EXPORTAR DXF</h2><p class="sub">Para AutoCAD, BricsCAD, DraftSight, QCAD e LibreCAD (DXF R12, em metros). Cotas editáveis, mobiliário e componentes como blocos, poché e tramas em camadas próprias. Os cortes e fachadas saem em linhas, com as linhas ocultas removidas.</p>
+      <div class="grupo"><div class="grupo-tit">PLANTAS</div>
+      ${niveis.map((l) => `<label class="check"><input type="checkbox" data-k="n" value="${l.id}"${l.id === this.app.nivelAtualId || comAlgo.has(l.id) && l.id === niveis[0].id ? ' checked' : ''}> ${esc(l.name)}</label>`).join('')}</div>
+      <div class="grupo"><div class="grupo-tit">CORTES E FACHADAS</div>
+      ${this.app.secoes().map((s) => `<label class="check"><input type="checkbox" data-k="s" value="${s.id}"${s.kind === 'corte' ? ' checked' : ''}> ${esc(s.name)}</label>`).join('')}</div>
+      <div class="linha-acoes"><button class="botao" data-fechar>Cancelar</button><button class="botao primario" id="xOk">Exportar DXF</button></div>`, (dlg) => {
+      dlg.querySelector('#xOk').onclick = () => {
+        const ns = [...dlg.querySelectorAll('.check input[data-k=n]:checked')].map((i) => i.value), ss = [...dlg.querySelectorAll('.check input[data-k=s]:checked')].map((i) => i.value);
+        if (!ns.length && !ss.length) { this.app.aviso('Escolha ao menos uma planta ou um corte'); return; }
+        this.app.exportarDXF({ niveis: niveis.map((l) => l.id).filter((id) => ns.includes(id)), cortesIds: ss });
         dlg.close();
       };
     });

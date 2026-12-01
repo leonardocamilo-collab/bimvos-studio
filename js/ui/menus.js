@@ -9,6 +9,7 @@ import { abrirGestorAtributos } from './gestorAtributos.js';
 import { dialogoImportarTerreno, dialogoLotePorRumos, dialogoLocalizacao } from './sitio.js';
 import { lerAtalhos, teclaDe, rotulo as rotuloAtalho } from './atalhos.js';
 import { abrirDefinicoes } from './definicoes.js';
+import { abrirAnaliseSolar } from './painelSolar.js';
 
 // marcas (✓): ajudas de desenho e painéis visíveis
 const PAINEL = { caixa: 'sem-caixa', navegador: 'sem-navegador', bandeja: 'sem-bandeja', infobox: 'sem-infobox', abas: 'sem-abas' };
@@ -36,7 +37,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 export function comandos(app, ui) {
   return {
     novo: () => abrirInicio(app, 'novo'), exemplo: () => app.exemplo(), abrir: () => $('#arquivo').click(), salvar: () => app.salvarArquivo(),
-    importarSkp: () => $('#arquivoSkp').click(), ifc: () => ui.dialogoIFC(), pdf: () => ui.dialogoPDF(), dxf: () => app.exportarDXF(),
+    importarSkp: () => $('#arquivoSkp').click(), ifc: () => ui.dialogoIFC(), pdf: () => ui.dialogoPDF(), dxf: () => ui.dialogoDXF(),
     png: () => { app.renderer.desenhar(); app.canvas.toBlob((b) => app.baixar(app.nomeArquivo('.png'), b, 'image/png')); },
     desfazer: () => { const r = app.modelo.undo(); if (r) app.aviso('Desfeito: ' + r); },
     refazer: () => { const r = app.modelo.redo(); if (r) app.aviso('Refeito: ' + r); },
@@ -44,7 +45,7 @@ export function comandos(app, ui) {
     apagar: () => app.apagarSelecao(),
     vista3d: () => { app.vistaSalva = null; app.modo('3d'); }, vistaPlanta: () => { app.vistaSalva = null; app.modo('planta'); },
     enquadrar: () => (app.renderer.modo === 'corte' ? app.renderer.enquadrarCorte(app.caixa()) : app.enquadrar()),
-    sol: () => app.ligarSol(!app.renderer.sol.ativo), salvarVista: () => app.salvarVista(),
+    sol: () => app.ligarSol(!app.renderer.sol.ativo), analiseSolar: () => abrirAnaliseSolar(app), salvarVista: () => app.salvarVista(),
 
     novaFolha: () => app.novaFolha(), projetoLegal: () => app.projetoLegal(), cotarPlanta: () => app.cotarPlantaAuto(), ambientesAuto: () => app.ambientesAuto(), publicar: () => app.publicarCaderno(),
     quadroAreas: () => ui.dialogoQuadro('areas'), quadroEsquadrias: () => ui.dialogoQuadro('esquadrias'), estatisticas: () => ui.dialogoQuadro('legal'),

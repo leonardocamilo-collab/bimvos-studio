@@ -447,8 +447,8 @@ Tudo isso vai para o IFC: o terreno com latitude e longitude, o norte e, no IFC 
 | Abrir… / Salvar (.bimvos) | O projeto inteiro num arquivo (Ctrl+S) |
 | Importar SketchUp (.skp) | Abre arquivos do SketchUp 4 ao 2026, sem precisar do SketchUp. Cada componente ou grupo vira uma peça, com a cor original, e as etiquetas viram camadas (SKP · nome). As peças entram no nível atual e já ficam selecionadas. Depois, **Reconhecer N peças** (no inspetor) transforma cada uma: placa em pé fina (até 60 cm, com 1 m ou mais de altura) vira **parede**, com o tipo da espessura certa ou um tipo novo; placa deitada fina (até 50 cm) vira **laje**; o resto vira **forma** de estudo. O nome do SketchUp fica |
 | Exportar IFC (2x3, 4, 4.3) | Escolha a versão. Vão os pavimentos, as paredes com camadas de material, os vãos, as portas, as janelas, as lajes, os objetos, as camadas, o local, o norte, as propriedades e as quantidades. Abre no Revit, ArchiCAD, BIMcollab, Trimble Connect |
-| Pranchas em PDF (Ctrl+P) | Uma planta por nível e uma prancha por corte ou fachada escolhida, em A4, A3, A2 ou A1. A escala é automática ou a que você escolher. As plantas são vetoriais, com poché, esquadrias, mobiliário, ambientes, cotas, linhas de corte, norte e escala gráfica. Os cortes e fachadas vão desenhados a 200 dpi, em escala exata, com as linhas de nível. Todas levam o carimbo da BIMVOS |
-| Exportar planta em DXF (CAD) | A planta do pavimento atual em DXF (AutoCAD R12), que abre em qualquer CAD. Cada classe vai para uma camada (A-PAREDE, S-PILAR, I-MOBILIARIO, C-LOTE…), junto com a camada do modelo, com a cor e o tipo de linha. Ambientes levam o nome e o número |
+| Pranchas em PDF (Ctrl+P) | Uma planta por nível e uma prancha por corte ou fachada escolhida, em A4, A3, A2 ou A1. A escala é automática ou a que você escolher. As plantas são vetoriais, com poché, esquadrias, mobiliário, ambientes, cotas, linhas de corte, norte e escala gráfica. Os cortes e fachadas saem **vetoriais** (poché nas peças cortadas e linhas finas no que fica em vista, com as linhas ocultas removidas), ou, se preferir, como imagem com cores e materiais a 200 dpi; sempre em escala exata, com as linhas de nível e as cotas de altura. Todas levam o carimbo da BIMVOS |
+| Exportar DXF (plantas, cortes e fachadas) | Escolha as plantas e os cortes ou fachadas: vão todos num arquivo DXF (AutoCAD R12, em metros), lado a lado, com título. Abre em AutoCAD, BricsCAD, DraftSight, QCAD e LibreCAD. Cada classe vai para uma camada (A-PAREDE, S-PILAR, I-MOBILIARIO, C-LOTE…), junto com a camada do modelo. As cotas chegam editáveis; o mobiliário e os componentes chegam como blocos; o poché e as tramas ficam em camadas próprias (…-POCHE e …-TRAMA), para ligar ou desligar. Os cortes e fachadas saem em linhas, com as linhas ocultas removidas |
 | Salvar imagem da vista | PNG do que está na tela |
 
 O projeto também fica guardado no navegador e volta quando você abre a página de novo.
@@ -500,6 +500,25 @@ Todos os atalhos podem ser trocados em **Ajuda → Atalhos de teclado**: procure
 ## 11. PERFIS DA CAIXA (0.10)
 
 No alto da caixa de ferramentas, escolha o perfil de trabalho: **Completo**, **Arquitetura**, **Interiores** (objeto, ambiente, parede, porta, janela, forma, Siga-me e escala, com a biblioteca de mobiliário por categoria logo abaixo: um clique escolhe a peça e já entra na ferramenta Objeto), **Implantação**, **Estrutura** e **Estudo de massa**. O perfil fica guardado.
+
+## 12. ANÁLISE SOLAR (0.11)
+
+**Vista → Análise solar** abre o painel ao lado do 3D.
+1. **Clima.** Sem arquivo, o cálculo usa um céu claro estimado para o local do projeto (Projeto → Local): serve para comparar opções, mas dá valores acima do real, porque não tem nuvens. Para o clima real, baixe o arquivo da cidade (ou da estação mais próxima) em climate.onebuilding.org (link "onde baixar") e clique **Carregar EPW ou .zip**. O .zip pode ir direto. O arquivo fica guardado no navegador.
+2. **Período e horas.** Ano inteiro, verão, inverno ou um mês, e a faixa de horas (por exemplo, das 8 às 18).
+3. **Medir.** Radiação (kWh/m² no período) ou horas de sol direto.
+4. **Precisão.** 1 m é rápida, para estudo de massa; 50 cm é o padrão; 25 cm serve para o detalhe de uma fachada.
+5. **Calcular.** As faces ganham cores (azul = pouco, vermelho = muito), já com as sombras do próprio modelo e do terreno. O vidro deixa o sol passar.
+
+O resultado mostra:
+- a legenda, com a escala de **tudo** ou **só das fachadas** (a cobertura costuma receber muito mais e "apaga" as paredes);
+- a **média da seleção**: clique num elemento;
+- as **fachadas por orientação** (só as faces externas): onde vale proteger e onde cabe abrir;
+- a **cobertura**, com o potencial fotovoltaico estimado (70 % da área, módulos de 21 %, desempenho de 80 %);
+- a **carta solar** (trajetória do sol no dia 21 de cada mês, com as horas) e, com EPW, a **rosa dos ventos** (frequência e velocidade por direção);
+- **Exportar .csv**, com a média de cada elemento.
+
+Se o modelo mudar, o mapa some: clique **Recalcular**.
 
 ## LICENÇAS EDUCACIONAIS
 

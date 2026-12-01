@@ -356,6 +356,21 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 3. Agrupe o sofá e a mesa (Ctrl G), duplo clique para editar e Ctrl Shift H para esconder o resto. Esc sai.
 4. Arquivo → Exportar planta em DXF e abra num CAD: confira as camadas A-PAREDE e I-MOBILIARIO.
 
+## EXERCÍCIO 32 · ONDE O SOL BATE (20 min)
+
+1. Abra o exemplo. Vista → Análise solar, Ano inteiro, Média, Calcular (céu claro).
+2. Escala "Só as fachadas": compare a fachada norte com a sul. Anote as médias por orientação.
+3. Baixe o EPW de Londrina (ou da sua cidade), carregue o .zip e recalcule: os números caem (agora tem nuvem).
+4. Inverno, das 8 às 17: veja quanto sol chega no pátio. Ponha um muro de 3 m ao norte e recalcule.
+5. Leia o potencial fotovoltaico da cobertura e a carta solar. Na aba Ventos, de onde vem o vento predominante?
+
+## EXERCÍCIO 33 · DO MODELO AO CAD (15 min)
+
+1. Desenhe um corte atravessando a casa (N).
+2. Arquivo → Exportar DXF…: marque o Térreo, o corte e duas fachadas.
+3. Abra no CAD: confira as camadas A-PAREDE-…-POCHE e -TRAMA (desligue e ligue), clique numa cota (ela é editável) e numa cama (é um bloco).
+4. Pranchas em PDF com os cortes "Vetoriais": compare com a "Imagem com cores".
+
 ---
 
 ### Próximos exercícios (com as próximas versões)
