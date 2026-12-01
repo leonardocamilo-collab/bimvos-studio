@@ -207,6 +207,8 @@ void main(){}`);
     const olho = [c.alvo[0] + c.dist * Math.cos(c.pitch) * Math.cos(c.yaw), c.alvo[1] + c.dist * Math.cos(c.pitch) * Math.sin(c.yaw),
       c.alvo[2] + c.dist * Math.sin(c.pitch)];
     const V = lookAt(olho, c.alvo, [0, 0, 1]);
+    // axonometria (projeção paralela): a mesma câmera, sem a perspectiva
+    if (c.orto) { const hh = c.dist * Math.tan(c.fov / 2), P = ortho(-hh * asp, hh * asp, -hh, hh, -c.dist * 40 - 500, c.dist * 60 + 500); return { V, P, VP: mul4(P, V), olho }; }
     const P = perspective(c.fov, asp, Math.max(0.05, c.dist / 500), c.dist * 60 + 200);
     return { V, P, VP: mul4(P, V), olho };
   }
@@ -217,7 +219,7 @@ void main(){}`);
     const inv = invert4(VP);
     const nx = (x / this.W) * 2 - 1, ny = 1 - (y / this.H) * 2;
     const a = transform4(inv, [nx, ny, -1]), b = transform4(inv, [nx, ny, 1]);
-    return { o: this.modo !== '3d' ? a : olho, d: v3.norm(v3.sub(b, a)), a };
+    return { o: this.modo !== '3d' || this.cam.orto ? a : olho, d: v3.norm(v3.sub(b, a)), a };
   }
 
   // ponto do pixel no plano horizontal z

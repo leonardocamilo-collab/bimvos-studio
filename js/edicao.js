@@ -19,6 +19,7 @@ function transformar(el, f, ang = 0, esp = false) {
   else if (el.cls === 'roof' || el.cls === 'railing') el.pts = el.pts.map((p) => R2(f(p)));
   else if (el.cls === 'terrain') { el.pts = el.pts.map((p) => [...R2(f(p)), p[2]]); el.pontos = (el.pontos || []).map((p) => [...R2(f(p)), p[2]]); }
   else if (el.cls === 'curtain') { el.a = R2(f(el.a)); el.b = R2(f(el.b)); }
+  else if (el.cls === 'anot') { for (const k of ['p', 'q', 'a', 'b']) if (el[k]) el[k] = R2(f(el[k])); if (el.kind === 'texto') el.rot = norm360((el.rot || 0) + (ang * 180) / Math.PI); }
   else if (el.cls === 'stair') {
     const o = f([0, 0]), d = v2.norm(v2.sub(f(el.dir), o));
     el.a = R2(f(el.a)); el.dir = R2(d);
@@ -37,7 +38,7 @@ export function copiar(modelo, d, ids, f = (p) => p, ang = 0, esp = false) {
   const mapa = {};
   const lista = ids.map((id) => d.elements[id]).filter((e) => e && e.cls !== 'opening');
   for (const el of lista) {
-    const pref = { wall: 'PAR', slab: 'LAJ', object: 'OBJ', mesh: 'MAL', mass: 'FOR', column: 'PIL', beam: 'VIG', zone: 'AMB', section: 'COR', dim: 'COT', roof: 'COB', stair: 'ESC', railing: 'GCO', curtain: 'PCT', terrain: 'TER' }[el.cls];
+    const pref = { wall: 'PAR', slab: 'LAJ', object: 'OBJ', mesh: 'MAL', mass: 'FOR', column: 'PIL', beam: 'VIG', zone: 'AMB', section: 'COR', dim: 'COT', roof: 'COB', stair: 'ESC', railing: 'GCO', curtain: 'PCT', terrain: 'TER', anot: 'ANO' }[el.cls];
     const novo = JSON.parse(JSON.stringify(el));
     novo.id = modelo.novoId(pref);
     transformar(novo, f, ang, esp);

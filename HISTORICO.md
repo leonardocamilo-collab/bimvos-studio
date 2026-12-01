@@ -2,6 +2,24 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.6.2 · 30/11/2026 · Documentação e Ponto de vista completos
+
+Pedido do Leonardo: seguir. Entraram as ferramentas que a caixa já mostrava nas seções Documentação e Ponto de vista.
+
+- **Anotações** (classe nova `anot`, em `js/anotacoes.js`), desenhadas na planta e no PDF e selecionáveis pelo traço ou pelo texto:
+  - **Cota de nível:** lê o topo da laje sob o ponto (ou o nível) e se atualiza; dá para fixar o valor;
+  - **Texto:** altura em metros do desenho e rotação;
+  - **Etiqueta:** lê a informação do elemento (tipo, medidas, peitoril, área, espelho e piso, inclinação) e acompanha as mudanças;
+  - **Cota radial:** raio das paredes curvas;
+  - **Cota de ângulo:** vértice e dois lados.
+- **Elevação:** o Corte sem cortar; entra em Fachadas, ao lado das quatro automáticas. Os cortes continuam com as letras A, B, C…
+- **Câmera:** o olho e a direção, na planta → vista 3D a 1,60 m, guardada no Mapa de Vistas com as camadas; o símbolo aparece na planta.
+- **Axonometria:** projeção paralela no 3D (Navegador → 3D → Axonometria ou Vista → Axonometria), já num ângulo isométrico.
+- Mover, Girar, Espelhar e Copiar valem para as anotações.
+- A barra de informações mostra o tipo de anotação; em Informações, cada uma tem os seus campos.
+- **Roteiro:** Abertura, Tipos e Pranchas-modelo passaram para a 0.6.2+ (marcados 0.6.2 no catálogo).
+- **Testes:** `test/anotacoes.test.js` (16 verificações): cota de nível na laje e fora dela, sinal, texto girado, etiquetas que acompanham o tipo, raio de 5,00 m, ângulo de 90°, mover, elevação sem corte, letra dos cortes, câmera no olho, PDF com as anotações.
+
 ## 0.6.1 · 30/11/2026 · A organização do ArchiCAD, os ícones da Apple
 
 Pedido do Leonardo: analisar as 17 telas do ArchiCAD 29 que ele enviou, tirar o que funciona para o Studio e redesenhar os ícones no estilo Apple. A análise, tela por tela, está em `docs/REFERENCIA_ARCHICAD.md`.

@@ -7,7 +7,9 @@ import { caminho, projetar, contornoPilar } from './geom.js';
 import { detectarAmbiente } from './ambientes.js';
 import { dentroPoligono } from './model.js';
 import { pontoRef, resolverCota, desenhoCota, camCorte } from './vistas.js';
+import { desenhoAnotacao } from './anotacoes.js';
 import { Cobertura, Escada, GuardaCorpo, Cortina, Terreno, varaMagica } from './ferramentasConstrucao.js';
+import { CotaNivel, Texto, Etiqueta, CotaRaio, CotaAngulo, Camera } from './ferramentasDocumentacao.js';
 import { copiar, moverElementos, girar, espelhar, paralela, estender, aparar, dividir, cortesNaParede, rotacao, reflexao } from './edicao.js';
 
 const TOL_PX = 12;
@@ -25,6 +27,7 @@ export class Ferramentas {
       forma: new Forma(app), empurrar: new Empurrar(app),
       pilar: new Pilar(app), viga: new Viga(app), ambiente: new Ambiente(app),
       corte: new Corte(app), cota: new Cota(app),
+      elevacao: new Corte(app, 'fachada'), cotanivel: new CotaNivel(app), texto: new Texto(app), etiqueta: new Etiqueta(app), cotaraio: new CotaRaio(app), cotaangulo: new CotaAngulo(app), camera: new Camera(app),
       cobertura: new Cobertura(app), escada: new Escada(app), guarda: new GuardaCorpo(app), cortina: new Cortina(app), terreno: new Terreno(app),
     };
     this.lista.copiar = this.lista.mover; // copiar = mover com Ctrl
@@ -198,6 +201,7 @@ class Selecionar {
     for (const e of app.modelo.elementos) {
       if (!app.modelo.visivel(e) || app.modelo.travado(e)) continue;
       if (e.cls === 'section') testa(e.id, e.a, e.b);
+      if (e.cls === 'anot' && e.level === app.nivelAtualId) { const da = desenhoAnotacao(app.modelo, app.geos, e); for (const [p, q] of da.segs) testa(e.id, p, q); for (const tx of da.textos) testa(e.id, tx.p, [tx.p[0] + Math.cos(tx.ang) * 0.6, tx.p[1] + Math.sin(tx.ang) * 0.6]); }
       if (e.cls === 'dim' && e.level === app.nivelAtualId) { const [pa, pb] = resolverCota(app.modelo, e), dc = desenhoCota(pa, pb, e.off); if (dc) testa(e.id, dc.segs[0][0], dc.segs[0][1]); }
     }
     return melhor?.id || null;
@@ -899,9 +903,9 @@ class Ambiente {
 }
 
 // ---------- corte (linha com o lado para onde se olha) ----------
-class Corte {
-  constructor(app) { this.app = app; this.a = null; this.inv = false; }
-  ativar() { this.a = null; if (this.app.renderer.modo !== 'planta') this.app.modo('planta'); this.app.dica('Corte: clique no começo e no fim da linha · as setas mostram para onde se olha · F inverte'); }
+export class Corte {
+  constructor(app, kind = 'corte') { this.app = app; this.a = null; this.inv = false; this.kind = kind; }
+  ativar() { this.a = null; if (this.app.renderer.modo !== 'planta') this.app.modo('planta'); this.app.dica(this.kind === 'fachada' ? 'Elevação: clique no começo e no fim da linha de onde se olha · a vista não corta o modelo · F inverte' : 'Corte: clique no começo e no fim da linha · as setas mostram para onde se olha · F inverte'); }
   desativar() { this.a = null; this.app.temp([]); }
   mover(ev) {
     const e = encaixar(this.app, ev.x, ev.y, this.a);
@@ -919,7 +923,7 @@ class Corte {
     if (!this.a) { this.a = e.p; return; }
     if (v2.dist(this.a, e.p) < 0.05) return;
     const [a, b] = this.inv ? [e.p, this.a] : [this.a, e.p], m = this.app.modelo;
-    const id = m.operar('Corte', (d) => m.criarCorte(d, a, b, { level: this.app.nivelAtualId }));
+    const id = m.operar(this.kind === 'fachada' ? 'Elevação' : 'Corte', (d) => m.criarCorte(d, a, b, { level: this.app.nivelAtualId, kind: this.kind }));
     this.a = null; this.app.temp([]);
     this.app.aviso(`${m.el(id).name} criado · abra pelo Mapa do Projeto`);
   }

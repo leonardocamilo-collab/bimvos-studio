@@ -35,7 +35,8 @@ export function desenharNavegador(ui) {
       grupo('Fachadas') + secs.filter((s) => s.kind === 'fachada').map((s) => item(`data-v="corte" data-s="${s.id}"`, esc(s.name), 'fachada', modo === 'corte' && va?.id === s.id)).join('') +
       grupo('Elevações interiores') + breve('Pela ferramenta Vista interna', '0.6') +
       grupo('Detalhes') + breve('Recortes ampliados', '0.7') +
-      grupo('3D') + item('data-v="3d"', 'Perspectiva', '', modo === '3d' && !app.vistaSalva && !app.emPrancha) + breve('Axonometria', '0.6.1') +
+      grupo('3D') + item('data-v="3d"', 'Perspectiva', '', modo === '3d' && !app.vistaSalva && !app.emPrancha && !app.renderer.cam.orto) +
+      item('data-v="axo"', 'Axonometria', 'paralela', modo === '3d' && !app.vistaSalva && !app.emPrancha && !!app.renderer.cam.orto) +
       grupo('Listas e quadros') + item('data-v="quadro" data-q="areas"', 'Quadro de áreas', '') + item('data-v="quadro" data-q="esquadrias"', 'Quadro de esquadrias', '') +
       item('data-v="quadro" data-q="legal"', 'Estatísticas do projeto', '');
   }
@@ -55,7 +56,7 @@ export function desenharNavegador(ui) {
         fs.filter((f) => (f.pasta || 'Pranchas') === p).map((f) => item(`data-v="folha" data-f="${f.id}"`, `${esc(f.numero)} · ${esc(f.nome)}`, f.formato, app.emPrancha && app.folhaAtual === f.id, ' na-pasta')).join('')).join('')
         : '<li class="vazia"><span>Nenhuma prancha ainda · use + ou Montar Projeto legal</span></li>') +
       grupo('Montagem automática') + item('data-v="legal"', '⚙︎ Montar Projeto legal', '', false, ' acao-mapa') +
-      grupo('Pranchas-modelo (mestres)') + ['A4 vertical', 'A3 horizontal', 'A2 horizontal', 'A1 horizontal'].map((n) => breve(n, '0.6.1')).join('');
+      grupo('Pranchas-modelo (mestres)') + ['A4 vertical', 'A3 horizontal', 'A2 horizontal', 'A1 horizontal'].map((n) => breve(n, '0.6.2')).join('');
   }
   if (aba === 'publicar') {
     const n = (d.sheets || []).length;
@@ -80,10 +81,10 @@ export function desenharNavegador(ui) {
   ul.querySelectorAll('li[data-v]').forEach((li) => (li.onclick = () => {
     const v = li.dataset.v;
     if (v === 'breve') return;
-    if (['planta', 'corte', '3d', 'salva'].includes(v)) app.vistaSalva = null;
+    if (['planta', 'corte', '3d', 'axo', 'salva'].includes(v)) app.vistaSalva = null;
     if (v === 'planta') { if (app.emPrancha) app.sairFolha(); if (app.renderer.modo === 'planta') { if (li.dataset.n !== app.nivelAtualId) app.mudarNivel(li.dataset.n); } else { app.nivelAtualId = li.dataset.n; app.modo('planta'); } }
     if (v === 'corte') app.abrirCorte(li.dataset.s);
-    if (v === '3d') app.modo('3d');
+    if (v === '3d' || v === 'axo') app.axonometria(v === 'axo');
     if (v === 'salva') app.abrirVista(li.dataset.w);
     if (v === 'quadro') ui.dialogoQuadro(li.dataset.q);
     if (v === 'folha') app.abrirFolha(li.dataset.f);

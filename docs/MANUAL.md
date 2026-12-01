@@ -1,6 +1,6 @@
 # MANUAL DE USO · BIMVOS STUDIO
 
-> Versão do manual: 0.6.1 · 30/11/2026 · acompanha o BIMVOS Studio 0.6.1 (protótipo)
+> Versão do manual: 0.6.2 · 30/11/2026 · acompanha o BIMVOS Studio 0.6.2 (protótipo)
 
 O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você desenha como num croqui, e cada traço já é informação: o tipo da parede, o material, a área, o volume, a porta com sua medida. Dessa informação saem a planta, os quantitativos e o arquivo IFC.
 
@@ -187,6 +187,28 @@ Ficam no grupo **Construção** da caixa de ferramentas e no menu **Criar**. Ant
   - IfcRailing;
   - IfcCurtainWall;
   - terreno como IfcGeographicElement (IFC 4 e 4.3) ou proxy (2x3), dentro do IfcSite.
+
+## 4b3. DOCUMENTAÇÃO E PONTO DE VISTA: ANOTAÇÕES, ELEVAÇÃO, CÂMERA E AXONOMETRIA
+
+As anotações ficam na planta do nível (camada Cotas e cortes) e saem no PDF. Selecione com um clique sobre a linha ou o texto; Informações mostra o que dá para mudar.
+
+- **Cota de nível:** clique no piso. Ela lê o topo da laje naquele ponto (ou a cota do nível, fora das lajes) e se atualiza quando a laje muda. Para fixar uma cota, digite o valor antes de clicar ou preencha "Cota" em Informações.
+- **Texto:** clique onde vai o texto e escreva em Informações (o campo já vem selecionado). A altura é em metros do desenho: 0,25 dá 5 mm na escala 1:50. Também dá para girar.
+- **Etiqueta:** clique num elemento e depois onde vai o texto. Ela lê a informação do elemento:
+  - parede: o tipo;
+  - janela: código, largura × altura e peitoril;
+  - porta: código e medidas;
+  - ambiente: número, nome e área;
+  - laje: tipo e área;
+  - escada: espelho e piso;
+  - cobertura: inclinação e telha.
+
+  A etiqueta acompanha o elemento quando ele muda. Um texto escrito em Informações substitui o automático.
+- **Cota radial:** clique numa parede curva; aparece o raio (R) do centro até o arco.
+- **Cota de ângulo:** clique no vértice e num ponto de cada lado.
+- **Elevação:** como o Corte, mas a vista não corta o modelo. Desenhe a linha de onde se olha (F inverte). Ela entra no Navegador em Fachadas, ao lado das quatro automáticas.
+- **Câmera:** clique onde está o olho e depois para onde ele olha. A vista 3D, a 1,60 m do piso, abre na hora e fica no Mapa de Vistas, com as camadas. O símbolo da câmera aparece na planta do nível.
+- **Axonometria:** Navegador → Projeto → 3D → Axonometria, ou Vista → Axonometria. É uma projeção paralela, sem perspectiva, que já abre num ângulo isométrico.
 
 ## 4c. VISTAS: MAPA DO PROJETO, CORTES, FACHADAS E COTAS
 

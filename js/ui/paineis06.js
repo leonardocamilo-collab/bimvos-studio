@@ -18,7 +18,7 @@ export const OPCOES06 = () => ({
 });
 
 // campos: [chave, rótulo, tipo ('num' | 'numVazio' | 'sel'), opções ou dica]
-function campos(m, cls) {
+function campos(m, cls, kind) {
   if (cls === 'roof') return [
     ['kind', 'Tipo', 'sel', [['quatro', 'Quatro águas'], ['duas', 'Duas águas'], ['uma', 'Uma água'], ['plana', 'Plana']]],
     ['slope', 'Inclinação (%)', 'num', 'telha cerâmica: 30 a 35 %'],
@@ -51,12 +51,20 @@ function campos(m, cls) {
   if (cls === 'terrain') return [
     ['equidistancia', 'Curvas a cada (m)', 'num'],
   ];
+  if (cls === 'anot') {
+    const k = kind;
+    if (k === 'texto') return [['txt', 'Texto', 'txt', ''], ['tam', 'Altura (m)', 'num', '0,25 = 5 mm em 1:50'], ['rot', 'Rotação (°)', 'num']];
+    if (k === 'etiqueta') return [['txt', 'Texto', 'txt', 'automático (lê o elemento)'], ['tam', 'Altura (m)', 'num']];
+    if (k === 'nivel') return [['z', 'Cota (m)', 'numVazio', 'automática (topo da laje)'], ['tam', 'Altura do texto (m)', 'num']];
+    return [['tam', 'Altura do texto (m)', 'num']];
+  }
   return [];
 }
 
 function htmlCampos(lista, obj, pre) {
   return lista.map(([k, rot, tipo, x]) => {
     const id = `${pre}${k}`;
+    if (tipo === 'txt') return `<label class="campo"><span>${rot}</span><input id="${id}" value="${esc(obj[k] ?? '')}" placeholder="${esc(x || '')}"></label>`;
     if (tipo === 'sel') return `<label class="campo"><span>${rot}</span><select id="${id}">${x.map(([v, n]) => `<option value="${esc(v)}"${String(obj[k]) === String(v) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
     const v = obj[k] == null ? '' : fmt(obj[k], k === 'riser' || k === 'tread' ? 3 : 2);
     return `<label class="campo"><span>${rot}</span><input id="${id}" value="${esc(v)}" placeholder="${esc(x || '')}"></label>`;
@@ -66,13 +74,14 @@ function lerCampo(box, pre, [k, , tipo]) {
   const x = box.querySelector(`#${pre}${k}`);
   if (!x) return undefined;
   if (tipo === 'sel') return k === 'vira' ? parseInt(x.value, 10) : x.value;
+  if (tipo === 'txt') return x.value;
   const t = x.value.trim();
   if (t === '') return tipo === 'numVazio' ? null : undefined;
   const n = parseNum(t);
   return isNaN(n) ? undefined : n;
 }
 
-const TITULO = { roof: ['Cobertura', 'IfcRoof'], stair: ['Escada', 'IfcStair'], railing: ['Guarda-corpo', 'IfcRailing'], curtain: ['Parede cortina', 'IfcCurtainWall'], terrain: ['Terreno', 'IfcGeographicElement'] };
+const TITULO = { anot: ['Anotação', '2D'], roof: ['Cobertura', 'IfcRoof'], stair: ['Escada', 'IfcStair'], railing: ['Guarda-corpo', 'IfcRailing'], curtain: ['Parede cortina', 'IfcCurtainWall'], terrain: ['Terreno', 'IfcGeographicElement'] };
 const DICA = {
   roof: 'Desenhe pelo contorno das paredes (R alterna retângulo/contorno). O beiral sai para fora e as águas sobem a partir da linha das paredes.',
   stair: 'Clique no pé e na direção da subida. Degraus calculados pelo desnível (Blondel). I reta · L · U · F vira.',
@@ -105,7 +114,9 @@ function quantidades(m, e, g) {
 
 export function painelElemento06(app, e) {
   if (!TITULO[e.cls]) return null;
-  const m = app.modelo, g = app.geos.get(e.id), [t, ifc] = TITULO[e.cls];
+  const m = app.modelo, g = app.geos.get(e.id);
+  let [t, ifc] = TITULO[e.cls];
+  if (e.cls === 'anot') t = { nivel: 'Cota de nível', texto: 'Texto', etiqueta: 'Etiqueta', raio: 'Cota radial', angulo: 'Cota de ângulo' }[e.kind] || t;
   const niveis = m.niveisOrdenados().map((l) => [l.id, l.name]);
   const sel = (rot, id, ops, val) => `<label class="campo"><span>${rot}</span><select id="${id}">${ops.map(([k, n]) => `<option value="${esc(k)}"${k === val ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
   let extra = '';
@@ -118,7 +129,7 @@ export function painelElemento06(app, e) {
   }
   return `<h2>${t}</h2><p class="sub"><span class="etiqueta">${ifc}</span> ${e.id}</p>` +
     sel('Nível', 'e6_level', niveis, e.level) + sel('Camada', 'e6_layer', m.doc.layers.map((l) => [l.id, l.name]), e.layer) +
-    htmlCampos(campos(m, e.cls), e, 'e6_') + quantidades(m, e, g) + extra +
+    htmlCampos(campos(m, e.cls, e.kind), e, 'e6_') + quantidades(m, e, g) + extra +
     '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
 }
 
@@ -127,9 +138,9 @@ export function ligar06(app, box, sel, f) {
   if (sel.length === 1 && TITULO[sel[0].cls]) {
     const e = sel[0], id = e.id;
     for (const k of ['level', 'layer']) { const x = box.querySelector('#e6_' + k); if (x) x.onchange = () => m.operar(k === 'level' ? 'Nível' : 'Camada', (d) => { d.elements[id][k] = x.value; }); }
-    for (const c of campos(m, e.cls)) {
+    for (const c of campos(m, e.cls, e.kind)) {
       const x = box.querySelector(`#e6_${c[0]}`);
-      if (x) x.onchange = () => { const v = lerCampo(box, 'e6_', c); if (v !== undefined) m.operar(c[1].replace(/ \(.*\)/, ''), (d) => { d.elements[id][c[0]] = v; }); };
+      if (x) x.onchange = () => { const v = lerCampo(box, 'e6_', c); if (v !== undefined) m.operar(c[1].replace(/ \(.*\)/, ''), (d) => { d.elements[id][c[0]] = c[0] === 'tam' ? Math.max(0.05, v ?? 0.25) : c[0] === 'rot' ? (v ?? 0) : v; }); };
     }
     box.querySelectorAll('[data-tz]').forEach((x) => (x.onchange = () => { const v = parseNum(x.value); if (!isNaN(v)) m.operar('Cota do canto', (d) => { d.elements[id].pts[+x.dataset.tz][2] = v; }); }));
     box.querySelectorAll('[data-tp]').forEach((x) => (x.onchange = () => { const v = parseNum(x.value); if (!isNaN(v)) m.operar('Cota do ponto', (d) => { d.elements[id].pontos[+x.dataset.tp][2] = v; }); }));

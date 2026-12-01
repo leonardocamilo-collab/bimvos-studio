@@ -228,9 +228,24 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 
 ---
 
+## EXERCÍCIO 21 · PLANTA DOCUMENTADA (25 min)
+
+1. Abra o exemplo e vá à Planta do Térreo (F2).
+2. **Cota de nível:** Documentação → Nível. Clique na sala e na varanda. Selecione a laje e mude o "Topo" para 0,15: a cota da sala passa a +0,15 sozinha.
+3. **Etiquetas:** Documentação → Etiqueta. Clique numa janela e fora da casa; repita para uma parede externa e para um ambiente. Troque o tipo da parede e veja a etiqueta mudar.
+4. **Texto:** escreva "PROJETO LEGAL · RESIDÊNCIA UNIFAMILIAR" acima da planta, com 0,35 de altura.
+5. **Cotas especiais:** cota radial na varanda curva e cota de ângulo num canto da casa.
+6. **Elevação:** Ponto de vista → Elevação. Desenhe uma linha diante da varanda e abra a vista pelo Navegador.
+7. **Câmera:** ponha uma câmera na sala, olhando para a cozinha. Depois abra Vista → Axonometria.
+8. Arquivo → Pranchas em PDF: confira as anotações na planta.
+
+**Confira:** a etiqueta da janela de correr mostra "J-200 · 2,00 × 1,20 · peitoril 1,00".
+
+---
+
 ### Próximos exercícios (com as próximas versões)
 - 0.3: forma livre e empurrar/puxar; pilares, vigas e ambientes; tipos.
 - 0.4: mapa de vistas, cortes, fachadas e cotas.
 - 0.5: caderno de pranchas e Projeto legal.
-- 0.6.1: cota de nível, texto e etiqueta.
+- 0.6.3: abertura (vão), tipos e pranchas-modelo.
 - 0.7: fachada paramétrica com nós.

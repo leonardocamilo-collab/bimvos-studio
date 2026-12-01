@@ -26,6 +26,7 @@ export const CLASSES = {
   railing: { nome: 'Guarda-corpo', plural: 'Guarda-corpos', ifc: 'IfcRailing' },
   curtain: { nome: 'Parede cortina', plural: 'Paredes cortina', ifc: 'IfcCurtainWall' },
   terrain: { nome: 'Terreno', plural: 'Terrenos', ifc: 'IfcGeographicElement' },
+  anot: { nome: 'Anotação', plural: 'Anotações', ifc: '' },
 };
 
 // pastas das camadas (como as pastas de camadas do ArchiCAD: Design › Arquitetônico, Estrutural…)
@@ -40,7 +41,7 @@ export const COMBINACOES_PADRAO = [
   { id: 'CB-IMP', name: 'Implantação', on: ['L-PAR', 'L-LAJ', 'L-COB', 'L-TER', 'L-COT'] },
 ];
 
-export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB', section: 'L-COT', dim: 'L-COT', roof: 'L-COB', stair: 'L-CIR', railing: 'L-CIR', curtain: 'L-FAC', terrain: 'L-TER' };
+export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB', section: 'L-COT', dim: 'L-COT', roof: 'L-COB', stair: 'L-CIR', railing: 'L-CIR', curtain: 'L-FAC', terrain: 'L-TER', anot: 'L-COT' };
 
 // categorias de ambiente (cor de fundo na planta)
 export const CATEGORIAS_AMBIENTE = [
@@ -396,11 +397,21 @@ export class Modelo {
     return id;
   }
 
+  // anotações da planta (Documentação): cota de nível, texto, etiqueta, cota radial e de ângulo
+  criarAnotacao(d, kind, props = {}) {
+    const id = this.novoId({ nivel: 'CNV', texto: 'TXT', etiqueta: 'ETQ', raio: 'CRA', angulo: 'CAN' }[kind] || 'ANO');
+    const P = (p) => p && [r4(p[0]), r4(p[1])];
+    d.elements[id] = { id, cls: 'anot', kind, level: props.level || d.levels[0].id, p: P(props.p), q: P(props.q), a: P(props.a), b: P(props.b),
+      ref: props.ref || null, z: props.z ?? null, txt: props.txt ?? '', tam: props.tam ?? 0.25, rot: props.rot || 0, name: '', layer: props.layer || CAMADA_PADRAO.anot };
+    return id;
+  }
+
   criarCorte(d, a, b, props = {}) {
     const id = this.novoId('COR');
-    const n = Object.values(d.elements).filter((e) => e.cls === 'section').length;
+    const n = Object.values(d.elements).filter((e) => e.cls === 'section' && e.kind !== 'fachada').length;
     const letra = String.fromCharCode(65 + (n % 26));
-    d.elements[id] = { id, cls: 'section', kind: 'corte', a: [r4(a[0]), r4(a[1])], b: [r4(b[0]), r4(b[1])], name: props.name || `Corte ${letra}${letra}`,
+    const elev = props.kind === 'fachada', ne = Object.values(d.elements).filter((e) => e.cls === 'section' && e.kind === 'fachada').length + 1;
+    d.elements[id] = { id, cls: 'section', kind: elev ? 'fachada' : 'corte', a: [r4(a[0]), r4(a[1])], b: [r4(b[0]), r4(b[1])], name: props.name || (elev ? `Elevação ${ne}` : `Corte ${letra}${letra}`),
       letra, level: props.level || d.levels[0].id, layer: CAMADA_PADRAO.section };
     return id;
   }

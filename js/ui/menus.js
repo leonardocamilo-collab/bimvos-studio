@@ -10,11 +10,13 @@ const PAINEL = { caixa: 'sem-caixa', navegador: 'sem-navegador', bandeja: 'sem-b
 function marcado(app, k) {
   if (PAINEL[k]) return !document.body.classList.contains(PAINEL[k]);
   if (k === 'planoCorte') return false;
+  if (k === 'orto') return !!app.renderer.cam.orto;
   return app.ajudas[k] !== false;
 }
 function alternar(app, ui, k) {
   if (k === 'planoCorte') { ui.dialogoPlanoCorte(); return; }
   if (PAINEL[k]) { document.body.classList.toggle(PAINEL[k]); return; }
+  if (k === 'orto') { app.axonometria(!app.renderer.cam.orto); app.aviso(app.renderer.cam.orto ? 'Axonometria: projeção paralela' : 'Perspectiva'); return; }
   app.ajudas[k] = app.ajudas[k] === false;
   app.aplicarAjudas();
   app.aviso(`${app.ajudas[k] ? 'Ligado' : 'Desligado'}: ${{ grade: 'grade', origem: 'origem e eixos', pontos: 'encaixe nos pontos', meio: 'encaixe no meio', naParede: 'encaixe na face da parede', eixos: 'trava nos eixos', guias: 'guias de alinhamento', passo: 'passo de 1 cm' }[k]}`);

@@ -28,6 +28,8 @@ import { montarNavegador, desenharNavegador } from './ui/navegador.js';
 import { montarBandeja, desenharBandeja } from './ui/bandeja.js';
 import { OPCOES06, FERR06, painelFerramenta06, painelElemento06, ligar06 } from './ui/paineis06.js';
 import { desenharInfobox } from './ui/infobox.js';
+import { desenhoAnotacao } from './anotacoes.js';
+import { simboloCamera } from './ferramentasDocumentacao.js';
 import { desenharAbas, fecharOutras } from './ui/abas.js';
 import { abrirInicio, CHAVE_MINI } from './ui/inicio.js';
 const CHAVE_LOCAL = 'bimvos-studio:projeto';
@@ -175,7 +177,10 @@ class App {
         if (!this.modelo.visivel(e)) continue;
         if (e.cls === 'section') segs.push(...simboloCorte(e.a, e.b, 0).map(([p, q]) => [p, q]));
         if (e.cls === 'dim' && e.level === this.nivelAtualId) { const [pa, pb] = resolverCota(this.modelo, e), dc = desenhoCota(pa, pb, e.off); if (dc) segs.push(...dc.segs); }
+        if (e.cls === 'anot' && e.level === this.nivelAtualId) segs.push(...desenhoAnotacao(this.modelo, this.geos, e).segs);
       }
+      // câmeras do nível (Mapa de Vistas)
+      for (const v of this.modelo.doc.views || []) if (v.pos && v.alvo && (v.level || this.modelo.doc.levels[0].id) === this.nivelAtualId) segs.push(...simboloCamera(v.pos, v.alvo));
     }
     this.renderer.definirPlanta(segs, nv.elevation + pc + 0.01);
     // no corte: linhas de nível
@@ -382,6 +387,15 @@ class App {
         if (e.cls === 'section') {
           for (const p of [e.a, e.b]) { const t = this.renderer.naTela([p[0], p[1], z]); if (t) h.push(`<div class="rot-corte" style="left:${t[0]}px;top:${t[1]}px">${esc(e.letra || '')}</div>`); }
         }
+        if (e.cls === 'anot' && e.level === this.nivelAtualId) {
+          const esc2 = this.renderer.cam2.escala, sel = this.selecao.has(e.id);
+          for (const tx of desenhoAnotacao(m, this.geos, e).textos) {
+            const t = this.renderer.naTela([tx.p[0], tx.p[1], z]);
+            if (!t) continue;
+            const px = Math.max(7, Math.min(48, tx.tam / esc2));
+            h.push(`<div class="rot-anot${sel ? ' sel' : ''}${tx.alinha === 'esquerda' ? ' esq' : ''}" style="left:${t[0]}px;top:${t[1]}px;font-size:${px.toFixed(1)}px;transform:${tx.alinha === 'esquerda' ? 'translate(0,-100%)' : 'translate(-50%,-100%)'} rotate(${(-tx.ang * 180 / Math.PI).toFixed(2)}deg)">${esc(tx.txt)}</div>`);
+          }
+        }
       }
     } else if (modo === 'corte') {
       const col = document.querySelector('#coluna'), lim = col && getComputedStyle(col).display !== 'none' ? col.getBoundingClientRect().left - 135 : Infinity;
@@ -406,6 +420,17 @@ class App {
       for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[i + k]); mx[k] = Math.max(mx[k], p[i + k]); }
     }
     return isFinite(mn[0]) ? [mn, mx] : null;
+  }
+
+  // axonometria (projeção paralela): de um ângulo isométrico, com o modelo inteiro
+  axonometria(ligar = true) {
+    const c = this.renderer.cam;
+    this.vistaSalva = null;
+    c.orto = ligar;
+    if (ligar && c.pitch < 0.3) { c.yaw = -Math.PI / 4; c.pitch = Math.atan(1 / Math.SQRT2); }
+    this.modo('3d');
+    if (ligar) this.enquadrar();
+    this.renderer.precisa = true;
   }
 
   // vistas salvas (Mapa de Vistas): câmera + camadas visíveis

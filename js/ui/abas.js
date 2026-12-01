@@ -22,7 +22,7 @@ function rotulo(app, k) {
   if (t === 'corte') { const s = app.secoes().find((x) => x.id === id); return s ? [s.name, s.kind === 'fachada' ? 'v_fachada' : 'v_corte'] : null; }
   if (t === 'folha') { const f = (d.sheets || []).find((x) => x.id === id); return f ? [`${f.numero} · ${f.nome}`, 'folha'] : null; }
   if (t === 'salva') { const v = (d.views || []).find((x) => x.id === id); return v ? [v.name, 'v_3d'] : null; }
-  return ['3D · Tudo', 'v_3d'];
+  return [app.renderer.cam.orto ? '3D · Axonometria' : '3D · Tudo', 'v_3d'];
 }
 
 export function abrirChave(app, k) {

@@ -16,7 +16,7 @@ const num = (id, rot, val, dica = '') => `<label class="ib-campo" title="${esc(d
 
 // ícone de cada classe (para a seleção)
 const ICO_CLASSE = { wall: 'parede', slab: 'laje', opening: 'porta', object: 'objeto', mesh: 'forma', mass: 'forma', column: 'pilar', beam: 'viga', zone: 'ambiente', section: 'corte', dim: 'cota',
-  roof: 'cobertura', stair: 'escada', railing: 'guarda', curtain: 'cortina', terrain: 'terreno' };
+  roof: 'cobertura', stair: 'escada', railing: 'guarda', curtain: 'cortina', terrain: 'terreno', anot: 'texto' };
 
 // tipos por ferramenta: [lista do documento, objeto de opções]
 function tiposDe(app, f) {
@@ -79,7 +79,7 @@ export function desenharInfobox(app) {
   } else if (selc.length === 1) {
     const e = selc[0], c = CLASSES[e.cls] || { nome: e.cls };
     const porta = e.cls === 'opening' && m.tipoAbertura(e.type).kind === 'door';
-    const nome = e.cls === 'opening' ? (porta ? 'Porta' : 'Janela') : c.nome, ic = e.cls === 'opening' ? (porta ? 'porta' : 'janela') : (ICO_CLASSE[e.cls] || 'selecionar');
+    const nome = e.cls === 'opening' ? (porta ? 'Porta' : 'Janela') : e.cls === 'anot' ? ({ nivel: 'Cota de nível', texto: 'Texto', etiqueta: 'Etiqueta', raio: 'Cota radial', angulo: 'Cota de ângulo' }[e.kind] || c.nome) : c.nome, ic = e.cls === 'opening' ? (porta ? 'porta' : 'janela') : (ICO_CLASSE[e.cls] || 'selecionar');
     h = `<div class="ib-ferr">${ico(ic)}${esc(nome)} <small>${esc(e.id)}</small></div>`;
     const tipos = { wall: m.doc.wallTypes, slab: m.doc.slabTypes, column: m.doc.columnTypes, beam: m.doc.beamTypes, curtain: m.doc.curtainTypes, object: m.doc.objectTypes,
       opening: m.doc.openingTypes.filter((t) => t.kind === m.tipoAbertura(e.type).kind) }[e.cls];

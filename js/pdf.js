@@ -4,6 +4,7 @@
 import { caminho } from './geom.js';
 import { pontoRotulo } from './ambientes.js';
 import { resolverCota, desenhoCota, camCorte } from './vistas.js';
+import { desenhoAnotacao } from './anotacoes.js';
 
 export const FORMATOS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594] };
 export const ESCALAS = [25, 50, 75, 100, 125, 200, 250, 500];
@@ -155,6 +156,15 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc) {
       cotas.push(dc);
     }
   }
+  // anotações: cota de nível, texto, etiqueta, cota radial e de ângulo
+  c.push('0 G'); lw(0.13);
+  const anots = [];
+  for (const e of modelo.elementos) {
+    if (e.cls !== 'anot' || e.level !== nivel.id || !modelo.visivel(e)) continue;
+    const da = desenhoAnotacao(modelo, geos, e);
+    for (const [p, q] of da.segs) linha(p, q);
+    anots.push(da);
+  }
   c.push('0 G'); lw(0.25); c.push('[3 1 0.5 1] 0 d');
   const secs = modelo.elementos.filter((e) => e.cls === 'section' && modelo.visivel(e));
   for (const e of secs) linha(e.a, e.b);
@@ -180,6 +190,11 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc) {
     c.push(`${azul} rg BT /F1 ${n2(2 * PT)} Tf ${n2(co)} ${n2(si)} ${n2(-si)} ${n2(co)} ${mm(x0)} ${mm(y0)} Tm ${pdfTexto(t)} Tj ET 0 g`);
   }
   for (const e of secs) for (const p of [e.a, e.b]) tx(ox + (p[0] - cx) * k - 1.2, oy + (p[1] - cy) * k + 1.2, 3, e.letra || '', true);
+  for (const da of anots) for (const t of da.textos) {
+    const tam = Math.max(1.6, Math.min(6, t.tam * k)), co = Math.cos(t.ang), si = Math.sin(t.ang), w = t.alinha === 'centro' ? String(t.txt).length * tam * 0.27 : 0;
+    const px = ox + (t.p[0] - cx) * k - co * w + si * tam * 0.35, py = oy + (t.p[1] - cy) * k - si * w - co * tam * 0.35;
+    c.push(`0 g BT /F1 ${n2(tam * PT)} Tf ${n2(co)} ${n2(si)} ${n2(-si)} ${n2(co)} ${mm(px)} ${mm(py)} Tm ${pdfTexto(t.txt)} Tj ET`);
+  }
   c.push('0 g 0 G');
   return { w: (mx[0] - mn[0]) * k, h: (mx[1] - mn[1]) * k };
 }
