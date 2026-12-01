@@ -191,6 +191,9 @@ export function lerTabelaClassificacao(txt) {
     .filter((x) => x && x[0] && !/^c[oó]digo$/i.test(x[0]));
 }
 
+// tipos de linha da representação por elemento (padrões de traço do PDF, em mm)
+export const DASH = { tracejada: '[2 1] 0 d', pontilhada: '[0.4 0.8] 0 d', 'traco-ponto': '[3 1 0.5 1] 0 d' };
+
 // ---------- padrão e migração ----------
 const copia = (x) => JSON.parse(JSON.stringify(x));
 export function atributosPadrao() {

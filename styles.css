@@ -701,3 +701,38 @@ dialog.largo { width: min(980px, 94vw); }
 .editando-grupo { position: fixed; top: 112px; left: 50%; transform: translateX(-50%); z-index: 30; background: #1b1a1a; color: #f4f8e8; font-size: 12px; padding: 6px 14px; border-radius: 99px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
 .editando-grupo b { color: #bfff03; font-weight: 600; }
 textarea.memorial { width: 100%; min-height: 200px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid rgba(0,0,0,.12); border-radius: 8px; padding: 10px; background: #fafaf7; resize: vertical; box-sizing: border-box; }
+
+/* definições do elemento (ArchiCAD) */
+.ib-def { border: 0; background: #1b1a1a; color: #bfff03; width: 28px; height: 28px; border-radius: 8px; display: inline-grid; place-items: center; margin-right: 8px; cursor: pointer; flex: none; }
+.ib-def svg { width: 17px; height: 17px; }
+.df-favs { border: 1px solid rgba(0,0,0,.08); border-radius: 12px; padding: 8px 10px; margin-bottom: 12px; background: #fafaf7; }
+.df-grade { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; }
+.df-fav { position: relative; flex: none; width: 100px; border: 1px solid rgba(0,0,0,.1); background: #fff; border-radius: 10px; padding: 4px 4px 6px; cursor: pointer; display: grid; justify-items: center; gap: 2px; font: inherit; font-size: 11px; }
+.df-fav:hover { border-color: #1b1a1a; }
+.df-fav span { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.df-fav i { position: absolute; top: 2px; right: 6px; font-style: normal; color: #999; display: none; }
+.df-fav:hover i { display: block; }
+.df-favs .linha-acoes input, .df-favs .linha-acoes select { font: inherit; font-size: 12px; padding: 5px 8px; border: 1px solid rgba(0,0,0,.12); border-radius: 8px; }
+.df-corpo { display: grid; grid-template-columns: 210px 1fr; gap: 16px; min-height: 280px; }
+.df-arvore { display: flex; flex-direction: column; gap: 2px; }
+.df-arvore button { text-align: left; border: 0; background: transparent; padding: 7px 10px; border-radius: 8px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.df-arvore button.ativo { background: #1b1a1a; color: #f4f8e8; }
+.df-mini { margin-top: 10px; display: grid; place-items: center; background: #f4f8e8; border-radius: 12px; padding: 6px; }
+.df-campos { max-height: 52vh; overflow: auto; }
+.cor-campo { display: inline-flex; align-items: center; gap: 6px; }
+.cor-campo em { font-size: 11px; color: #888; font-style: normal; }
+.mini-bt { padding: 3px 10px !important; font-size: 11px !important; }
+.botao.gravando { background: #bfff03; }
+.tabela-rolar.alta { max-height: 52vh; }
+
+/* perfis da caixa */
+.perfil-caixa { padding: 4px 6px 8px; }
+.perfil-caixa select { width: 100%; font: inherit; font-size: 12px; font-weight: 600; padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(0,0,0,.1); background: #f4f8e8; }
+.biblio-caixa { display: grid; gap: 2px; padding: 2px 4px 8px; }
+.biblio-caixa .biblio-cat { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: #8a8a80; margin: 6px 4px 2px; }
+.biblio-caixa button { text-align: left; border: 0; background: transparent; font: inherit; font-size: 12px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+.biblio-caixa button:hover { background: rgba(191,255,3,.35); }
+.cor-campo { justify-content: flex-start; }
+.cor-campo input[type=checkbox] { width: auto; flex: none; margin: 0; }
+.cor-campo input[type=color] { width: 44px !important; height: 26px; padding: 2px !important; border-radius: 7px; flex: none; cursor: pointer; }
+.cor-campo input[type=color]:disabled { opacity: .3; }

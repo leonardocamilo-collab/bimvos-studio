@@ -27,7 +27,7 @@ export const OPCOES06 = () => ({
 });
 
 // campos: [chave, rótulo, tipo ('num' | 'numVazio' | 'sel'), opções ou dica]
-function campos(m, cls, kind) {
+export function campos(m, cls, kind) {
   if (cls === 'roof') return [
     ['kind', 'Tipo', 'sel', [['quatro', 'Quatro águas'], ['duas', 'Duas águas'], ['uma', 'Uma água'], ['plana', 'Plana']]],
     ['slope', 'Inclinação (%)', 'num', 'telha cerâmica: 30 a 35 %'],
@@ -91,7 +91,7 @@ function campos(m, cls, kind) {
   return [];
 }
 
-function htmlCampos(lista, obj, pre) {
+export function htmlCampos(lista, obj, pre) {
   return lista.map(([k, rot, tipo, x]) => {
     const id = `${pre}${k}`;
     if (tipo === 'txt') return `<label class="campo"><span>${rot}</span><input id="${id}" value="${esc(obj[k] ?? '')}" placeholder="${esc(x || '')}"></label>`;
@@ -100,7 +100,7 @@ function htmlCampos(lista, obj, pre) {
     return `<label class="campo"><span>${rot}</span><input id="${id}" value="${esc(v)}" placeholder="${esc(x || '')}"></label>`;
   }).join('');
 }
-function lerCampo(box, pre, [k, , tipo]) {
+export function lerCampo(box, pre, [k, , tipo]) {
   const x = box.querySelector(`#${pre}${k}`);
   if (!x) return undefined;
   if (tipo === 'sel') return k === 'vira' ? parseInt(x.value, 10) : x.value;

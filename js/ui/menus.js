@@ -7,11 +7,15 @@ import { fecharOutras } from './abas.js';
 import { dialogoTipos } from './tipos.js';
 import { abrirGestorAtributos } from './gestorAtributos.js';
 import { dialogoImportarTerreno, dialogoLotePorRumos, dialogoLocalizacao } from './sitio.js';
+import { lerAtalhos, teclaDe, rotulo as rotuloAtalho } from './atalhos.js';
+import { abrirDefinicoes } from './definicoes.js';
 
 // marcas (✓): ajudas de desenho e painéis visíveis
 const PAINEL = { caixa: 'sem-caixa', navegador: 'sem-navegador', bandeja: 'sem-bandeja', infobox: 'sem-infobox', abas: 'sem-abas' };
+const DESLIGADOS = new Set(['ocultarResto', 'ocultarSemelhantes']); // começam desligados
 function marcado(app, k) {
   if (PAINEL[k]) return !document.body.classList.contains(PAINEL[k]);
+  if (DESLIGADOS.has(k)) return app.ajudas[k] === true;
   if (k === 'planoCorte') return false;
   if (k === 'orto') return !!app.renderer.cam.orto;
   return app.ajudas[k] !== false;
@@ -20,6 +24,7 @@ function alternar(app, ui, k) {
   if (k === 'planoCorte') { ui.dialogoPlanoCorte(); return; }
   if (PAINEL[k]) { document.body.classList.toggle(PAINEL[k]); return; }
   if (k === 'orto') { app.axonometria(!app.renderer.cam.orto); app.aviso(app.renderer.cam.orto ? 'Axonometria: projeção paralela' : 'Perspectiva'); return; }
+  if (DESLIGADOS.has(k)) { app.ajudas[k] = !app.ajudas[k]; app.aplicarAjudas?.(); app.aplicarVisibilidade(); app.renderer.precisa = true; app.aviso(`${app.ajudas[k] ? 'Ligado' : 'Desligado'}: ${k === 'ocultarResto' ? 'ocultar o resto do modelo na edição de grupo' : 'ocultar os outros componentes iguais'}`); return; }
   app.ajudas[k] = app.ajudas[k] === false;
   app.aplicarAjudas();
   app.aviso(`${app.ajudas[k] ? 'Ligado' : 'Desligado'}: ${{ grade: 'grade', origem: 'origem e eixos', pontos: 'encaixe nos pontos', meio: 'encaixe no meio', naParede: 'encaixe na face da parede', eixos: 'trava nos eixos', guias: 'guias de alinhamento', passo: 'passo de 1 cm' }[k]}`);
@@ -31,7 +36,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 export function comandos(app, ui) {
   return {
     novo: () => abrirInicio(app, 'novo'), exemplo: () => app.exemplo(), abrir: () => $('#arquivo').click(), salvar: () => app.salvarArquivo(),
-    importarSkp: () => $('#arquivoSkp').click(), ifc: () => ui.dialogoIFC(), pdf: () => ui.dialogoPDF(),
+    importarSkp: () => $('#arquivoSkp').click(), ifc: () => ui.dialogoIFC(), pdf: () => ui.dialogoPDF(), dxf: () => app.exportarDXF(),
     png: () => { app.renderer.desenhar(); app.canvas.toBlob((b) => app.baixar(app.nomeArquivo('.png'), b, 'image/png')); },
     desfazer: () => { const r = app.modelo.undo(); if (r) app.aviso('Desfeito: ' + r); },
     refazer: () => { const r = app.modelo.redo(); if (r) app.aviso('Refeito: ' + r); },
@@ -43,7 +48,7 @@ export function comandos(app, ui) {
 
     novaFolha: () => app.novaFolha(), projetoLegal: () => app.projetoLegal(), cotarPlanta: () => app.cotarPlantaAuto(), ambientesAuto: () => app.ambientesAuto(), publicar: () => app.publicarCaderno(),
     quadroAreas: () => ui.dialogoQuadro('areas'), quadroEsquadrias: () => ui.dialogoQuadro('esquadrias'), estatisticas: () => ui.dialogoQuadro('legal'),
-    local: () => ui.dialogoProjeto(), materiais: () => abrirGestorAtributos(ui, 'materiais'), gestorAtributos: () => abrirGestorAtributos(ui, 'canetas'), criarGrupo: () => app.agrupar(false), criarComponente: () => app.agrupar(true), editarGrupo: () => app.editarGrupo(), sairGrupo: () => app.sairGrupo(), explodir: () => app.explodirGrupo(), tornarUnico: () => app.tornarUnicoGrupo(), importarTerreno: () => dialogoImportarTerreno(ui), loteRumos: () => dialogoLotePorRumos(ui), localizacao: () => dialogoLocalizacao(ui),
+    local: () => ui.dialogoProjeto(), materiais: () => abrirGestorAtributos(ui, 'materiais'), gestorAtributos: () => abrirGestorAtributos(ui, 'canetas'), definicoes: () => abrirDefinicoes(ui), criarGrupo: () => app.agrupar(false), criarComponente: () => app.agrupar(true), editarGrupo: () => app.editarGrupo(), sairGrupo: () => app.sairGrupo(), explodir: () => app.explodirGrupo(), tornarUnico: () => app.tornarUnicoGrupo(), importarTerreno: () => dialogoImportarTerreno(ui), loteRumos: () => dialogoLotePorRumos(ui), localizacao: () => dialogoLocalizacao(ui),
     eixoReset: () => app.modelo.operar('Eixo de trabalho', (d) => { d.workAxes = { origin: [0, 0], angle: 0 }; }),
     atalhos: () => ui.dialogoAtalhos(), catalogo: () => ui.dialogoCatalogo(), sobre: () => ui.dialogoLicencas('regras'), licencas: () => ui.dialogoLicencas(),
     inicio: () => abrirInicio(app), aprendizado: () => abrirInicio(app, 'aprender'), novidades: () => abrirInicio(app, 'novidades'),
@@ -60,8 +65,21 @@ export function comandos(app, ui) {
   };
 }
 
+// um comando de qualquer origem: menu, atalho ou paleta
+export function executarComando(app, ui, id) {
+  if (id.startsWith('ferramenta:')) return app.ferramentas.usar(id.slice(11));
+  if (id.startsWith('edicao:')) return app.ferramentas.usar(id.slice(7));
+  if (id.startsWith('marca:')) return alternar(app, ui, id.slice(6));
+  if (id.startsWith('at:')) return abrirGestorAtributos(ui, id.slice(3), { mvo: app.modelo.doc.project.repr?.mvo, sobre: app.modelo.doc.project.repr?.sobre, canetas: app.modelo.doc.project.repr?.canetas });
+  if (id === 'alternarVista') return app.modo(app.renderer.modo === 'planta' ? '3d' : 'planta');
+  if (id === 'abrir') return document.querySelector('#arquivo')?.click();
+  const c = comandos(app, ui)[id];
+  if (c) return c();
+  app.aviso('Comando sem ação: ' + id);
+}
+
 export function montarMenus(app, ui) {
-  const cmds = comandos(app, ui);
+  const cmds = comandos(app, ui), mapa = lerAtalhos();
   const barra = $('#menus');
   const item = (it) => {
     if (it === '-') return '<hr>';
@@ -71,6 +89,7 @@ export function montarMenus(app, ui) {
       rotulo = f.nome; tecla = f.tecla || ''; versao = f.pronta ? '' : f.versao;
     }
     if (id.startsWith('edicao:')) versao = '';
+    const t2 = teclaDe(mapa, id); if (t2) tecla = rotuloAtalho(t2); // atalho do usuário, se houver
     const pronto = !versao, marca = id.startsWith('marca:') && id !== 'marca:planoCorte';
     return `<button data-cmd="${esc(id)}"${pronto ? '' : ' disabled'}${marca ? ' class="com-marca"' : ''}><span>${marca ? '<b class="marca">✓</b>' : ''}${esc(rotulo)}</span>${pronto ? (tecla ? `<kbd>${esc(tecla)}</kbd>` : '') : `<em>${esc(versao)}</em>`}</button>`;
   };
@@ -85,11 +104,7 @@ export function montarMenus(app, ui) {
   document.addEventListener('click', () => { fechar(); aberto = false; });
   barra.querySelectorAll('[data-cmd]').forEach((b) => (b.onclick = (e) => {
     e.stopPropagation(); fechar(); aberto = false;
-    const id = b.dataset.cmd;
-    if (id.startsWith('ferramenta:')) return app.ferramentas.usar(id.slice(11));
-    if (id.startsWith('edicao:')) return app.ferramentas.usar(id.slice(7));
-    if (id.startsWith('marca:')) return alternar(app, ui, id.slice(6));
-    if (id.startsWith('at:')) return abrirGestorAtributos(ui, id.slice(3), { mvo: app.modelo.doc.project.repr?.mvo, sobre: app.modelo.doc.project.repr?.sobre, canetas: app.modelo.doc.project.repr?.canetas });
-    cmds[id]?.();
+    void cmds;
+    executarComando(app, ui, b.dataset.cmd);
   }));
 }

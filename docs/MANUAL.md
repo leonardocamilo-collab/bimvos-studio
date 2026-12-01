@@ -448,11 +448,15 @@ Tudo isso vai para o IFC: o terreno com latitude e longitude, o norte e, no IFC 
 | Importar SketchUp (.skp) | Abre arquivos do SketchUp 4 ao 2026, sem precisar do SketchUp. Cada componente ou grupo vira uma peça, com a cor original, e as etiquetas viram camadas (SKP · nome). As peças entram no nível atual e já ficam selecionadas. Depois, **Reconhecer N peças** (no inspetor) transforma cada uma: placa em pé fina (até 60 cm, com 1 m ou mais de altura) vira **parede**, com o tipo da espessura certa ou um tipo novo; placa deitada fina (até 50 cm) vira **laje**; o resto vira **forma** de estudo. O nome do SketchUp fica |
 | Exportar IFC (2x3, 4, 4.3) | Escolha a versão. Vão os pavimentos, as paredes com camadas de material, os vãos, as portas, as janelas, as lajes, os objetos, as camadas, o local, o norte, as propriedades e as quantidades. Abre no Revit, ArchiCAD, BIMcollab, Trimble Connect |
 | Pranchas em PDF (Ctrl+P) | Uma planta por nível e uma prancha por corte ou fachada escolhida, em A4, A3, A2 ou A1. A escala é automática ou a que você escolher. As plantas são vetoriais, com poché, esquadrias, mobiliário, ambientes, cotas, linhas de corte, norte e escala gráfica. Os cortes e fachadas vão desenhados a 200 dpi, em escala exata, com as linhas de nível. Todas levam o carimbo da BIMVOS |
+| Exportar planta em DXF (CAD) | A planta do pavimento atual em DXF (AutoCAD R12), que abre em qualquer CAD. Cada classe vai para uma camada (A-PAREDE, S-PILAR, I-MOBILIARIO, C-LOTE…), junto com a camada do modelo, com a cor e o tipo de linha. Ambientes levam o nome e o número |
 | Salvar imagem da vista | PNG do que está na tela |
 
 O projeto também fica guardado no navegador e volta quando você abre a página de novo.
 
 ## 9. ATALHOS
+
+Todos os atalhos podem ser trocados em **Ajuda → Atalhos de teclado**: procure o comando, clique em **Gravar** e aperte a combinação (Ctrl, Alt, Shift + tecla). O × remove. **Exportar** guarda um .json para levar a outro computador; **Voltar ao padrão** desfaz tudo. Os números sempre vão para a caixa Medida. Novos na 0.10: **Ctrl T** Definições do elemento, **Ctrl G** criar grupo, **Ctrl Shift G** componente, **Ctrl Shift H** ocultar o resto do modelo na edição de grupo.
+
 
 | | | | |
 |---|---|---|---|
@@ -481,6 +485,21 @@ O projeto também fica guardado no navegador e volta quando você abre a página
 | T | Medir | | |
 | Y | Eixo de trabalho | | |
 
+
+## 10. DEFINIÇÕES DO ELEMENTO E FAVORITOS (0.10)
+
+**Ctrl T**, o botão ⚙ na barra de informações ou o **duplo clique na ferramenta** abrem as definições, como no ArchiCAD.
+- **Com elementos selecionados**, "Aplicar à seleção" muda só eles. **Sem seleção**, "Usar como padrão" muda a ferramenta: tudo que você desenhar depois nasce assim.
+- **Geometria e posicionamento:** tipo, alturas, nível, reforma (os campos da ferramenta).
+- **Planta e corte:** o que o plano de corte pega (cor e espessura da linha, trama e fundo) e o que fica em vista (linha, espessura, trama da superfície), mais o tipo de linha. Vazio = vem da caneta e do material. É assim que se faz uma planta artística (fundos coloridos) ou preto e branco (fundo preto no corte, linhas finas na vista) sem mexer nos materiais.
+- **Modelo:** a cor no 3D.
+- **Classificação e propriedades:** as mesmas de Informações.
+- **Favoritos:** dê um nome e salve "neste projeto" (vai junto com o arquivo) ou "na minha biblioteca" (fica no navegador, para todos os projetos). Um clique no favorito aplica.
+- A sobreposição gráfica (0.8), quando ligada, fica por cima da representação do elemento.
+
+## 11. PERFIS DA CAIXA (0.10)
+
+No alto da caixa de ferramentas, escolha o perfil de trabalho: **Completo**, **Arquitetura**, **Interiores** (objeto, ambiente, parede, porta, janela, forma, Siga-me e escala, com a biblioteca de mobiliário por categoria logo abaixo: um clique escolhe a peça e já entra na ferramenta Objeto), **Implantação**, **Estrutura** e **Estudo de massa**. O perfil fica guardado.
 
 ## LICENÇAS EDUCACIONAIS
 

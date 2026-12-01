@@ -2,6 +2,18 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.10.0 · 01/12/2026 · Atalhos, Definições do elemento, perfis da caixa e DXF
+
+- **Atalhos de teclado personalizados** (`js/ui/atalhos.js`): todo comando tem atalho, incluindo as ferramentas, a edição, todos os itens de menu e as marcas da Vista. O editor (Ajuda → Atalhos de teclado) tem busca, Gravar (captura a combinação), remover, exportar e importar (.json) e voltar ao padrão. Fica guardado no navegador como diferença do padrão. Os menus mostram o atalho do usuário. Ctrl, Alt e F valem também com o Início aberto.
+- **Ocultar o resto do modelo** (Vista, Ctrl Shift H) e **Ocultar componentes semelhantes** na edição de grupo/componente, como no SketchUp. Desligado, o resto fica translúcido (0.9.1).
+- **Definições do elemento** (`js/ui/definicoes.js`, Ctrl T, botão na barra de informações ou duplo clique na ferramenta), como o diálogo de definições do ArchiCAD: miniatura isométrica com a trama, árvore com Geometria e posicionamento, Planta e corte, Modelo e Classificação e propriedades. Com seleção, aplica aos elementos; sem seleção, vira o padrão da ferramenta (os elementos novos nascem com ele).
+- **Representação por elemento** (`e.repr`): linha, espessura, trama e fundo do contorno cortado; linha, espessura e trama em vista; tipo de linha (tracejada, pontilhada, traço-ponto) e cor no 3D. Vale no PDF e na tela. A ordem é: sobreposição gráfica, depois a representação do elemento, depois a caneta e o material.
+- **Favoritos** com miniatura, no projeto ou na biblioteca pessoal (do navegador).
+- **Perfis da caixa de ferramentas:** Completo, Arquitetura, Interiores (seção própria e a biblioteca de mobiliário por categoria na caixa), Implantação, Estrutura e Estudo de massa.
+- **DXF da planta** (`js/dxf.js`): AutoCAD R12 ASCII, camadas por classe e pela camada do modelo, cor ACI (a da representação, quando há), tipos de linha, textos dos ambientes e eixos.
+- **Roadmap** (`docs/ROADMAP.md`): idiomas, desktop com login, licença e atualização assinada, DWG, plugins, IA, análise solar e de vento, orçamento SINAPI e 4D.
+- Teste novo `test/definicoes.test.js` (13). 405 verificações.
+
 ## 0.9.1 · 01/12/2026 · Modelagem livre mais a fundo e prancha de situação
 
 - **Desenhar sobre a face** (SketchUp): no 3D, a Forma reconhece a face de cima de uma forma, laje ou plataforma sob o cursor e desenha no plano dela (o encaixe trabalha na cota da face). A forma nova nasce na cota da face; U e a distância a puxam dali.

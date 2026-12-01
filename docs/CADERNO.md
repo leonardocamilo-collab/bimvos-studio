@@ -342,6 +342,20 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 4. No 3D, desenhe um retângulo sobre o topo da primeira forma do exercício 28 e puxe 3 m.
 5. Agrupe as duas massas (Ctrl+Shift+G) e dê duplo clique: o resto fica translúcido. Esc sai.
 
+## EXERCÍCIO 30 · PLANTA PRETO E BRANCO E PLANTA ARTÍSTICA (20 min)
+
+1. Abra o exemplo. Selecione todas as paredes externas, Ctrl T, Planta e corte: fundo do corte preto, linha cortada 0,5 mm. Aplique e salve como favorito "Parede PB" na sua biblioteca.
+2. Sem nada selecionado, escolha a ferramenta Objeto, Ctrl T: linha em vista cinza, 0,13 mm, tracejada. Use como padrão e insira uma cama: ela já nasce assim.
+3. Pranchas em PDF: compare com a planta de antes.
+4. Faça a versão artística: fundo do corte terracota nas paredes e trama de madeira em vista nas lajes. Salve o favorito "Parede artística".
+
+## EXERCÍCIO 31 · ATALHOS, INTERIORES E DXF (15 min)
+
+1. Ajuda → Atalhos de teclado: procure "Cotar a planta", Gravar, aperte Alt+C. Exporte o .json.
+2. Perfil da caixa → Interiores. Clique "Sofá 3 lugares" na biblioteca e insira na sala.
+3. Agrupe o sofá e a mesa (Ctrl G), duplo clique para editar e Ctrl Shift H para esconder o resto. Esc sai.
+4. Arquivo → Exportar planta em DXF e abra num CAD: confira as camadas A-PAREDE e I-MOBILIARIO.
+
 ---
 
 ### Próximos exercícios (com as próximas versões)

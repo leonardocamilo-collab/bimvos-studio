@@ -16,6 +16,17 @@ export const GRUPOS = [
   { id: 'parametrico', nome: 'Paramétrico', ref: 'Grasshopper · Rhino', ferramentas: ['nos', 'nurbs'] },
 ];
 
+// PERFIS DA CAIXA (ambientes de trabalho, como os do ArchiCAD e as bandejas do SketchUp): cada perfil mostra só as seções
+// que aquele tipo de trabalho usa. Interiores e Estrutura têm seções próprias.
+export const PERFIS_CAIXA = {
+  completo: { nome: 'Completo', grupos: null },
+  arquitetura: { nome: 'Arquitetura', grupos: ['selecao', 'modelagem', 'livre', 'vista', 'documentacao', 'auxiliares'] },
+  interiores: { nome: 'Interiores', grupos: ['selecao', { id: 'interiores', nome: 'Interiores', ref: 'mobiliário e acabamentos', ferramentas: ['objeto', 'ambiente', 'parede', 'porta', 'janela', 'forma', 'siga', 'escala'] }, 'vista', 'documentacao'], biblioteca: true },
+  implantacao: { nome: 'Implantação', grupos: ['selecao', 'sitio', 'livre', 'auxiliares', 'documentacao'] },
+  estrutura: { nome: 'Estrutura', grupos: ['selecao', { id: 'estrutural', nome: 'Estrutura', ref: 'pilares, vigas e lajes', ferramentas: ['grelha', 'pilar', 'viga', 'laje', 'parede', 'escada'] }, 'vista', 'documentacao'] },
+  conceito: { nome: 'Estudo de massa', grupos: ['selecao', 'livre', 'sitio', 'parametrico', 'vista'] },
+};
+
 // tecla: atalho; pronta: false → aparece no catálogo e nos menus, desligada, com a versão
 export const FERRAMENTAS = {
   selecionar: { nome: 'Selecionar', curto: 'Seta', tecla: 'V', pronta: true },
@@ -81,17 +92,17 @@ export const MENUS = [
     ['inicio', 'Início…'], ['novo', 'Novo projeto…', 'Ctrl N'], ['abrir', 'Abrir…', 'Ctrl O'], ['exemplo', 'Abrir o exemplo (casa)'], '-',
     ['salvar', 'Salvar (.bimvos)', 'Ctrl S'], '-',
     ['importarSkp', 'Importar SketchUp (.skp)…'], ['importarIfc', 'Importar IFC…', '', '0.7'], ['importarDwg', 'Importar DWG/DXF…', '', '0.7'], '-',
-    ['ifc', 'Exportar IFC (2x3, 4, 4.3)…'], ['pdf', 'Pranchas em PDF…', 'Ctrl P'], ['png', 'Salvar imagem da vista'],
+    ['ifc', 'Exportar IFC (2x3, 4, 4.3)…'], ['pdf', 'Pranchas em PDF…', 'Ctrl P'], ['dxf', 'Exportar planta em DXF (CAD)'], ['png', 'Salvar imagem da vista'],
   ] },
   { id: 'editar', nome: 'Edição', itens: [
     ['desfazer', 'Desfazer', 'Ctrl Z'], ['refazer', 'Refazer', 'Ctrl Shift Z'], '-',
-    ['selTudo', 'Selecionar tudo', 'Ctrl A'], ['apagar', 'Apagar', 'Del'], '-',
+    ['selTudo', 'Selecionar tudo', 'Ctrl A'], ['apagar', 'Apagar', 'Del'], '-', ['definicoes', 'Definições do elemento e favoritos…', 'Ctrl T'], '-',
     ...EDICAO.filter((e) => e !== '|' && e[0] !== 'apagar').map((e) => [`edicao:${e[0]}`, e[1], e[2]]), '-',
     ['criarGrupo', 'Criar grupo', 'Ctrl G'], ['criarComponente', 'Criar componente', 'Ctrl Shift G'], ['editarGrupo', 'Editar grupo ou componente', 'duplo clique'], ['sairGrupo', 'Sair da edição do grupo', 'Esc'],
     ['explodir', 'Explodir'], ['tornarUnico', 'Tornar único'],
   ] },
   { id: 'vista', nome: 'Vista', itens: [
-    ['vistaPlanta', 'Planta', 'F2'], ['vista3d', '3D', 'F3'], ['marca:orto', 'Axonometria (projeção paralela)'], ['enquadrar', 'Enquadrar tudo', 'Shift Z'], '-',
+    ['vistaPlanta', 'Planta', 'F2'], ['vista3d', '3D', 'F3'], ['marca:orto', 'Axonometria (projeção paralela)'], ['marca:ocultarResto', 'Ocultar o resto do modelo (na edição de grupo)', 'Ctrl Shift H'], ['marca:ocultarSemelhantes', 'Ocultar os outros componentes iguais'], ['enquadrar', 'Enquadrar tudo', 'Shift Z'], '-',
     ['marca:grade', 'Grade'], ['marca:origem', 'Origem e eixo de trabalho'], ['marca:planoCorte', 'Plano de corte em planta…'], '-',
     ['marca:pontos', 'Encaixe nos pontos (pontas, cantos, centros)'], ['marca:meio', 'Encaixe no meio'], ['marca:naParede', 'Encaixe na face da parede'],
     ['marca:eixos', 'Travar nos eixos'], ['marca:guias', 'Guias de alinhamento'], ['marca:passo', 'Passo de 1 cm'], '-',
@@ -122,7 +133,7 @@ export const MENUS = [
     ['fecharAbas', 'Fechar as outras abas'],
   ] },
   { id: 'ajuda', nome: 'Ajuda', itens: [
-    ['aprendizado', 'Central de aprendizado'], ['atalhos', 'Atalhos de teclado'], ['catalogo', 'Catálogo de ferramentas'], '-', ['novidades', 'Novidades desta versão'], ['licencas', 'Licenças educacionais…'], ['sobre', 'Sobre o BIMVOS Studio'],
+    ['aprendizado', 'Central de aprendizado'], ['atalhos', 'Atalhos de teclado…'], ['catalogo', 'Catálogo de ferramentas'], '-', ['novidades', 'Novidades desta versão'], ['licencas', 'Licenças educacionais…'], ['sobre', 'Sobre o BIMVOS Studio'],
   ] },
 ];
 

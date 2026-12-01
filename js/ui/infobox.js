@@ -7,6 +7,7 @@ import { FERRAMENTAS } from './catalogo.js';
 import { icone } from './icones.js';
 import { CLASSES } from '../model.js';
 import { ESTADOS_REFORMA } from '../atributos.js';
+import { abrirDefinicoes, FERRAMENTA_CLASSE } from './definicoes.js';
 const REFORMA_CLS = new Set(['wall', 'slab', 'column', 'beam', 'roof', 'stair', 'railing', 'curtain', 'opening', 'object', 'mass', 'sweep', 'skylight']);
 import { fmt, parseNum } from '../math.js';
 
@@ -108,7 +109,10 @@ export function desenharInfobox(app) {
     if (md) h += num('ibMedida', md[0], md[1](), md[3]);
     if (f === 'selecionar') h += '<span class="ib-campo">Clique num elemento · Shift soma · arraste para selecionar por área</span>';
   }
+  // botão de Definições (ArchiCAD: o ícone da ferramenta na Caixa de Informações abre as definições · Ctrl T)
+  if (!app.emPrancha && (selc.length || FERRAMENTA_CLASSE[f])) h = `<button class="ib-def" id="ibDef" title="Definições do elemento · favoritos (Ctrl T)">${ico('definicoes')}</button>` + h;
   box.innerHTML = h;
+  const bd = box.querySelector('#ibDef'); if (bd) bd.onclick = () => abrirDefinicoes(app.ui);
   // ligações
   const tp = tiposDe(app, f), md = medidaDe(app, f), mt = metodosDe(app, f);
   const q = (id) => box.querySelector('#' + id);

@@ -13,6 +13,7 @@ import { Renderer } from './renderer.js';
 import { FORMATOS as FORMATOS_PDF, NOME_FORMATO } from './pdf.js';
 import { Ferramentas } from './tools.js';
 import { exportarIFC, ESQUEMAS } from './ifc.js';
+import { dxfPlanta } from './dxf.js';
 import { exportarPDF, FORMATOS, ESCALAS } from './pdf.js';
 import { fmt, parseNum, v2 } from './math.js';
 import { casaExemplo } from './exemplo.js';
@@ -22,7 +23,7 @@ import { formaEmLaje, formaEmParedes, reconhecer } from './edicao.js';
 const $ = (s) => document.querySelector(s);
 import { ICONES, icone } from './ui/icones.js';
 import { FERRAMENTAS, EDICAO, FERR_EDICAO, ATALHOS, GRUPOS, resumoCatalogo } from './ui/catalogo.js';
-import { montarMenus } from './ui/menus.js';
+import { montarMenus, executarComando } from './ui/menus.js';
 import { montarCaixa } from './ui/caixa.js';
 import { montarNavegador, desenharNavegador } from './ui/navegador.js';
 import { montarBandeja, desenharBandeja } from './ui/bandeja.js';
@@ -38,6 +39,7 @@ import { htmlPropriedades, ligarPropriedades } from './ui/propriedades.js';
 import { hexRgb, representacao, sobreposicao, paredesExternas, linhasTrama, faixasCamadas, materialPorNome } from './atributos.js';
 import { TIPOS_LICENCA, lerLicenca, guardarLicenca, ativarLicenca, estadoLicenca, gerarCodigo, marcaEducacional, br as dataBr } from './licenca.js';
 import { paraGeo, rumoDe, azimute } from './geo.js';
+import { lerAtalhos, gravarAtalhos, atalhosPadrao, listaComandos, deEvento, normalizar, rotulo as rotuloTecla } from './ui/atalhos.js';
 import { membros, criarGrupo, criarComponente, sincronizarComponente, explodir, tornarUnico, contarInstancias, novaInstancia, grupoEmComponente } from './grupos.js';
 import { perfilRevolucao, pavimentosDeMassa, resumoPavimentos, paredesPelaFace, lajesPelosPavimentos, coberturaPelaFace, cortinaPelaFace } from './massa.js';
 import { dialogoImportarTerreno, dialogoLocalizacao, dialogoLotePorRumos } from './ui/sitio.js';
@@ -80,6 +82,10 @@ class App {
     this.opcoesPilar = { type: 'PIL-14x30' };
     this.opcoes06 = OPCOES06();
     // ajudas de desenho (Vista): o que encaixa e o que aparece, como Visualização → Vínculos no ArchiCAD
+    // elementos novos herdam a representação padrão da ferramenta (Definições → Usar como padrão)
+    try { this.reprPadrao = JSON.parse(localStorage.getItem('bimvos-studio:reprPadrao') || '{}'); } catch { this.reprPadrao = {}; }
+    { const m = this.modelo, op = m.operar.bind(m);
+      m.operar = (nome, fn) => op(nome, (d) => { const antes = new Set(Object.keys(d.elements)); const r = fn(d); for (const [id, e] of Object.entries(d.elements)) if (!antes.has(id) && !e.repr && this.reprPadrao?.[e.cls]) e.repr = { ...this.reprPadrao[e.cls] }; return r; }); }
     this.ajudas = { grade: true, origem: true, pontos: true, meio: true, naParede: true, eixos: true, guias: true, passo: true };
     try { Object.assign(this.ajudas, JSON.parse(localStorage.getItem('bimvos-studio:ajudas')) || {}); } catch { /* padrão */ }
     this.opcoesViga = { type: 'VIG-14x30', offset: 0 };
@@ -157,7 +163,7 @@ class App {
         : e.cls === 'pad' || e.cls === 'subdiv' || e.cls === 'sweep' ? (this.modelo.material(e.material)?.color || '#c9c9c4')
         : e.cls === 'zone' ? ((CATEGORIAS_AMBIENTE.find((c) => c[0] === e.cat) || CATEGORIAS_AMBIENTE[0])[2])
         : (this.modelo.material(this.modelo.tipoObjeto(e.type).material)?.color || '#e8e6e1');
-      itens.push({ id, poche: sob?.cor ? hexRgb(sob.cor) : null, geo: g, cor: sob?.cor || (e.cls === 'zone' ? ((this.modelo.doc.zoneCats || []).find((q) => q.id === e.cat)?.cor || cor) : cor), nivel: e.level, dupla: e.cls === 'mesh' || e.cls === 'nurbs' || e.cls === 'param' || (e.cls === 'mass' && !(Math.abs(e.h || 0) > 1e-4)) });
+      itens.push({ id, poche: sob?.cor ? hexRgb(sob.cor) : e.repr?.fundoCorte ? hexRgb(e.repr.fundoCorte) : null, geo: g, cor: sob?.cor || e.repr?.cor3d || (e.cls === 'zone' ? ((this.modelo.doc.zoneCats || []).find((q) => q.id === e.cat)?.cor || cor) : cor), nivel: e.level, dupla: e.cls === 'mesh' || e.cls === 'nurbs' || e.cls === 'param' || (e.cls === 'mass' && !(Math.abs(e.h || 0) > 1e-4)) });
     }
     return itens;
   }
@@ -208,7 +214,12 @@ class App {
       if (planta && !it.oculto && g && g.plan) segs.push(...(el.cls === 'terrain' && el.mostrar === false ? tracejar(g.plan, 0.5, 0.35) : el.cls === 'terrain' && g.grossas ? [...g.plan, ...deslocarSegs(g.grossas, 0.03)] : g.plan));
       if (planta && el.cls === 'terrain') it.oculto = true; // em planta o terreno vale pelas curvas de nível
       if (el.cls === 'terrain' && el.mostrar === false) it.oculto = true; // terreno existente substituído pelo proposto
-      it.esmaecido = !!this.editando && el.grupo !== this.editando; // edição de grupo: o resto fica claro (SketchUp)
+      if (this.editando && el.grupo !== this.editando) { // edição de grupo (SketchUp): o resto fica translúcido, ou some
+        const gs = this.modelo.doc.grupos || {}, igual = el.grupo && gs[el.grupo]?.def && gs[el.grupo].def === gs[this.editando]?.def;
+        it.esmaecido = true;
+        if (this.ajudas.ocultarResto && !igual) it.oculto = true;
+        if (igual && this.ajudas.ocultarSemelhantes) it.oculto = true;
+      } else it.esmaecido = false;
     }
     if (planta) {
       // símbolos de corte (em todos os níveis) e cotas do nível
@@ -224,13 +235,14 @@ class App {
         if (e.cls === 'anot' && e.level === this.nivelAtualId && op.anotacoes) segs.push(...desenhoAnotacao(this.modelo, this.geos, e).segs);
       }
       // tramas do corte e linhas das camadas (opções de vista do modelo), a 1:50 na tela
-      if (op.poche === 'trama' || op.camadas) {
+      if (op.poche === 'trama' || op.camadas || this.modelo.elementos.some((x) => x.repr?.tramaCorte)) {
         for (const e of this.modelo.elementos) {
           if (e.level !== this.nivelAtualId || !this.modelo.visivel(e) || (e.cls !== 'wall' && e.cls !== 'column')) continue;
           const g = this.geos.get(e.id); if (!g?.contorno) continue;
           const faixas = e.cls === 'wall' && op.camadas ? faixasCamadas(this.modelo, e, g) : [];
-          if (op.poche === 'trama') {
-            if (faixas.length) for (const f of faixas) segs.push(...linhasTrama(f.pts, R.trama(materialPorNome(this.modelo, f.material)?.trama), 20));
+          if (op.poche === 'trama' || e.repr?.tramaCorte) {
+            if (faixas.length && !e.repr?.tramaCorte) for (const f of faixas) segs.push(...linhasTrama(f.pts, R.trama(materialPorNome(this.modelo, f.material)?.trama), 20));
+            else if (e.repr?.tramaCorte) segs.push(...linhasTrama(g.contorno, R.trama(e.repr.tramaCorte), 20));
             else { const nome = e.cls === 'wall' ? (this.modelo.tipoParede(e.type).layers || []).reduce((m2, l) => (!m2 || l[1] > m2[1] ? l : m2), null)?.[0] : this.modelo.material(this.modelo.tipoPilar(e.type).material)?.name; segs.push(...linhasTrama(g.contorno, R.trama(materialPorNome(this.modelo, nome)?.trama), 20)); }
           }
           for (const f of faixas) if (f.divisa) segs.push(f.divisa);
@@ -679,20 +691,11 @@ class App {
       if (digitando) return;
       if (e.key === ' ') { espaco = true; if (alvo === document.body) e.preventDefault(); }
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); const r = e.shiftKey ? this.modelo.redo() : this.modelo.undo(); if (r) this.aviso((e.shiftKey ? 'Refeito: ' : 'Desfeito: ') + r); return; }
-      if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); const r = this.modelo.redo(); if (r) this.aviso('Refeito: ' + r); return; }
-      if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); this.salvarArquivo(); return; }
-      if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); this.selecao = new Set(this.modelo.elementos.filter((x) => x.cls !== 'opening' && this.modelo.visivel(x) && !this.modelo.travado(x)).map((x) => x.id)); this.selecionar(null, true); return; }
-      if (mod && e.key.toLowerCase() === 'p') { e.preventDefault(); this.ui.dialogoPDF(); return; }
-      if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); this.agrupar(e.shiftKey); return; }
+      // atalhos com Ctrl/Alt e teclas de função: valem até com o Início aberto (desfazer, salvar…)
+      this.atalhos ||= lerAtalhos();
+      const combo = deEvento(e), cmdMod = (mod || e.altKey || /^f\d+$/.test(e.key.toLowerCase())) && this.atalhos[combo];
+      if (cmdMod) { e.preventDefault(); executarComando(this, this.ui, cmdMod); return; }
       if (!$('#inicio').hidden) return;
-      if (e.key === 'F2') { e.preventDefault(); this.vistaSalva = null; this.modo('planta'); return; }
-      if (e.key === 'F3') { e.preventDefault(); this.vistaSalva = null; this.modo('3d'); return; }
-      if (e.altKey && e.key === 'F7') { e.preventDefault(); this.salvarVista(); return; }
-      if (mod && e.key === '\\') { e.preventDefault(); document.body.classList.toggle('foco'); return; }
-      if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); abrirInicio(this, 'novo'); return; }
-      if (mod && e.key === '7') { e.preventDefault(); this.ui.dialogoNiveis(); return; }
-      if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); $('#arquivo').click(); return; }
       if (alvo.id === 'vcb') {
         if (e.key === 'Enter') { e.preventDefault(); const t = alvo.value; alvo.value = ''; alvo.blur(); this.ferramentas.atual.valor?.(t); }
         if (e.key === 'Escape') { alvo.value = ''; alvo.blur(); }
@@ -705,12 +708,12 @@ class App {
       if (this.ferramentas.atual.tecla?.(e)) { e.preventDefault(); this.pedirDesenho(); return; }
       if (mod) return;
       if (e.key === 'Escape') { if (this.editando && this.ferramentas.nomeAtual === 'selecionar') { this.sairGrupo(); return; } this.ferramentas.usar('selecionar'); this.selecionar(null); return; }
-      if (e.key === 'Delete' || e.key === 'Backspace') { this.apagarSelecao(); return; }
-      const k = e.key.toLowerCase();
-      if (ATALHOS[k] && !mod && !e.shiftKey) { if (ATALHOS[k] === 'forma') this.ferramentas.lista.forma.modo = k === 'l' ? 'contorno' : 'retangulo'; this.ferramentas.usar(ATALHOS[k]); return; }
-      if (k === 'p' && !mod) { this.modo(this.renderer.modo === 'planta' ? '3d' : 'planta'); return; }
+      const k = e.key.toLowerCase(), cmd = this.atalhos[combo];
+      if (cmd) {
+        if (cmd === 'ferramenta:forma') this.ferramentas.lista.forma.modo = k === 'l' ? 'contorno' : 'retangulo';
+        e.preventDefault(); executarComando(this, this.ui, cmd); return;
+      }
       if (e.key === 'Home' && this.renderer.modo === 'corte') { this.renderer.enquadrarCorte(this.caixa()); return; }
-      if (k === 'z' && e.shiftKey) { if (this.renderer.modo === 'corte') this.renderer.enquadrarCorte(this.caixa()); else this.enquadrar(); return; }
     });
     window.addEventListener('keyup', (e) => { if (e.key === ' ') espaco = false; });
   }
@@ -734,6 +737,13 @@ class App {
     this.baixar(this.nomeArquivo(suf + '.ifc'), txt, 'application/x-step');
     this.aviso(`${ESQUEMAS[esquema].nome} exportado`);
   }
+  // planta do pavimento ativo em DXF R12 (camadas por classe e por camada do modelo)
+  exportarDXF() {
+    const r = dxfPlanta(this.modelo, this.geos, this.nivelAtualId);
+    this.baixar(this.nomeArquivo(`_${r.nivel.replace(/\s+/g, '_')}.dxf`), new TextEncoder().encode(r.texto.replace(/\n/g, '\r\n')), 'application/dxf');
+    this.aviso(`Planta em DXF: ${r.entidades} entidades em ${r.camadas.length} camadas`);
+  }
+
   async exportarPDF(op) {
     this.marcarEducacional();
     if (op.cortesIds?.length) {
@@ -1232,15 +1242,42 @@ class UI {
       };
     });
   }
-  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.9.1<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
+  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.10<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
 
-  dialogoAtalhos() {
-    const linhas = [...GRUPOS.flatMap((g) => g.ferramentas.filter((id) => FERRAMENTAS[id].pronta && FERRAMENTAS[id].tecla).map((id) => [FERRAMENTAS[id].tecla, FERRAMENTAS[id].nome, g.nome])),
-      ...EDICAO.filter((e) => e !== '|').map((e) => [e[2], e[1], 'Edição']),
-      ['Ctrl Z / Ctrl Shift Z', 'Desfazer / refazer', 'Geral'], ['F2 / F3', 'Planta / 3D (como no ArchiCAD)', 'Vista'], ['P', 'Alternar 3D e planta', 'Vista'], ['Alt F7', 'Salvar a vista atual', 'Vista'], ['Ctrl 7', 'Definições de níveis', 'Modelagem'], ['Ctrl \\', 'Tela cheia (esconder painéis)', 'Janela'], ['Ctrl N', 'Novo projeto (Início)', 'Arquivo'], ['Shift Z', 'Enquadrar tudo', 'Vista'], ['Esc', 'Cancelar / voltar a Selecionar', 'Geral'], ['Ctrl P', 'Pranchas em PDF', 'Arquivo']];
-    this.abrirDialogo(`<h2>ATALHOS DE TECLADO</h2><p class="sub">Digite a medida a qualquer momento: ela vai para a caixa Medida, como no SketchUp.</p>
-      <div class="tabela-rolar"><table class="tabela"><thead><tr><th>Tecla</th><th>Comando</th><th>Grupo</th></tr></thead><tbody>${linhas.map((l) => `<tr><td><kbd>${esc(l[0])}</kbd></td><td>${esc(l[1])}</td><td>${esc(l[2])}</td></tr>`).join('')}</tbody></table></div>
-      <div class="linha-acoes"><button class="botao primario" data-fechar>Fechar</button></div>`);
+  // editor de atalhos: qualquer comando, gravar a tecla pressionando-a; exportar e importar
+  dialogoAtalhos(filtro = '') {
+    const app = this.app, mapa = lerAtalhos(), cmds = listaComandos();
+    const teclas = (id) => Object.entries(mapa).filter(([, v]) => v === id).map(([k]) => k);
+    const f = filtro.trim().toLowerCase();
+    const lista = cmds.filter(([id, nome, g]) => !f || nome.toLowerCase().includes(f) || g.toLowerCase().includes(f) || teclas(id).some((t) => t.includes(f)));
+    this.abrirDialogo(`<h2>ATALHOS DE TECLADO</h2><p class="sub">Clique em "Gravar" e aperte a combinação (Ctrl, Alt, Shift + tecla). Os números vão sempre para a caixa Medida, como no SketchUp.</p>
+      <label class="campo"><span>Procurar</span><input id="atBusca" value="${esc(filtro)}" placeholder="comando, grupo ou tecla"></label>
+      <div class="tabela-rolar alta"><table class="tabela at-tab"><thead><tr><th>Comando</th><th>Grupo</th><th>Atalho</th><th></th></tr></thead><tbody>${lista.map(([id, nome, g]) => `<tr><td>${esc(nome)}</td><td>${esc(g)}</td><td>${teclas(id).map((t) => `<kbd>${esc(rotuloTecla(t))}</kbd> <button class="mini" data-attira="${esc(t)}" title="Tirar">×</button>`).join(' ') || '<span class="sub">—</span>'}</td><td><button class="botao mini-bt" data-atgrava="${esc(id)}">Gravar</button></td></tr>`).join('')}</tbody></table></div>
+      <p class="sub erro" id="atMsg"></p>
+      <div class="linha-acoes esq"><button class="botao" id="atExp">Exportar (.json)</button><label class="botao">Importar…<input type="file" id="atImp" accept=".json" hidden></label><button class="botao" id="atPad">Voltar ao padrão</button></div>
+      <div class="linha-acoes"><button class="botao primario" data-fechar>Fechar</button></div>`, (dlg) => {
+      dlg.classList.add('largo');
+      const busca = dlg.querySelector('#atBusca'); busca.oninput = () => { clearTimeout(this._atT); this._atT = setTimeout(() => { this.dialogoAtalhos(busca.value); const b = document.querySelector('#atBusca'); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }, 250); };
+      const salvar = (m2) => { gravarAtalhos(m2); app.atalhos = lerAtalhos(); montarMenus(app, this); };
+      dlg.querySelectorAll('[data-attira]').forEach((b) => (b.onclick = () => { const m2 = { ...mapa }; delete m2[b.dataset.attira]; salvar(m2); this.dialogoAtalhos(filtro); }));
+      dlg.querySelectorAll('[data-atgrava]').forEach((b) => (b.onclick = () => {
+        b.textContent = 'Aperte…'; b.classList.add('gravando');
+        const ouvir = (ev) => {
+          ev.preventDefault(); ev.stopPropagation();
+          const c = deEvento(ev); if (!c) return;
+          window.removeEventListener('keydown', ouvir, true);
+          if (c === 'escape') { this.dialogoAtalhos(filtro); return; }
+          if (/^[0-9.,;-]$/.test(c)) { dlg.querySelector('#atMsg').textContent = 'Números e pontuação ficam para a caixa Medida'; b.textContent = 'Gravar'; return; }
+          const antes = mapa[c], m2 = { ...mapa, [c]: b.dataset.atgrava };
+          salvar(m2); this.dialogoAtalhos(filtro);
+          if (antes && antes !== b.dataset.atgrava) app.aviso(`${rotuloTecla(c)} saiu de "${(cmds.find((x) => x[0] === antes) || [, antes])[1]}"`);
+        };
+        window.addEventListener('keydown', ouvir, true);
+      }));
+      dlg.querySelector('#atExp').onclick = () => app.baixar('bimvos_atalhos.json', JSON.stringify({ format: 'bimvos-atalhos', atalhos: lerAtalhos() }, null, 1), 'application/json');
+      dlg.querySelector('#atImp').onchange = async (ev) => { try { const j = JSON.parse(await ev.target.files[0].text()); if (j.format !== 'bimvos-atalhos') throw new Error('arquivo de atalhos inválido'); salvar(j.atalhos); this.dialogoAtalhos(); app.aviso('Atalhos importados'); } catch (err) { app.aviso('Não importou: ' + err.message); } };
+      dlg.querySelector('#atPad').onclick = () => { salvar(atalhosPadrao()); this.dialogoAtalhos(); };
+    });
   }
 
   dialogoCatalogo() {

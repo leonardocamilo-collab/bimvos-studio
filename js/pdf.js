@@ -10,7 +10,7 @@ import { desenhoGrelha, R_BOLHA } from './grelha.js';
 import { TEXTO_MARCA } from './licenca.js';
 import { paraGeo, rumoDe, azimute } from './geo.js';
 import { recuar } from './terreno.js';
-import { representacao, linhasTrama, hexRgb, paredesExternas, sobreposicao, faixasCamadas, materialPorNome } from './atributos.js';
+import { DASH, representacao, linhasTrama, hexRgb, paredesExternas, sobreposicao, faixasCamadas, materialPorNome } from './atributos.js';
 
 export const FORMATOS = { A4: [297, 210], A4V: [210, 297], A3: [420, 297], A2: [594, 420], A1: [841, 594] };
 export const NOME_FORMATO = { A4: 'A4 horizontal', A4V: 'A4 vertical', A3: 'A3 horizontal', A2: 'A2 horizontal', A1: 'A1 horizontal' };
@@ -128,6 +128,14 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc, repr = null) {
   const tx = (x, y, tam, txt, negrito = false) => texto(c, x, y, tam, txt, negrito);
   const externas = paredesExternas(modelo, geos), ctx = { externas, sobre: R.sobre };
   const sob = (e) => sobreposicao(modelo, e, ctx);
+  const hachurarId = (poly, tid) => { const t = R.trama(tid); if (!t || t.tipo === 'vazio') return; if (t.tipo === 'cheio') { fundo(R.caneta('trama').cor); poli(poly, 'f'); return; } pena('trama'); for (const [a, b] of linhasTrama(poly, t, k)) linha(a, b); };
+  // linhas em vista com a representação do elemento
+  const emVista = (e, papel, fn) => {
+    const r = e.repr || {}, s = sob(e);
+    pena(papel, s?.linha || r.linhaVista); if (r.pesoVista) lw(r.pesoVista);
+    if (DASH[r.tracejado]) c.push(DASH[r.tracejado]);
+    fn(); c.push('[] 0 d');
+  };
   c.push('1 J 1 j');
   // ambientes: fundo da categoria (ou da sobreposição)
   if (op.ambientes === 'cor') {
@@ -178,8 +186,7 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc, repr = null) {
     c.push('0 g');
   }
   // lajes do nível: projeção
-  pena('projecao');
-  for (const e of els.filter((x) => x.cls === 'slab')) { const s = sob(e); if (s?.linha) c.push(`${rgb(s.linha)} RG`); poli(e.pts, 'S'); }
+  for (const e of els.filter((x) => x.cls === 'slab')) emVista(e, 'projecao', () => { if (e.repr?.tramaVista) hachurarId(e.pts, e.repr.tramaVista); pena('projecao', sob(e)?.linha || e.repr?.linhaVista); if (e.repr?.pesoVista) lw(e.repr.pesoVista); poli(e.pts, 'S'); });
   // paredes e pilares cortados: poché, trama do material ou só contorno; a sobreposição troca o fundo e a linha
   const paredes = els.filter((x) => x.cls === 'wall').map((e) => ({ e, g: geos.get(e.id) })).filter((x) => x.g);
   const hachurar = (poly, mat) => {
@@ -189,17 +196,23 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc, repr = null) {
     pena('trama');
     for (const [a, b] of linhasTrama(poly, t, k)) linha(a, b);
   };
+  // representação do elemento (Definições → Planta e corte): trama, fundo e linha próprios; a sobreposição fica por cima
   const cortado = (e, contorno, matNucleo, faixas) => {
-    const s = sob(e);
+    const s = sob(e), r = e.repr || {};
     if (s?.cor) { fundo(s.cor); poli(contorno, 'f'); }
+    else if (r.fundoCorte || r.tramaCorte) {
+      fundo(r.fundoCorte || '#ffffff'); poli(contorno, 'f');
+      if (r.tramaCorte) hachurarId(contorno, r.tramaCorte);
+    }
     else if (op.poche === 'cheio') { fundo(R.caneta('poche').cor); poli(contorno, 'f'); }
     else if (op.poche === 'trama') {
       fundo('#ffffff'); poli(contorno, 'f');
       if (op.camadas && faixas.length) for (const f of faixas) hachurar(f.pts, f.material);
       else hachurar(contorno, matNucleo);
     }
-    if (op.camadas && faixas.length && !s?.cor) { pena('camada'); for (const f of faixas) if (f.divisa) linha(f.divisa[0], f.divisa[1]); }
-    pena('corte', s?.linha); if (s?.tracejado) c.push('[2 1] 0 d');
+    if (op.camadas && faixas.length && !s?.cor && !r.tramaCorte) { pena('camada'); for (const f of faixas) if (f.divisa) linha(f.divisa[0], f.divisa[1]); }
+    pena('corte', s?.linha || r.linhaCorte); if (r.pesoCorte) lw(r.pesoCorte);
+    if (s?.tracejado) c.push('[2 1] 0 d'); else if (DASH[r.tracejado]) c.push(DASH[r.tracejado]);
     poli(contorno, 'S'); c.push('[] 0 d');
   };
   for (const { e, g } of paredes) {
@@ -227,11 +240,9 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc, repr = null) {
   // esquadrias (linhas da planta da parede), formas, mobiliário e Siga-me
   pena('esquadria');
   for (const { g } of paredes) for (const [a, b] of g.plan) linha(a, b);
-  pena('projecao');
-  for (const e of els.filter((x) => x.cls === 'mass')) poli(e.pts, 'S');
-  if (op.mobiliario) { pena('mobiliario'); for (const e of els.filter((x) => x.cls === 'object')) { const g = geos.get(e.id); if (g) for (const [a, b] of g.plan) linha(a, b); } }
-  pena('projecao');
-  for (const e of els.filter((x) => x.cls === 'sweep')) { const g = geos.get(e.id); if (g) for (const [a, b] of g.plan) linha(a, b); }
+  for (const e of els.filter((x) => x.cls === 'mass')) emVista(e, 'projecao', () => poli(e.pts, 'S'));
+  if (op.mobiliario) for (const e of els.filter((x) => x.cls === 'object')) { const g = geos.get(e.id); if (g) emVista(e, 'mobiliario', () => { for (const [a, b] of g.plan) linha(a, b); }); }
+  for (const e of els.filter((x) => x.cls === 'sweep')) { const g = geos.get(e.id); if (g) emVista(e, 'projecao', () => { for (const [a, b] of g.plan) linha(a, b); }); }
   // grelha estrutural (todos os níveis): traço-ponto fino e bolhas com o nome
   if (op.eixos) for (const gr of modelo.elementos.filter((x) => x.cls === 'grid' && modelo.visivel(x))) {
     const dg = desenhoGrelha(gr);

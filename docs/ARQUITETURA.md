@@ -66,8 +66,10 @@ js/
   ui/                  ← a estrutura do software
     catalogo.js        fonte única: grupos, ferramentas (status e versão), edição, atalhos, menus, abas, painéis
     icones.js          62 ícones no desenho das SF Symbols (traço 1,5 pelo invólucro icone())
-    menus.js           barra de menus e o mapa comando → ação
-    caixa.js           caixa de ferramentas em pé (seções) e barra de edição
+    menus.js           barra de menus, executarComando(app, ui, id) e o mapa comando → ação
+    atalhos.js         atalhos personalizáveis: listaComandos, atalhosPadrao, lerAtalhos (diferença no localStorage), deEvento
+    definicoes.js      Definições do elemento (ArchiCAD): seções, miniatura SVG, representação e.repr, favoritos
+    caixa.js           caixa de ferramentas em pé (seções, perfis PERFIS_CAIXA, biblioteca do Interiores) e barra de edição
     tipos.js           Projeto → Tipos (paredes com camadas, lajes, esquadrias, pilares, vigas, perfis)
     infobox.js         barra de informações (ferramenta ou seleção, tipo, camada, método, medida)
     abas.js            abas das vistas abertas
@@ -98,6 +100,7 @@ js/
   ui/nos.js            editor de nós (gaveta embaixo do desenho)
   model.js             documento, classes, tipos, camadas, materiais
   geom.js · objetos.js · edicao.js · ambientes.js · vistas.js · sol.js
+  dxf.js               DXF R12 da planta (camadas por classe, ACI, tipos de linha)
   renderer.js          WebGL2: 3D, planta, corte, sombras
   ifc.js · pdf.js · pranchas.js · svgpdf.js · importar.js
 ```
