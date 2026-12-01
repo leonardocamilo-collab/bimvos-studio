@@ -503,7 +503,7 @@ No alto da caixa de ferramentas, escolha o perfil de trabalho: **Completo**, **A
 
 ## 12. ANÁLISE SOLAR (0.11)
 
-**Vista → Análise solar** abre o painel ao lado do 3D.
+Abra pelo **botão da barra de baixo** (o sol com o quadriculado colorido, ao lado do botão do estudo de sol), por **Alt R** ou por **Vista → Análise solar**. O painel abre ao lado do 3D.
 1. **Clima.** Sem arquivo, o cálculo usa um céu claro estimado para o local do projeto (Projeto → Local): serve para comparar opções, mas dá valores acima do real, porque não tem nuvens. Para o clima real, baixe o arquivo da cidade (ou da estação mais próxima) em climate.onebuilding.org (link "onde baixar") e clique **Carregar EPW ou .zip**. O .zip pode ir direto. O arquivo fica guardado no navegador.
 2. **Período e horas.** Ano inteiro, verão, inverno ou um mês, e a faixa de horas (por exemplo, das 8 às 18).
 3. **Medir.** Radiação (kWh/m² no período) ou horas de sol direto.

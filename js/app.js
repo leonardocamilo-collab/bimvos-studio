@@ -15,6 +15,7 @@ import { Ferramentas } from './tools.js';
 import { exportarIFC, ESQUEMAS } from './ifc.js';
 import { exportarDXF as montarDXF } from './dxf.js';
 import { corteVetorial } from './corteVetorial.js';
+import { abrirAnaliseSolar } from './ui/painelSolar.js';
 import { exportarPDF, FORMATOS, ESCALAS } from './pdf.js';
 import { fmt, parseNum, v2 } from './math.js';
 import { casaExemplo } from './exemplo.js';
@@ -782,7 +783,7 @@ class App {
     // vetorial (padrão do PDF publicado): linhas e poché, com as linhas ocultas removidas, sem passar pela placa de vídeo
     if (op.vetorial) {
       const vetor = corteVetorial(this.modelo, this.geos, s, this.caixa());
-      return { nome: s.name, vetor, larguraM: s1 - s0, alturaM: z1 - z0, escala, z0, s0, alturas: cotasAltura(this.modelo, this.geos, s), niveis: this.modelo.niveisOrdenados().map((l) => ({ nome: l.name, cota: l.elevation })) };
+      return { nome: s.name, vetor, externas: paredesExternas(this.modelo, this.geos), larguraM: s1 - s0, alturaM: z1 - z0, escala, z0, s0, alturas: cotasAltura(this.modelo, this.geos, s), niveis: this.modelo.niveisOrdenados().map((l) => ({ nome: l.name, cota: l.elevation })) };
     }
     const pxmm = dpi / 25.4, wpx = Math.max(8, Math.round(((s1 - s0) * 1000 / escala) * pxmm)), hpx = Math.max(8, Math.round(((z1 - z0) * 1000 / escala) * pxmm));
     const cv = document.createElement('canvas');
@@ -1003,6 +1004,7 @@ class UI {
     montarBandeja(this);
     // barra de opções rápidas: 3D/Planta, sol, nível
     $('#bSol').onclick = () => app.ligarSol(!app.renderer.sol.ativo);
+    $('#bAnaliseSolar').onclick = () => { const p = $('#painelSolar'); if (p && !p.hidden) { p.querySelector('#psFechar').click(); } else abrirAnaliseSolar(app); };
     $('#solFechar').onclick = () => app.ligarSol(false);
     $('#solData').onchange = (e) => { app.solEstado.data = e.target.value; app.atualizarSol(); };
     $('#solHora').oninput = (e) => { app.solEstado.hora = parseFloat(e.target.value); app.atualizarSol(); };

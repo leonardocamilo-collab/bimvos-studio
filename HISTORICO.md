@@ -2,6 +2,13 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.11.1 · 01/12/2026 · Os atributos valem em toda a documentação
+
+- **Teste da documentação** (`test/documentacao.test.js`, 22 verificações): para cada atributo do Gestor (canetas, tramas, vistas do modelo, sobreposição, combinação e regra, representação do elemento) muda-se o valor e confere-se o efeito na planta em PDF, no corte em PDF, no DXF e nas vistas do caderno de pranchas.
+- O **corte vetorial do PDF** passou a usar os mesmos atributos da planta: o conjunto de canetas (contorno cortado, projeção, mobiliário, esquadrias, trama, poché), a vista do modelo (poché cheio, trama do material do núcleo ou só contorno), a sobreposição gráfica ativa (cor, linha e tracejado das regras) e a representação de cada elemento. Na 0.11.0 o corte saía sempre em cinza.
+- O **DXF** também: a cor de cada camada vem da caneta do conjunto ativo (ACI mais próximo); o poché e a trama seguem a vista do modelo; a sobreposição e o fundo próprio do elemento entram como cor no SOLID.
+- **Botão da análise solar** na barra de baixo, ao lado do estudo de sol (ícone do sol com o quadriculado colorido), e atalho **Alt R**.
+
 ## 0.11.0 · 01/12/2026 · Análise solar, cortes vetoriais e DXF completo
 
 - **Análise solar** (`js/analiseSolar.js`, `js/ui/painelSolar.js`, Vista → Análise solar): método do céu cumulativo (Robinson e Stone, o do Ladybug e do Radiance), com os 145 trechos de Tregenza. Cada ponto das faces (amostras de 1 m, 50 cm ou 25 cm) soma os trechos de céu que enxerga, pelo cosseno, com raios contra o modelo inteiro numa BVH. Saem a radiação (kWh/m² no período) e as horas de sol direto (limiar de 120 W/m² da OMM). O reflexo do chão (albedo 0,2) só conta para quem vê o céu.

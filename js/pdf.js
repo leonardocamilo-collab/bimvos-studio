@@ -39,7 +39,7 @@ function pranchaCorte(modelo, img, op, num, total) {
   const m = 10, carH = 34;
   const ax0 = m + 5, ay0 = m + carH + 6, ax1 = W - m - 5, ay1 = H - m - 12;
   const k = 1000 / img.escala, wmm = img.larguraM * k, hmm = img.alturaM * k;
-  desenharImagem(c, img, (ax0 + ax1) / 2 - wmm / 2 - 12, (ay0 + ay1) / 2 - hmm / 2, 'Im1');
+  desenharImagem(c, img, (ax0 + ax1) / 2 - wmm / 2 - 12, (ay0 + ay1) / 2 - hmm / 2, 'Im1', modelo);
   tituloVista(c, ax0, ay0 - 4, img.nome, `Escala 1:${img.escala}`);
   c.push(carimbo(modelo, { ...op, mestre: op.mestre || (modelo.doc.masters || []).find((x) => x.formato === (op.formato || 'A3')) }, W, H, String(img.nome).toUpperCase(), img.escala, num, total));
   return { W, H, conteudo: c.join('\n'), escala: img.escala, imagens: img.vetor ? [] : [img] };
@@ -340,9 +340,9 @@ function escalaGrafica(c, x, y, esc) {
 }
 
 // corte/fachada (imagem) com o canto inferior esquerdo em (x0, y0), mais as linhas de nível
-function desenharImagem(c, img, x0, y0, nome) {
+function desenharImagem(c, img, x0, y0, nome, modelo = null) {
   const k = 1000 / img.escala, wmm = img.larguraM * k, hmm = img.alturaM * k;
-  if (img.vetor) desenharCorteVetorial(c, img, x0, y0);
+  if (img.vetor) desenharCorteVetorial(c, img, x0, y0, modelo || img.modelo);
   else c.push(`q ${mmPt(wmm)} 0 0 ${mmPt(hmm)} ${mmPt(x0)} ${mmPt(y0)} cm /${nome} Do Q`);
   c.push(`0.04 0.36 0.71 RG 0.04 0.36 0.71 rg [2 1] 0 d ${n2(0.13 * PT)} w`);
   for (const l of img.niveis) {
@@ -377,16 +377,52 @@ function desenharImagem(c, img, x0, y0, nome) {
   return { w: wmm + 26, h: hmm };
 }
 
-// corte/fachada em linhas: poché cheio e contorno grosso no que o plano corta; linhas finas no que fica em vista
-function desenharCorteVetorial(c, img, x0, y0) {
+// corte/fachada em linhas, com os MESMOS atributos da planta: o conjunto de canetas, a vista do modelo (poché
+// cheio, trama do material ou só contorno), a sobreposição gráfica ativa e a representação de cada elemento (Definições)
+function desenharCorteVetorial(c, img, x0, y0, modelo) {
   const k = 1000 / img.escala, V = img.vetor, X = (p) => mmPt(x0 + (p[0] - img.s0) * k), Y = (p) => mmPt(y0 + (p[1] - img.z0) * k);
+  const R = representacao(modelo, img.repr || null), op = R.op;
+  const rgb = (h) => hexRgb(h).map((v) => n2(v)).join(' ');
+  const lw = (v) => c.push(`${n2(Math.max(0.05, v) * PT)} w`);
+  const pena = (papel, cor = null) => { const q = R.caneta(papel); c.push(`${rgb(cor || q.cor)} RG`); lw(q.peso || 0.1); };
+  const ctx = { externas: img.externas || new Set(), sobre: R.sobre }, sob = (e) => (e ? sobreposicao(modelo, e, ctx) : null);
+  const poli = (L, opr) => c.push(`${X(L[0])} ${Y(L[0])} m ${L.slice(1).map((p) => `${X(p)} ${Y(p)} l`).join(' ')} h ${opr}`);
+  // material do núcleo de cada elemento cortado (é ele que dá a trama, como no ArchiCAD)
+  const matDe = (e) => {
+    if (!e) return null;
+    if (e.cls === 'wall') return (modelo.tipoParede(e.type).layers || []).reduce((m, l) => (!m || l[1] > m[1] ? l : m), null)?.[0];
+    if (e.cls === 'column') return modelo.material(modelo.tipoPilar(e.type).material)?.name;
+    if (e.cls === 'slab' || e.cls === 'beam' || e.cls === 'stair') return 'Concreto';
+    return e.material ? modelo.material(e.material)?.name : null;
+  };
+  const hachurar = (L, t) => {
+    if (!t || t.tipo === 'vazio') return;
+    if (t.tipo === 'cheio') { c.push(`${rgb(R.caneta('trama').cor)} rg`); poli(L, 'f'); return; }
+    pena('trama'); for (const [a, b] of linhasTrama(L, t, k)) c.push(`${X(a)} ${Y(a)} m ${X(b)} ${Y(b)} l S`);
+  };
   c.push('q 1 J 1 j');
-  c.push(`0.3 0.3 0.3 RG ${n2(0.13 * PT)} w`);
-  for (const l of V.linhas) if (!l.vidro) c.push(`${X(l.a)} ${Y(l.a)} m ${X(l.b)} ${Y(l.b)} l S`);
-  c.push(`0.35 0.55 0.6 RG ${n2(0.1 * PT)} w`);
-  for (const l of V.linhas) if (l.vidro) c.push(`${X(l.a)} ${Y(l.a)} m ${X(l.b)} ${Y(l.b)} l S`);
-  c.push(`0.18 0.18 0.18 rg 0 0 0 RG ${n2(0.35 * PT)} w`);
-  for (const ct of V.cortes) for (const L of ct.laços) c.push(`${X(L[0])} ${Y(L[0])} m ${L.slice(1).map((p) => `${X(p)} ${Y(p)} l`).join(' ')} h B`);
+  // linhas em vista (projeção); o vidro com a caneta das esquadrias, mais fina
+  for (const l of V.linhas) {
+    const e = modelo.el(l.id), s = sob(e), r = e?.repr || {};
+    if (l.vidro) { pena('esquadria'); lw(R.caneta('esquadria').peso * 0.6); }
+    else { pena(e?.cls === 'object' ? 'mobiliario' : 'projecao', s?.linha || r.linhaVista); if (r.pesoVista) lw(r.pesoVista); }
+    if (DASH[r.tracejado]) c.push(DASH[r.tracejado]);
+    c.push(`${X(l.a)} ${Y(l.a)} m ${X(l.b)} ${Y(l.b)} l S`);
+    if (DASH[r.tracejado]) c.push('[] 0 d');
+  }
+  // o que o plano corta: fundo (sobreposição › representação › vista do modelo), trama e contorno
+  for (const ct of V.cortes) {
+    const e = modelo.el(ct.id), s = sob(e), r = e?.repr || {};
+    for (const L of ct.laços) {
+      if (s?.cor) { c.push(`${rgb(s.cor)} rg`); poli(L, 'f'); }
+      else if (r.fundoCorte || r.tramaCorte) { c.push(`${rgb(r.fundoCorte || '#ffffff')} rg`); poli(L, 'f'); if (r.tramaCorte) hachurar(L, R.trama(r.tramaCorte)); }
+      else if (op.poche === 'cheio') { c.push(`${rgb(R.caneta('poche').cor)} rg`); poli(L, 'f'); }
+      else if (op.poche === 'trama') { c.push('1 g'); poli(L, 'f'); hachurar(L, R.trama(materialPorNome(modelo, matDe(e))?.trama || 'T-VAZIO')); }
+      pena('corte', s?.linha || r.linhaCorte); if (r.pesoCorte) lw(r.pesoCorte);
+      if (s?.tracejado) c.push('[2 1] 0 d'); else if (DASH[r.tracejado]) c.push(DASH[r.tracejado]);
+      poli(L, 'S'); c.push('[] 0 d');
+    }
+  }
   c.push('Q 0 g 0 G');
 }
 

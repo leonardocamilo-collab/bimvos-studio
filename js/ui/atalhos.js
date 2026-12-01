@@ -45,7 +45,7 @@ export function atalhosPadrao() {
   Object.assign(p, {
     'ctrl+z': 'desfazer', 'ctrl+shift+z': 'refazer', 'ctrl+y': 'refazer', 'ctrl+s': 'salvar', 'ctrl+a': 'selTudo', 'ctrl+p': 'pdf', 'ctrl+o': 'abrir', 'ctrl+n': 'novo',
     'ctrl+t': 'definicoes', 'ctrl+g': 'criarGrupo', 'ctrl+shift+g': 'criarComponente', 'ctrl+shift+h': 'marca:ocultarResto', 'ctrl+7': 'niveis', 'ctrl+\\': 'foco',
-    f2: 'vistaPlanta', f3: 'vista3d', 'alt+f7': 'salvarVista', 'shift+z': 'enquadrar', p: 'alternarVista', delete: 'apagar', backspace: 'apagar',
+    f2: 'vistaPlanta', f3: 'vista3d', 'alt+f7': 'salvarVista', 'alt+r': 'analiseSolar', 'shift+z': 'enquadrar', p: 'alternarVista', delete: 'apagar', backspace: 'apagar',
   });
   return p;
 }

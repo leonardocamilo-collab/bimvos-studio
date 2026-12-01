@@ -12,7 +12,7 @@ import { desenhoGrelha } from './grelha.js';
 import { resolverCota, desenhoCota } from './vistas.js';
 import { desenhoAnotacao } from './anotacoes.js';
 import { corteVetorial } from './corteVetorial.js';
-import { linhasTrama, materialPorNome } from './atributos.js';
+import { linhasTrama, materialPorNome, representacao, sobreposicao, paredesExternas } from './atributos.js';
 import { v2 } from './math.js';
 
 // cor ACI (índice AutoCAD), tipo de linha e camada-base por classe
@@ -44,7 +44,13 @@ export function aciDeHex(h) {
 }
 
 // ---------- o arquivo ----------
+// a caneta (papel) de cada camada: o conjunto de canetas ativo dá a cor ACI da camada
+const PAPEL = { wall: 'corte', column: 'corte', beam: 'projecao', slab: 'projecao', roof: 'projecao', mass: 'projecao', esquadria: 'esquadria', opening: 'esquadria', curtain: 'esquadria', vidro: 'esquadria',
+  object: 'mobiliario', cota: 'cota', texto: 'texto', grid: 'eixo', simbolo: 'simbolo', vista: 'projecao', sweep: 'projecao', stair: 'projecao', railing: 'projecao' };
+
 export class DXF {
+  // canetas: { papel: { cor, peso } } do conjunto ativo (opcional)
+  usarCanetas(canetas) { this.canetas = canetas; return this; }
   constructor() { this.ents = []; this.camadas = new Map(); this.blocos = []; this.nomesBlocos = new Set(); this.nDim = 0; this.alvo = this.ents; this.dx = [0, 0]; }
   // camada pela classe (e pela camada do modelo e pela representação do elemento, quando há)
   camada(cls, e = null, modelo = null, sufixo = '') {
@@ -53,7 +59,8 @@ export class DXF {
     const nome = limpar((sub && !base.endsWith(sub) ? `${base}-${sub}` : base) + sufixo);
     if (!this.camadas.has(nome)) {
       const r = e?.repr, corR = r?.linhaCorte || r?.linhaVista;
-      this.camadas.set(nome, [sufixo === '-POCHE' ? 8 : sufixo === '-TRAMA' ? 9 : corR ? aciDeHex(corR) : cor, r?.tracejado === 'tracejada' ? 'TRACEJADA' : r?.tracejado === 'traco-ponto' ? 'TRACOPONTO' : tl]);
+      const papel = sufixo === '-POCHE' ? 'poche' : sufixo === '-TRAMA' ? 'trama' : PAPEL[cls], cn = this.canetas?.[papel]?.cor;
+      this.camadas.set(nome, [corR ? aciDeHex(corR) : cn ? aciDeHex(cn) : sufixo === '-POCHE' ? 8 : sufixo === '-TRAMA' ? 9 : cor, r?.tracejado === 'tracejada' ? 'TRACEJADA' : r?.tracejado === 'traco-ponto' ? 'TRACOPONTO' : tl]);
     }
     return nome;
   }
@@ -71,8 +78,8 @@ export class DXF {
     this.alvo.push(`0\nTEXT\n8\n${L}\n10\n${q[0]}\n20\n${q[1]}\n30\n0\n40\n${num(alt)}\n1\n${txtDXF(t)}${ang ? `\n50\n${num(ang)}` : ''}${al}`);
   }
   // SOLID do R12: a ordem dos vértices é 1, 2, 4, 3 (no triângulo, o 4º repete o 3º)
-  solido(L, a, b, c) { const [A, B, C] = [a, b, c].map((p) => this.P(p)); this.alvo.push(`0\nSOLID\n8\n${L}\n10\n${A[0]}\n20\n${A[1]}\n30\n0\n11\n${B[0]}\n21\n${B[1]}\n31\n0\n12\n${C[0]}\n22\n${C[1]}\n32\n0\n13\n${C[0]}\n23\n${C[1]}\n33\n0`); }
-  preencher(L, pol) { for (const [i, j, k] of earcut2d(pol)) this.solido(L, pol[i], pol[j], pol[k]); }
+  solido(L, a, b, c, aci = null) { const [A, B, C] = [a, b, c].map((p) => this.P(p)); this.alvo.push(`0\nSOLID\n8\n${L}${aci ? `\n62\n${aci}` : ''}\n10\n${A[0]}\n20\n${A[1]}\n30\n0\n11\n${B[0]}\n21\n${B[1]}\n31\n0\n12\n${C[0]}\n22\n${C[1]}\n32\n0\n13\n${C[0]}\n23\n${C[1]}\n33\n0`); }
+  preencher(L, pol, aci = null) { for (const [i, j, k] of earcut2d(pol)) this.solido(L, pol[i], pol[j], pol[k], aci); }
   tramar(L, pol, trama, k = 20) { if (!trama || trama.tipo === 'vazio') return; if (trama.tipo === 'cheio') { this.preencher(L, pol); return; } for (const [a, b] of linhasTrama(pol, trama, k)) this.linha(L, a, b); }
   // cota alinhada: DIMENSION (tipo 1) + bloco anônimo *Dn com o desenho (linha, chamadas, traços e texto)
   cota(L, pa, pb, off, tamTexto = 0.18) {
@@ -111,14 +118,31 @@ export class DXF {
   }
 }
 
+// o que se corta (planta ou corte) segue a mesma ordem do PDF: sobreposição › representação do elemento › vista do modelo
+function preencherCortado(dx, modelo, R, ctx, e, cls, pts, matNome) {
+  const s = e ? sobreposicao(modelo, e, ctx) : null, r = e?.repr || {}, op = R.op;
+  const Lp = () => dx.camada(cls, e, modelo, '-POCHE'), Lt = () => dx.camada(cls, e, modelo, '-TRAMA');
+  if (s?.cor) dx.preencher(Lp(), pts, aciDeHex(s.cor));
+  else if (r.fundoCorte || r.tramaCorte) { if (r.fundoCorte) dx.preencher(Lp(), pts, aciDeHex(r.fundoCorte)); if (r.tramaCorte) dx.tramar(Lt(), pts, R.trama(r.tramaCorte)); }
+  else if (op.poche === 'cheio') dx.preencher(Lp(), pts);
+  else if (op.poche === 'trama') dx.tramar(Lt(), pts, R.trama(materialPorNome(modelo, matNome)?.trama || 'T-VAZIO'));
+}
+const nucleo = (modelo, e) => {
+  if (!e) return null;
+  if (e.cls === 'wall') return (modelo.tipoParede(e.type).layers || []).reduce((m, l) => (!m || l[1] > m[1] ? l : m), null)?.[0];
+  if (e.cls === 'column') return modelo.material(modelo.tipoPilar(e.type).material)?.name;
+  if (e.cls === 'slab' || e.cls === 'beam' || e.cls === 'stair') return 'Concreto';
+  return e.material ? modelo.material(e.material)?.name : null;
+};
+
 // ---------- planta de um pavimento ----------
 const rot2 = (p, g) => { const a = (g * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return [p[0] * c - p[1] * s, p[0] * s + p[1] * c]; };
 
 function desenharPlanta(dx, modelo, geos, nivelId) {
   const nivel = modelo.doc.levels.find((l) => l.id === nivelId) || modelo.doc.levels[0];
   const els = modelo.elementos.filter((e) => e.level === nivel.id && e.cls !== 'opening' && modelo.visivel(e));
-  const R = modelo.doc.atributos;
-  const trama = (id) => (R?.tramas || []).find((t) => t.id === id);
+  const R = representacao(modelo), ctx = { externas: paredesExternas(modelo, geos), sobre: R.sobre };
+  const trama = (id) => R.trama(id);
   const instancias = Object.values(modelo.doc.grupos || {}).filter((g) => g.tipo === 'componente');
   const membroDe = new Map(); for (const g of instancias) for (const e of modelo.elementos) if (e.grupo === g.id) membroDe.set(e.id, g);
   // geometria de um elemento (a função 'para' leva o ponto ao sistema em que se desenha: o mundo ou o bloco)
@@ -126,10 +150,7 @@ function desenharPlanta(dx, modelo, geos, nivelId) {
     const g = geos.get(e.id), P = (pts) => pts.map(para);
     if (e.cls === 'wall' && g) {
       const L = dx.camada('wall', e, modelo), C = P(g.contorno);
-      if (e.repr?.fundoCorte) dx.preencher(dx.camada('wall', e, modelo, '-POCHE'), C);
-      const tid = e.repr?.tramaCorte;
-      const mat = !tid ? materialPorNome(modelo, (modelo.tipoParede(e.type).layers || []).reduce((m, l) => (!m || l[1] > m[1] ? l : m), null)?.[0]) : null;
-      dx.tramar(dx.camada('wall', e, modelo, '-TRAMA'), C, trama(tid || mat?.trama));
+      preencherCortado(dx, modelo, R, ctx, e, 'wall', C, nucleo(modelo, e));
       dx.poli(L, C);
       const Le = dx.camada('esquadria', e, modelo);
       for (const [a, b] of g.plan || []) dx.linha(Le, para(a), para(b));
@@ -137,7 +158,7 @@ function desenharPlanta(dx, modelo, geos, nivelId) {
       for (const a of g.aberturas || []) for (const s of [a.s0, a.s1]) { const p0 = cm.P(s), T = cm.T(s); dx.linha(Le, para([p0[0] - T[1] * t / 2, p0[1] + T[0] * t / 2]), para([p0[0] + T[1] * t / 2, p0[1] - T[0] * t / 2])); }
     } else if ((e.cls === 'column' || e.cls === 'beam') && g?.contorno) {
       const C = P(g.contorno);
-      if (e.cls === 'column') dx.preencher(dx.camada('column', e, modelo, '-POCHE'), C);
+      if (e.cls === 'column') preencherCortado(dx, modelo, R, ctx, e, 'column', C, nucleo(modelo, e));
       dx.poli(dx.camada(e.cls, e, modelo), C);
     } else if (e.cls === 'zone') {
       const L = dx.camada('zone', e, modelo); dx.poli(L, P(e.pts));
@@ -194,13 +215,14 @@ function desenharPlanta(dx, modelo, geos, nivelId) {
 // ---------- corte ou fachada (vetorial, linhas ocultas removidas) ----------
 function desenharCorte(dx, modelo, geos, sec, caixa) {
   const V = corteVetorial(modelo, geos, sec, caixa), Q = V.quadro, P = (p) => [p[0] - Q.s0, p[1]];
+  const R = representacao(modelo), ctx = { externas: paredesExternas(modelo, geos), sobre: R.sobre };
   const Lv = dx.camada('vista'), Lg = dx.camada('vidro');
   for (const l of V.linhas) dx.linha(l.vidro ? Lg : Lv, P(l.a), P(l.b));
   for (const c of V.cortes) {
     const e = modelo.el(c.id), cls = c.cls === 'opening' ? 'esquadria' : c.cls;
     for (const laço of c.laços) {
       const pts = laço.map(P);
-      dx.preencher(dx.camada(cls, e, modelo, '-POCHE'), pts);
+      preencherCortado(dx, modelo, R, ctx, e, cls, pts, nucleo(modelo, e));
       dx.poli(dx.camada(cls, e, modelo), pts);
     }
   }
@@ -211,7 +233,7 @@ function desenharCorte(dx, modelo, geos, sec, caixa) {
 
 // ---------- o arquivo inteiro: plantas na primeira fila, cortes e fachadas na segunda ----------
 export function exportarDXF(modelo, geos, { niveis = [], secoes = [], caixa = null } = {}) {
-  const dx = new DXF(), Lt = dx.camada('titulo');
+  const dx = new DXF().usarCanetas(representacao(modelo).canetas.papeis), Lt = dx.camada('titulo');
   const larg = caixa ? caixa[1][0] - caixa[0][0] : 20, alt = caixa ? caixa[1][1] - caixa[0][1] : 20, gap = Math.max(6, larg * 0.25);
   let x = 0, desenhos = 0;
   for (const id of niveis) {

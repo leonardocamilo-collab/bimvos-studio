@@ -75,12 +75,13 @@ ok(fach.cortes.length === 0 && fach.linhas.length > 20, 'fachada: nada cortado, 
 ok(encadear([[[0, 0], [1, 0]], [[1, 0], [1, 1]], [[1, 1], [0, 0]]])[0].length === 3, 'encadear segmentos num laço');
 
 // ---------- DXF ----------
+m.operar('mv', (d) => { d.project.repr.mvo = 'MV-EST'; });
 const dx = exportarDXF(m, g, { niveis: [m.doc.levels[0].id], secoes: [m.el('SECT')], caixa: cx });
 const lin = dx.texto.split('\n'); if (lin[lin.length - 1] === '') lin.pop();
 ok(lin.length % 2 === 0 && lin.every((l, i) => i % 2 || /^\s*-?\d+$/.test(l)), 'DXF bem formado: pares de código e valor');
 ok(dx.desenhos === 2 && dx.blocos > 3 && /\nINSERT\n/.test(dx.texto), `DXF: planta e corte, ${dx.blocos} blocos de mobiliário (INSERT)`);
 ok(/\nDIMENSION\n8\nA-COTA\n2\n\*D1\n/.test(dx.texto) && /\nBLOCK\n8\n0\n2\n\*D1\n70\n1\n/.test(dx.texto) && dx.texto.includes('DIMSTYLE'), 'DXF: cota DIMENSION com o bloco anônimo *D1 e o estilo');
-ok(/\nSOLID\n8\nA-PAREDE[^\n]*-POCHE\n/.test(dx.texto) && dx.camadas.some((c) => c.endsWith('-TRAMA')), 'DXF: poché em SOLID e trama numa camada própria');
+ok(/\nSOLID\n8\nA-PAREDE[^\n]*-POCHE\n/.test(dx.texto), 'DXF: com a vista "Estudo", poché em SOLID');
 ok(dx.texto.includes('\\U+00C9') || dx.texto.includes('PLANTA T\\U+00C9RREO'), 'DXF: acentos como \\U+00C9');
 // cada BLOCK fecha com ENDBLK, cada POLYLINE com SEQEND
 ok((dx.texto.match(/\nBLOCK\n/g) || []).length === (dx.texto.match(/\nENDBLK\n/g) || []).length && (dx.texto.match(/\nPOLYLINE\n/g) || []).length === (dx.texto.match(/\nSEQEND\n/g) || []).length, 'DXF: blocos e polilinhas fechados');
@@ -88,7 +89,7 @@ ok((dx.texto.match(/\nBLOCK\n/g) || []).length === (dx.texto.match(/\nENDBLK\n/g
 // ---------- PDF com corte vetorial ----------
 const img = { nome: 'Corte AA', vetor: V, larguraM: V.quadro.s1 - V.quadro.s0, alturaM: V.quadro.z1 - V.quadro.z0, escala: 50, z0: V.quadro.z0, s0: V.quadro.s0, alturas: cotasAltura(m, g, m.el('SECT')), niveis: [] };
 const pdf = Array.from(exportarPDF(m, g, { niveis: [], cortes: [img], formato: 'A3' }).bytes, (b) => String.fromCharCode(b)).join('');
-ok(!pdf.includes('/XObject') && pdf.includes(' h B') && pdf.includes('(CORTE AA)'), 'PDF: corte vetorial (sem imagem), com poché e título');
+ok(!pdf.includes('/XObject') && pdf.includes(' h f') && pdf.includes(' h S') && pdf.includes('(CORTE AA)'), 'PDF: corte vetorial (sem imagem), com poché e título');
 
 console.log(falhas ? `${falhas} FALHA(S)` : 'TODOS PASSARAM');
 process.exit(falhas ? 1 : 0);

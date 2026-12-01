@@ -40,7 +40,7 @@ export async function textoDoEPW(arquivo) {
 export function abrirAnaliseSolar(app) {
   let el = $('#painelSolar');
   if (!el) { el = document.createElement('div'); el.id = 'painelSolar'; el.className = 'painel-solar'; document.body.appendChild(el); }
-  el.hidden = false;
+  el.hidden = false; document.querySelector('#bAnaliseSolar')?.classList.add('ativo');
   const S = (app.analiseSolar ||= { escala: 'tudo', periodo: 'ano', metrica: 'rad', passo: 0.5, terreno: false, h0: 0, h1: 24, aba: 'resultado', clima: lerClimaGuardado() });
   const prj = app.modelo.doc.project, loc = prj.location || {};
   if (app.renderer.modo !== '3d') app.modo('3d');
@@ -76,7 +76,7 @@ export function abrirAnaliseSolar(app) {
       <div class="ps-prog" id="psProg" hidden><i></i></div>
       <div class="ps-abas">${abas.map(([k, t]) => `<button data-aba="${k}" class="${S.aba === k ? 'ativo' : ''}">${t}</button>`).join('')}</div>
       <div class="ps-corpo">${corpo}</div>`;
-    el.querySelector('#psFechar').onclick = () => { el.hidden = true; app.renderer.definirAnalise(null); app.pedirDesenho(); };
+    el.querySelector('#psFechar').onclick = () => { el.hidden = true; document.querySelector('#bAnaliseSolar')?.classList.remove('ativo'); app.renderer.definirAnalise(null); app.pedirDesenho(); };
     el.querySelector('#psEPW').onclick = () => el.querySelector('#psArq').click();
     el.querySelector('#psArq').onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
