@@ -6,6 +6,8 @@
 import { FERRAMENTAS } from './catalogo.js';
 import { icone } from './icones.js';
 import { CLASSES } from '../model.js';
+import { ESTADOS_REFORMA } from '../atributos.js';
+const REFORMA_CLS = new Set(['wall', 'slab', 'column', 'beam', 'roof', 'stair', 'railing', 'curtain', 'opening', 'object', 'mass', 'sweep', 'skylight']);
 import { fmt, parseNum } from '../math.js';
 
 const $ = (s) => document.querySelector(s);
@@ -88,10 +90,13 @@ export function desenharInfobox(app) {
     if (tipos) h += sel('ibTipoSel', '', tipos.map((t) => [t.id, t.name]), e.type);
     if (e.level) h += sel('ibNivelSel', 'Nível', m.niveisOrdenados().map((l) => [l.id, l.name]), e.level);
     if (e.cls !== 'opening') h += sel('ibCamadaSel', 'Camada', m.doc.layers.map((l) => [l.id, l.name]), e.layer || '');
+    if (REFORMA_CLS.has(e.cls)) h += sel('ibReforma', 'Reforma', ESTADOS_REFORMA, e.reforma || 'novo');
   } else if (selc.length > 1) {
     h = `<div class="ib-ferr">${ico('selecionar')}${selc.length} elementos <small>${[...new Set(selc.map((e) => CLASSES[e.cls]?.nome || e.cls))].slice(0, 3).join(', ')}</small></div>`;
     const cs = selc.filter((e) => e.cls !== 'opening');
     if (cs.length) h += sel('ibCamadaSel', 'Camada', [['', '(várias)'], ...m.doc.layers.map((l) => [l.id, l.name])], cs.every((e) => e.layer === cs[0].layer) ? cs[0].layer : '');
+    const rf = selc.filter((e) => REFORMA_CLS.has(e.cls));
+    if (rf.length) h += sel('ibReforma', 'Reforma', [['', '(vários)'], ...ESTADOS_REFORMA], rf.every((e) => (e.reforma || 'novo') === (rf[0].reforma || 'novo')) ? (rf[0].reforma || 'novo') : '');
   } else {
     const ft = FERRAMENTAS[f];
     h = `<div class="ib-ferr">${ico(f)}${esc(ft?.nome || f)}${ft?.tecla ? ` <small>${ft.tecla}</small>` : ''}</div>`;
@@ -116,6 +121,7 @@ export function desenharInfobox(app) {
     if (q('ibNivelSel')) q('ibNivelSel').onchange = (ev) => m.operar('Nível', (d) => { d.elements[id].level = ev.target.value; });
   }
   if (q('ibCamadaSel')) q('ibCamadaSel').onchange = (ev) => { const v = ev.target.value; if (v) m.operar('Camada', (d) => selc.forEach((e) => { if (e.cls !== 'opening') d.elements[e.id].layer = v; })); };
+  if (q('ibReforma')) q('ibReforma').onchange = (ev) => { const v = ev.target.value; if (v) m.operar('Reforma', (d) => selc.forEach((e) => { if (REFORMA_CLS.has(e.cls)) d.elements[e.id].reforma = v; })); };
   // a edição acende com seleção
   $('#barraEdicao')?.classList.toggle('visivel', selc.length > 0);
 }

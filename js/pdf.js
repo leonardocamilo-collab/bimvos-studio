@@ -7,6 +7,7 @@ import { resolverCota, desenhoCota, camCorte } from './vistas.js';
 import { desenhoAnotacao } from './anotacoes.js';
 import { desenhoGrelha, R_BOLHA } from './grelha.js';
 import { TEXTO_MARCA } from './licenca.js';
+import { representacao, linhasTrama, hexRgb, paredesExternas, sobreposicao, faixasCamadas, materialPorNome } from './atributos.js';
 
 export const FORMATOS = { A4: [297, 210], A4V: [210, 297], A3: [420, 297], A2: [594, 420], A1: [841, 594] };
 export const NOME_FORMATO = { A4: 'A4 horizontal', A4V: 'A4 vertical', A3: 'A3 horizontal', A2: 'A2 horizontal', A1: 'A1 horizontal' };
@@ -99,31 +100,59 @@ export function limitesPlanta(modelo, geos, nivelId) {
 }
 
 // planta do nível com o centro em (ox, oy) mm, na escala 1:esc
-function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc) {
+function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc, repr = null) {
+  const R = representacao(modelo, repr), op = R.op;
   const els = modelo.elementos.filter((e) => e.level === nivel.id && e.cls !== 'opening' && modelo.visivel(e));
   const { mn, mx } = limitesPlanta(modelo, geos, nivel.id);
   const k = 1000 / esc; // mm de papel por metro
   const cx = (mn[0] + mx[0]) / 2, cy = (mn[1] + mx[1]) / 2;
   const X = (p) => n2((ox + (p[0] - cx) * k) * PT), Y = (p) => n2((oy + (p[1] - cy) * k) * PT);
   const mm = mmPt;
-  const lw = (v) => c.push(`${n2(v * PT)} w`);
-  const cor = (g) => c.push(`${g} G ${g} g`);
+  const lw = (v) => c.push(`${n2(Math.max(0.05, v) * PT)} w`);
+  const rgb = (h) => hexRgb(h).map((v) => n2(v)).join(' ');
+  const pena = (papel, corLinha = null) => { const q = R.caneta(papel); c.push(`${rgb(corLinha || q.cor)} RG`); lw(q.peso || 0.1); };
+  const fundo = (h) => c.push(`${rgb(h)} rg`);
   const poli = (pts, op2) => { c.push(`${X(pts[0])} ${Y(pts[0])} m ${pts.slice(1).map((p) => `${X(p)} ${Y(p)} l`).join(' ')} h ${op2}`); };
   const linha = (a, b) => c.push(`${X(a)} ${Y(a)} m ${X(b)} ${Y(b)} l S`);
   const tx = (x, y, tam, txt, negrito = false) => texto(c, x, y, tam, txt, negrito);
+  const externas = paredesExternas(modelo, geos), ctx = { externas, sobre: R.sobre };
+  const sob = (e) => sobreposicao(modelo, e, ctx);
   c.push('1 J 1 j');
-  // ambientes: fundo claro da categoria
-  const CAT = { social: [0.91, 0.945, 0.863], intimo: [0.89, 0.92, 0.965], servico: [0.957, 0.925, 0.863], molhado: [0.863, 0.937, 0.933], circulacao: [0.937, 0.937, 0.937], externo: [0.929, 0.953, 0.886] };
-  for (const z of els.filter((x) => x.cls === 'zone')) { const k = CAT[z.cat] || CAT.social; c.push(`${k[0]} ${k[1]} ${k[2]} rg`); poli(z.pts, 'f'); }
-  c.push('0 g');
-  // lajes do nível: contorno fino cinza
-  lw(0.13); cor(0.55);
-  for (const e of els.filter((x) => x.cls === 'slab')) poli(e.pts, 'S');
-  // paredes: poché cinza com contorno
+  // ambientes: fundo da categoria (ou da sobreposição)
+  if (op.ambientes === 'cor') {
+    const cats = modelo.doc.zoneCats || [];
+    for (const z of els.filter((x) => x.cls === 'zone')) { const s = sob(z); fundo(s?.cor || (cats.find((q) => q.id === z.cat) || cats[0])?.cor || R.caneta('ambiente').cor); poli(z.pts, 'f'); }
+  }
+  // lajes do nível: projeção
+  pena('projecao');
+  for (const e of els.filter((x) => x.cls === 'slab')) { const s = sob(e); if (s?.linha) c.push(`${rgb(s.linha)} RG`); poli(e.pts, 'S'); }
+  // paredes e pilares cortados: poché, trama do material ou só contorno; a sobreposição troca o fundo e a linha
   const paredes = els.filter((x) => x.cls === 'wall').map((e) => ({ e, g: geos.get(e.id) })).filter((x) => x.g);
-  c.push('0.42 g 0 G'); lw(0.35);
-  for (const { g } of paredes) poli(g.contorno, 'B');
-  // vãos: apaga o poché e desenha os batentes
+  const hachurar = (poly, mat) => {
+    const t = R.trama(materialPorNome(modelo, mat)?.trama || 'T-VAZIO');
+    if (!t || t.tipo === 'vazio') return;
+    if (t.tipo === 'cheio') { fundo(R.caneta('trama').cor); poli(poly, 'f'); return; }
+    pena('trama');
+    for (const [a, b] of linhasTrama(poly, t, k)) linha(a, b);
+  };
+  const cortado = (e, contorno, matNucleo, faixas) => {
+    const s = sob(e);
+    if (s?.cor) { fundo(s.cor); poli(contorno, 'f'); }
+    else if (op.poche === 'cheio') { fundo(R.caneta('poche').cor); poli(contorno, 'f'); }
+    else if (op.poche === 'trama') {
+      fundo('#ffffff'); poli(contorno, 'f');
+      if (op.camadas && faixas.length) for (const f of faixas) hachurar(f.pts, f.material);
+      else hachurar(contorno, matNucleo);
+    }
+    if (op.camadas && faixas.length && !s?.cor) { pena('camada'); for (const f of faixas) if (f.divisa) linha(f.divisa[0], f.divisa[1]); }
+    pena('corte', s?.linha); if (s?.tracejado) c.push('[2 1] 0 d');
+    poli(contorno, 'S'); c.push('[] 0 d');
+  };
+  for (const { e, g } of paredes) {
+    const t = modelo.tipoParede(e.type), nucleo = (t.layers || []).reduce((m2, l) => (!m2 || l[1] > m2[1] ? l : m2), null);
+    cortado(e, g.contorno, nucleo?.[0], op.camadas ? faixasCamadas(modelo, e, g) : []);
+  }
+  // vãos: apaga o corte e desenha os batentes
   for (const { e, g } of paredes) {
     const t = modelo.tipoParede(e.type).thickness;
     for (const a of g.aberturas) {
@@ -132,44 +161,41 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc) {
       const passos = Math.max(1, Math.ceil((a.s1 - a.s0) / 0.1));
       const lado = (sgn) => { const q = []; for (let i = 0; i <= passos; i++) { const s = a.s0 + ((a.s1 - a.s0) * i) / passos; const P = cm.P(s), T = cm.T(s); q.push([P[0] - T[1] * sgn * (t / 2 + 0.004), P[1] + T[0] * sgn * (t / 2 + 0.004)]); } return q; };
       pts.push(...lado(1), ...lado(-1).reverse());
-      c.push('1 g'); poli(pts, 'f');
-      c.push('0 G'); lw(0.35);
+      fundo('#ffffff'); poli(pts, 'f');
+      pena('corte');
       for (const s of [a.s0, a.s1]) { const P = cm.P(s), T = cm.T(s); linha([P[0] - T[1] * t / 2, P[1] + T[0] * t / 2], [P[0] + T[1] * t / 2, P[1] - T[0] * t / 2]); }
     }
   }
-  // pilares cortados (cheios, escuros) e vigas acima do corte (tracejadas)
-  c.push('0.2 g 0 G'); lw(0.35);
-  for (const e of els.filter((x) => x.cls === 'column')) { const g = geos.get(e.id); if (g) poli(g.contorno, 'B'); }
-  c.push('0 g'); lw(0.18); c.push('[1.2 0.8] 0 d');
+  for (const e of els.filter((x) => x.cls === 'column')) { const g = geos.get(e.id); if (g) cortado(e, g.contorno, modelo.material(modelo.tipoPilar(e.type).material)?.name || 'Concreto', []); }
+  pena('projecao'); c.push('[1.2 0.8] 0 d');
   for (const e of els.filter((x) => x.cls === 'beam')) { const g = geos.get(e.id); if (g) poli(g.contorno, 'S'); }
   c.push('[] 0 d');
-  // esquadrias (linhas da planta da parede) e mobiliário
-  c.push('0 G'); lw(0.18);
+  // esquadrias (linhas da planta da parede), formas, mobiliário e Siga-me
+  pena('esquadria');
   for (const { g } of paredes) for (const [a, b] of g.plan) linha(a, b);
-  lw(0.13); cor(0.45);
+  pena('projecao');
   for (const e of els.filter((x) => x.cls === 'mass')) poli(e.pts, 'S');
-  lw(0.13); cor(0.25);
-  for (const e of els.filter((x) => x.cls === 'object')) { const g = geos.get(e.id); if (g) for (const [a, b] of g.plan) linha(a, b); }
-  lw(0.18); cor(0.15);
+  if (op.mobiliario) { pena('mobiliario'); for (const e of els.filter((x) => x.cls === 'object')) { const g = geos.get(e.id); if (g) for (const [a, b] of g.plan) linha(a, b); } }
+  pena('projecao');
   for (const e of els.filter((x) => x.cls === 'sweep')) { const g = geos.get(e.id); if (g) for (const [a, b] of g.plan) linha(a, b); }
   // grelha estrutural (todos os níveis): traço-ponto fino e bolhas com o nome
-  for (const gr of modelo.elementos.filter((x) => x.cls === 'grid' && modelo.visivel(x))) {
+  if (op.eixos) for (const gr of modelo.elementos.filter((x) => x.cls === 'grid' && modelo.visivel(x))) {
     const dg = desenhoGrelha(gr);
-    cor(0.2); lw(0.13);
+    pena('eixo');
     for (const [a, b] of dg.tracos) linha(a, b);
-    lw(0.25);
+    lw(R.caneta('eixo').peso * 1.8);
     for (const [a, b] of dg.bolhas) linha(a, b);
-    c.push('0 g');
+    c.push(`${rgb(R.caneta('texto').cor)} rg`);
     for (const t of dg.textos) { const tam = Math.min(3.5, Math.max(1.8, R_BOLHA * k * 0.9)), w = String(t.txt).length * tam * 0.3; tx(ox + (t.p[0] - cx) * k - w, oy + (t.p[1] - cy) * k - tam * 0.36, tam, t.txt, true); }
   }
 
   // cotas (presas ao modelo) e linhas de corte
-  const azul = '0.04 0.36 0.71';
-  c.push(`${azul} RG`); lw(0.13);
+  const azul = rgb(R.caneta('cota').cor);
+  pena('cota');
   const cotas = [];
   for (const e of modelo.elementos) {
     if (!modelo.visivel(e)) continue;
-    if (e.cls === 'dim' && e.level === nivel.id) {
+    if (e.cls === 'dim' && e.level === nivel.id && op.cotas) {
       const [pa, pb] = resolverCota(modelo, e), dc = desenhoCota(pa, pb, e.off);
       if (!dc) continue;
       for (const [p, q] of dc.segs) linha(p, q);
@@ -177,23 +203,23 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc) {
     }
   }
   // anotações: cota de nível, texto, etiqueta, cota radial e de ângulo
-  c.push('0 G'); lw(0.13);
+  pena('cota'); c.push(`${rgb(R.caneta('texto').cor)} RG`);
   const anots = [];
   for (const e of modelo.elementos) {
-    if (e.cls !== 'anot' || e.level !== nivel.id || !modelo.visivel(e)) continue;
+    if (e.cls !== 'anot' || e.level !== nivel.id || !modelo.visivel(e) || !op.anotacoes) continue;
     const da = desenhoAnotacao(modelo, geos, e);
     for (const [p, q] of da.segs) linha(p, q);
     anots.push(da);
   }
-  c.push('0 G'); lw(0.25); c.push('[3 1 0.5 1] 0 d');
+  pena('simbolo'); lw(R.caneta('simbolo').peso * 0.7); c.push('[3 1 0.5 1] 0 d');
   const secs = modelo.elementos.filter((e) => e.cls === 'section' && e.kind !== 'interna' && modelo.visivel(e));
   for (const e of secs) linha(e.a, e.b);
-  c.push('[] 0 d'); lw(0.35);
+  c.push('[] 0 d'); pena('simbolo');
   for (const e of secs) { const { n } = camCorte(e); for (const p of [e.a, e.b]) { const q = [p[0] + n[0] * 0.6, p[1] + n[1] * 0.6]; linha(p, q); } }
 
   c.push('0 g 0 G');
   // rótulos dos ambientes: nome em caixa alta e área (centralizados; Helvetica ≈ 0,5 da altura por letra)
-  for (const z of els.filter((x) => x.cls === 'zone')) {
+  for (const z of els.filter((x) => x.cls === 'zone' && op.ambientes !== 'oculto')) {
     const g = geos.get(z.id), q = pontoRotulo(z.pts);
     const px = ox + (q[0] - cx) * k, py = oy + (q[1] - cy) * k;
     const nome = String(z.name).toUpperCase(), area = `${(g ? g.area : 0).toFixed(2).replace('.', ',')} m²`;
@@ -326,7 +352,7 @@ function prancha(modelo, geos, nivel, op, num, total) {
   const larg = mx[0] - mn[0] + 1, alt = mx[1] - mn[1] + 1;
   let esc = op.escala;
   if (!esc) esc = ESCALAS.find((s) => (larg * 1000) / s <= ax1 - ax0 && (alt * 1000) / s <= ay1 - ay0) || 500;
-  desenharPlanta(c, modelo, geos, nivel, (ax0 + ax1) / 2, (ay0 + ay1) / 2, esc);
+  desenharPlanta(c, modelo, geos, nivel, (ax0 + ax1) / 2, (ay0 + ay1) / 2, esc, op.repr || null);
   tituloVista(c, ax0, ay0 - 4, `PLANTA ${nivel.name}`, `Escala 1:${esc} · cota ${nivel.elevation >= 0 ? '+' : ''}${nivel.elevation.toFixed(2).replace('.', ',')}`);
   escalaGrafica(c, ax0 + 70, ay0 - 6, esc);
   norte(c, modelo, W - m - 14, H - m - 16);

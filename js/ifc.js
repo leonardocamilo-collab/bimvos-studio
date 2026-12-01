@@ -2,7 +2,7 @@
 // paredes com camadas de material, vãos, portas e janelas, lajes, objetos (brep), pavimentos,
 // localização do terreno, norte, ponto de levantamento, camadas, propriedades e quantidades.
 
-export const VERSAO = '0.7.2';
+export const VERSAO = '0.8.0';
 
 const CLASSES_IFC = {
   roof: { nome: 'Cobertura', tipo: (x) => `Cobertura ${x.kind} ${x.slope ?? 30}%` },
@@ -386,6 +386,38 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
       const ent = e(`IFCGRID(${G(gr.id)},${OH},${str(gr.name || 'Grelha')},$,$,${lugar(P.lp)},${fo},(${fam[0].join(',')}),${fam[1].length ? V : (x3 ? '(' + fam[0][0] + ')' : '$')},$${x3 ? '' : ',.RECTANGULAR.'})`);
       P.itens.push(ent);
     }
+  }
+  // propriedades personalizadas (Gestor de Propriedades) e classificação: ligadas à entidade do elemento pelo GUID dele
+  const atr = doc.atributos;
+  if (atr) {
+    const comDados = modelo.elementos.filter((x) => (x.props && Object.keys(x.props).length) || (x.classif && Object.keys(x.classif).length));
+    const entDe = (id) => { const g = G(id), i = linhas.findIndex((l) => l.includes(`(${g},`) && !/=IFC(REL|PROPERTY|ELEMENTQUANTITY)/.test(l)); return i < 0 ? null : linhas[i].slice(0, linhas[i].indexOf('=')); };
+    const sistemas = {}, refs = {};
+    for (const x of comDados) {
+      const ent = entDe(x.id);
+      if (!ent) continue;
+      const ps = Object.entries(x.props || {}).map(([pid, v]) => {
+        const d = atr.propriedades.find((p) => p.id === pid);
+        if (!d) return null;
+        const val = d.tipo === 'numero' ? `IFCREAL(${R(v)})` : d.tipo === 'bool' ? `IFCBOOLEAN(${v ? '.T.' : '.F.'})` : `IFCLABEL(${str(String(v))})`;
+        return [d.nome, val];
+      }).filter(Boolean);
+      if (ps.length) {
+        const props = ps.map(([k, v]) => e(`IFCPROPERTYSINGLEVALUE(${str(k)},$,${v},$)`));
+        const set = e(`IFCPROPERTYSET(${G('pset-prop-' + x.id)},${OH},'BIMVOS_Propriedades',$,(${props.join(',')}))`);
+        e(`IFCRELDEFINESBYPROPERTIES(${G('rdp-prop-' + x.id)},${OH},$,$,(${ent}),${set})`);
+      }
+      for (const [sid, cod] of Object.entries(x.classif || {})) {
+        const s = atr.classificacoes.find((c) => c.id === sid);
+        if (!s || !cod) continue;
+        sistemas[sid] ||= x3 ? e(`IFCCLASSIFICATION('BIMVOS',${str(s.edicao || '')},$,${str(s.nome)})`) : e(`IFCCLASSIFICATION('BIMVOS',${str(s.edicao || '')},$,${str(s.nome)},$,$,$)`);
+        const nomeItem = (s.itens.find((it) => it[0] === cod) || [cod, ''])[1];
+        const k = sid + '|' + cod;
+        refs[k] ||= { ent: x3 ? e(`IFCCLASSIFICATIONREFERENCE($,${str(cod)},${str(nomeItem)},${sistemas[sid]})`) : e(`IFCCLASSIFICATIONREFERENCE($,${str(cod)},${str(nomeItem)},${sistemas[sid]},$,$)`), alvos: [] };
+        refs[k].alvos.push(ent);
+      }
+    }
+    for (const [k, r] of Object.entries(refs)) e(`IFCRELASSOCIATESCLASSIFICATION(${G('cls-' + k)},${OH},$,$,(${r.alvos.join(',')}),${r.ent})`);
   }
   if (noTerreno.length) e(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${G('cont-site')},${OH},$,$,(${noTerreno.join(',')}),${site})`);
 

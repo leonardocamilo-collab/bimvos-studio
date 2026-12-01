@@ -99,6 +99,8 @@ export const OBJETOS_PADRAO = [
 ];
 
 // Atualiza projetos antigos para o formato atual sem perder nada
+import { migrarAtributos } from './atributos.js';
+
 export function migrar(doc) {
   const n = novoDocumento();
   doc.version = Math.max(doc.version || 1, 2);
@@ -127,6 +129,8 @@ export function migrar(doc) {
   for (const e of Object.values(doc.elements || {})) {
     if (CAMADA_PADRAO[e.cls] && !e.layer) e.layer = CAMADA_PADRAO[e.cls];
   }
+  doc.zoneCats ||= CATEGORIAS_AMBIENTE.map(([id, nome, cor]) => ({ id, nome, cor }));
+  migrarAtributos(doc);
   return doc;
 }
 

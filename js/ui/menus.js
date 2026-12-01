@@ -5,6 +5,7 @@ import { abrirInicio } from './inicio.js';
 import { abrirPainel } from './bandeja.js';
 import { fecharOutras } from './abas.js';
 import { dialogoTipos } from './tipos.js';
+import { abrirGestorAtributos } from './gestorAtributos.js';
 
 // marcas (✓): ajudas de desenho e painéis visíveis
 const PAINEL = { caixa: 'sem-caixa', navegador: 'sem-navegador', bandeja: 'sem-bandeja', infobox: 'sem-infobox', abas: 'sem-abas' };
@@ -41,7 +42,7 @@ export function comandos(app, ui) {
 
     novaFolha: () => app.novaFolha(), projetoLegal: () => app.projetoLegal(), cotarPlanta: () => app.cotarPlantaAuto(), ambientesAuto: () => app.ambientesAuto(), publicar: () => app.publicarCaderno(),
     quadroAreas: () => ui.dialogoQuadro('areas'), quadroEsquadrias: () => ui.dialogoQuadro('esquadrias'), estatisticas: () => ui.dialogoQuadro('legal'),
-    local: () => ui.dialogoProjeto(), materiais: () => ui.dialogoMateriais(),
+    local: () => ui.dialogoProjeto(), materiais: () => abrirGestorAtributos(ui, 'materiais'), gestorAtributos: () => abrirGestorAtributos(ui, 'canetas'),
     eixoReset: () => app.modelo.operar('Eixo de trabalho', (d) => { d.workAxes = { origin: [0, 0], angle: 0 }; }),
     atalhos: () => ui.dialogoAtalhos(), catalogo: () => ui.dialogoCatalogo(), sobre: () => ui.dialogoLicencas('regras'), licencas: () => ui.dialogoLicencas(),
     inicio: () => abrirInicio(app), aprendizado: () => abrirInicio(app, 'aprender'), novidades: () => abrirInicio(app, 'novidades'),
@@ -87,6 +88,7 @@ export function montarMenus(app, ui) {
     if (id.startsWith('ferramenta:')) return app.ferramentas.usar(id.slice(11));
     if (id.startsWith('edicao:')) return app.ferramentas.usar(id.slice(7));
     if (id.startsWith('marca:')) return alternar(app, ui, id.slice(6));
+    if (id.startsWith('at:')) return abrirGestorAtributos(ui, id.slice(3), { mvo: app.modelo.doc.project.repr?.mvo, sobre: app.modelo.doc.project.repr?.sobre, canetas: app.modelo.doc.project.repr?.canetas });
     cmds[id]?.();
   }));
 }

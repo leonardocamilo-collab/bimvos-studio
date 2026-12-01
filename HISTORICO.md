@@ -2,6 +2,20 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.8.0 · 30/11/2026 · Atributos e representação (Opções → Atributos do Elemento do ArchiCAD)
+
+Por quê: até aqui o mesmo modelo saía sempre com a mesma cara. No ArchiCAD, canetas, tramas, opções de vista do modelo e sobreposição gráfica fazem o mesmo modelo virar estudo, aprovação ou executivo sem duplicar nada.
+- **Canetas & cores** (`js/atributos.js`): conjuntos por papel (corte, poché, trama, camadas, esquadria, projeção, mobiliário, cota, eixo, símbolo), peso em mm de papel. Padrões: Arquitetura 1:100, Executivo 1:50, Tons de cinza, Apresentação (cores da BIMVOS).
+- **Tramas**: hachuras vetoriais em mm de papel recortadas no polígono (par-ímpar, aceita côncavo): alvenaria, concreto, cruzada, terra, isolante, madeira, pontilhado, vidro, cheio, vazio. Cada material tem a sua (sugerida pela categoria).
+- **Opções de vista do modelo**: Estudo preliminar, Aprovação, Executivo, Leiaute e Completo. Controlam corte (trama · cheio · contorno), camadas da composição da parede, mobiliário, ambientes, cotas, eixos e anotações. Valem na tela e no PDF.
+- **Sobreposição gráfica**: regras "se classe / externa / reforma / estrutural, então fundo e linha"; combinações Cor conceitual, Tons de cinza, Estrutural e Reforma. Novo estado **Reforma** em cada elemento (barra de informações): a construir, existente, a demolir — vermelho, cinza e amarelo tracejado, como pedem as prefeituras. Na tela pinta o 3D e o corte em planta.
+- Barra de baixo com três seletores (vista do modelo · sobreposição · canetas), como os do ArchiCAD; cada vista de prancha pode ter os seus. O **Projeto legal** usa Aprovação e, se houver elementos de reforma, a sobreposição Reforma.
+- **Gestor de atributos** (Projeto → Gestor de atributos): abas Canetas, Tramas (com amostra), Materiais (trama, prioridade), Zonas (categorias editáveis), Vistas do modelo, Sobreposição (regras e combinações), Propriedades, Classificação e Transferir (exportar/importar .json entre projetos).
+- **Propriedades personalizadas**: definições por grupo e tipo (texto, número, sim/não, lista) e alcance por classe; aparecem em Informações e vão para o IFC em BIMVOS_Propriedades.
+- **Classificação**: sistemas de classificação por elemento; "Classes IFC" vem pronto e o "ABNT NBR 15965" vem vazio para importar (CSV "código;nome" ou o XML de classificação do ArchiCAD). Não embutimos a tabela da norma: ela é da ABNT e há versões com codificações diferentes; cada empresa ou contratante importa a sua. IFC: IfcClassification, IfcClassificationReference e IfcRelAssociatesClassification.
+- Paredes externas reconhecidas pela área construída (um lado fora). Renderizador: poché por elemento.
+- Teste novo `test/atributos.test.js` (28 verificações; 326 no total).
+
 ## 0.7.2 · 30/11/2026 · Grelha, Siga-me, cotas de altura no corte e licenças educacionais
 
 - **Sistema de grelha** (Eixos e guias → Grelha, `js/grelha.js`): espaçamentos em x (eixos 1, 2, 3…) e em y (A, B, C…), aceitando "4 4 3,5" e "3x4"; rotação, origem e avanço. Já abre preenchido pelos eixos das paredes do nível (ignorando eixos a menos de 1,20 m). Opção de pilares em todos os cruzamentos. A grelha vale para todos os níveis, os cruzamentos e os eixos viram encaixe ("Eixo 2-B", "No eixo 3"), os nomes se editam em Informações. PDF: traço-ponto e bolhas. IFC: IfcGrid com IfcGridAxis em representação FootPrint (IFC4: .RECTANGULAR.).

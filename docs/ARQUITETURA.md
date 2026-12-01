@@ -79,6 +79,8 @@ js/
   ferramentasConstrucao.js  Cobertura, Escada, Guarda-corpo, Parede cortina, Terreno
   construcao.js        geometria desses cinco (águas, lances e Blondel, grade, Delaunay e curvas de nível)
   ui/paineis06.js      os painéis de Informações deles (e das anotações), descritos por campos
+  atributos.js         canetas, tramas (linhasTrama), vistas do modelo, sobreposição gráfica, propriedades, classificação
+  ui/gestorAtributos.js  Gestor de atributos (abas) · ui/propriedades.js  propriedades e classificação em Informações
   grelha.js            sistema de grelha: eixosGrelha, desenhoGrelha (bolhas), cruzamentosGrelha
   varredura.js         Siga-me: perfis e varredura com meia-esquadria (geometriaVarredura)
   licenca.js           licenças educacionais: códigos, ativação, validade, marca no arquivo

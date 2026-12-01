@@ -111,7 +111,7 @@ export function conteudoFolha(modelo, geos, folha, imgs, num, total, secoes = []
     const nome = nomeVista(modelo, v, secoes);
     if (v.tipo === 'planta') {
       const nv = modelo.nivel(v.ref);
-      desenharPlanta(c, modelo, geos, nv, v.x, v.y, v.escala);
+      desenharPlanta(c, modelo, geos, nv, v.x, v.y, v.escala, v.repr || null);
       const cx = caixaVista(modelo, geos, v);
       tituloVista(c, cx.x0, cx.y0 - 6, nome, `Escala 1:${v.escala} · cota ${nv.elevation >= 0 ? '+' : ''}${br(nv.elevation)}`);
       escalas.add(v.escala); temPlanta = true;

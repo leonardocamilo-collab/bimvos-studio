@@ -259,3 +259,18 @@ O Studio passou a seguir as regras das SF Symbols (Apple):
 **Próximo passo com os ícones (0.6.1 → 0.7):**
 - uma versão "preenchida" de cada ícone para o estado ativo, como as SF Symbols `.fill`;
 - uma folha com todos os ícones na marca BIMVOS, para o site e o manual.
+
+## Atributos do Elemento, Sobreposição gráfica e Opções de vista do modelo (prints de 30/11/2026)
+
+| ArchiCAD | BIMVOS Studio 0.8 |
+|---|---|
+| Sobreposição gráfica (Cor conceitual, Terreno 500, Arquitetura 100, Executivo 50, Estrutural, Tons de cinza…) | Barra de baixo → Sobreposição: Cor conceitual, Tons de cinza, Estrutural, Reforma; regras editáveis no Gestor de atributos |
+| Opções de vista do modelo (Terreno, Desenho, Estudo preliminar, Aprovação, Detalhado, Leiaute…) | Barra de baixo → Vista do modelo: Estudo preliminar, Aprovação, Executivo, Leiaute, Completo |
+| Canetas & Cores (conjuntos) | Conjuntos por papel (não por número de caneta): Arquitetura 1:100, Executivo 1:50, Tons de cinza, Apresentação |
+| Tramas | Tramas vetoriais em mm de papel, uma por material |
+| Materiais de construção | Materiais com cor, trama, prioridade de interseção e categoria |
+| Composições / Perfis complexos | Tipos de parede (camadas) e de laje; perfis de pilar, viga, cortina e Siga-me (editor de perfil: próxima etapa) |
+| Categorias das zonas | Editáveis (cor e nome) |
+| Gestor de propriedades / classificação | Propriedades por classe e sistemas de classificação (NBR 15965 por importação), no IFC |
+| Gestor de atributos | Aba Transferir: exportar/importar atributos entre projetos |
+| Vegetais, Perfis de operação, Sistemas MEP, Cargas | Fora do escopo por enquanto |

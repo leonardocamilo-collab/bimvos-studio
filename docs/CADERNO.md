@@ -307,8 +307,21 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 
 ---
 
+## EXERCÍCIO 27 · UMA PLANTA, TRÊS ENTREGAS (25 min)
+
+1. Abra o exemplo, planta do Térreo. Crie os ambientes automaticamente.
+2. Na barra de baixo, troque a Vista do modelo: Estudo preliminar → Aprovação → Executivo. Veja o mobiliário sumir e as tramas e camadas aparecerem.
+3. Selecione a parede entre a cozinha e o banheiro e marque Reforma: A demolir. Marque as quatro paredes do contorno como Existente.
+4. Sobreposição: Reforma. As novas ficam vermelhas, as existentes cinza e a demolir amarela tracejada.
+5. Projeto → Gestor de atributos → Canetas: no Arquitetura 1:100, mude o peso do corte para 0,50. Publique um PDF e compare.
+6. Gestor de atributos → Classificação: crie um arquivo com "3E.01;Paredes" e importe no sistema NBR 15965. Classifique uma parede e exporte o IFC 4.
+
+**Confira:** no IFC aparecem IfcClassificationReference com o seu código e o conjunto BIMVOS_Propriedades.
+
+---
+
 ### Próximos exercícios (com as próximas versões)
 - 0.3: forma livre e empurrar/puxar; pilares, vigas e ambientes; tipos.
 - 0.4: mapa de vistas, cortes, fachadas e cotas.
 - 0.5: caderno de pranchas e Projeto legal.
-- 0.7.3: planta de cobertura e de situação, corte com hachura vetorial, Luminária e Detalhe.
+- 0.8.1: sobreposição e tramas também no corte (vetorial), planta de cobertura e de situação, Luminária e Detalhe.

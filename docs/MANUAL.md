@@ -202,6 +202,19 @@ Ficam no grupo **Construção** da caixa de ferramentas e no menu **Criar**. Ant
   - Rodapé: selecione os ambientes, perfil Rodapé, lado "por dentro".
 - **Cotas de altura no corte:** automáticas em toda prancha de corte (sem passo extra).
 
+## 4b2d. REPRESENTAÇÃO: VISTAS DO MODELO, SOBREPOSIÇÃO E CANETAS (0.8)
+
+Na barra de baixo, ao lado do nível, ficam três seletores (como no ArchiCAD):
+- **Vista do modelo** (ícone do olho): Estudo preliminar (paredes cheias, mobiliário, ambientes coloridos), Aprovação (trama do material, sem mobiliário, com cotas), Executivo (camadas da parede com a trama de cada material, eixos), Leiaute (mobiliário, sem cotas) e Completo.
+- **Sobreposição gráfica** (ícone da paleta): Cor conceitual (externas laranja, internas amarelo), Tons de cinza, Estrutural (estrutura em azul, o resto em cinza) e Reforma (marque cada elemento em Reforma, na barra de informações: a construir em vermelho, existente em cinza, a demolir em amarelo tracejado).
+- **Canetas** (ícone da caneta): Arquitetura 1:100, Executivo 1:50, Tons de cinza, Apresentação.
+
+Na prancha, selecione uma planta para dar a ela a sua vista do modelo, sobreposição e canetas. O Projeto legal já sai em Aprovação.
+
+**Gestor de atributos** (Projeto → Gestor de atributos): edite canetas, tramas, materiais (trama e prioridade), categorias de zona, vistas do modelo, regras de sobreposição, propriedades e sistemas de classificação. Em Transferir, exporte os atributos para usar em outro projeto (o padrão do escritório).
+
+**Propriedades e classificação**: com um elemento selecionado, Informações mostra as propriedades que valem para a classe dele e os sistemas de classificação. Para a NBR 15965, importe a tabela (CSV "código;nome" ou XML do ArchiCAD) em Gestor de atributos → Classificação. Tudo vai para o IFC.
+
 ## 4b3. DOCUMENTAÇÃO E PONTO DE VISTA: ANOTAÇÕES, ELEVAÇÃO, CÂMERA E AXONOMETRIA
 
 As anotações ficam na planta do nível (camada Cotas e cortes) e saem no PDF. Selecione com um clique sobre a linha ou o texto; Informações mostra o que dá para mudar.

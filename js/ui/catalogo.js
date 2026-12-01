@@ -90,6 +90,7 @@ export const MENUS = [
     ['marca:pontos', 'Encaixe nos pontos (pontas, cantos, centros)'], ['marca:meio', 'Encaixe no meio'], ['marca:naParede', 'Encaixe na face da parede'],
     ['marca:eixos', 'Travar nos eixos'], ['marca:guias', 'Guias de alinhamento'], ['marca:passo', 'Passo de 1 cm'], '-',
     ['apagarGuias', 'Apagar as linhas guia do nível'], '-',
+    ['at:mvo', 'Opções de vista do modelo…'], ['at:sobre', 'Sobreposição gráfica…'], ['at:canetas', 'Canetas & cores…'], '-',
     ['sol', 'Estudo de sol e sombras'], ['salvarVista', 'Salvar a vista atual', 'Alt F7'],
   ] },
   { id: 'modelagem', nome: 'Modelagem', itens: [
@@ -106,7 +107,7 @@ export const MENUS = [
   ] },
   { id: 'projeto', nome: 'Projeto', itens: [
     ['local', 'Local, norte, levantamento e terreno…'], ['niveis', 'Níveis…'], '-',
-    ['materiais', 'Materiais…'], ['tipos', 'Tipos de parede, laje, esquadria, pilar, viga e perfil…'], ['camadasComb', 'Combinações de camadas…'], '-',
+    ['gestorAtributos', 'Gestor de atributos…'], ['at:tramas', 'Tramas…'], ['materiais', 'Materiais…'], ['at:zonas', 'Categorias das zonas…'], ['at:props', 'Gestor de propriedades…'], ['at:classif', 'Gestor de classificação…'], ['tipos', 'Tipos de parede, laje, esquadria, pilar, viga e perfil…'], ['camadasComb', 'Combinações de camadas…'], '-',
     ['eixoReset', 'Voltar ao eixo do projeto'],
   ] },
   { id: 'janela', nome: 'Janela', itens: [

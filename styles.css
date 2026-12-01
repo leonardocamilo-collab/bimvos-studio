@@ -673,3 +673,21 @@ body.com-nos .bussola { display: none; }
 .abas-dlg button { flex: 1; border: 0; background: transparent; padding: 6px 8px; border-radius: 7px; font: inherit; font-size: 12px; color: #313329; cursor: pointer; }
 .abas-dlg button.ativo { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); font-weight: 600; }
 .sub.erro { color: #d70015; min-height: 1em; }
+
+/* opções rápidas de representação (barra de baixo, como no ArchiCAD) */
+.repr-pill select { max-width: 132px; text-overflow: ellipsis; }
+@media (max-width: 1280px) { .repr-pill select { max-width: 92px; } }
+
+/* gestor de atributos */
+dialog.largo { width: min(980px, 94vw); }
+.at-abas { flex-wrap: wrap; }
+.at-abas button { flex: 0 1 auto; }
+.at-corpo { max-height: 62vh; overflow: auto; }
+.at-tab td { vertical-align: middle; padding: 3px 6px; }
+.at-tab input:not([type=checkbox]):not([type=color]), .at-tab select { width: 100%; min-width: 60px; font: inherit; font-size: 12px; padding: 4px 6px; border: 1px solid rgba(0,0,0,.12); border-radius: 6px; background: #fff; }
+.at-tab input.curto { width: 72px !important; min-width: 0; }
+.at-tab input[type=color] { width: 34px; height: 24px; padding: 0; border: 0; background: none; }
+.at-tab .par { display: inline-flex; gap: 4px; margin-right: 8px; }
+.amostra { width: 40px; height: 24px; display: block; }
+.linha-acoes.esq { justify-content: flex-start; }
+.sel-local { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(0,0,0,.12); }

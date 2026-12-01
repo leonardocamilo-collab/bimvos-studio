@@ -157,7 +157,7 @@ void main(){}`);
       const pick = [((k >> 16) & 255) / 255, ((k >> 8) & 255) / 255, (k & 255) / 255, 1];
       this.itens.set(it.id, { id: it.id, k: k++, pick, cor: hexRGB(it.cor || '#eeeeee'), nivel: it.nivel, z0: it.z0,
         solid: this._malha(it.geo.solid), frame: this._malha(it.geo.frame), glass: this._malha(it.geo.glass), leaf: this._malha(it.geo.leaf),
-        sel: false, hover: false, oculto: false, dupla: !!it.dupla });
+        sel: false, hover: false, oculto: false, dupla: !!it.dupla, poche: it.poche || null });
     }
     this.precisa = true;
   }
@@ -421,6 +421,7 @@ void main(){}`);
       const tint = it.sel ? 1 : it.hover ? 0.45 : 0;
       gl.uniform1f(P.u.uSel, tint);
       if (P.u.uDupla) gl.uniform1f(P.u.uDupla, it.dupla ? 1 : 0);
+      gl.uniform3fv(P.u.uPoche, it.poche || this.poche); // sobreposição gráfica pinta também o corte
       for (const [k, cor] of [['solid', it.cor], ['frame', [0.32, 0.33, 0.35]], ['leaf', [0.80, 0.70, 0.56]]]) {
         const m = it[k];
         if (!m || !m.tri) continue;
