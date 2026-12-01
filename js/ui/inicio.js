@@ -29,6 +29,7 @@ const EXERCICIOS = [
   ['Cobertura e terreno', 'Exercício 19 · quatro águas, lote com cotas', 'CADERNO.md#exerc%C3%ADcio-19--cobertura-e-terreno-20-min'],
   ['Escada e pele de vidro', 'Exercício 20 · escada em U, guarda-corpo, cortina', 'CADERNO.md#exerc%C3%ADcio-20--escada-guarda-corpo-e-pele-de-vidro-20-min'],
   ['Projeto legal em um clique', 'Exercício 17 · caderno de pranchas', 'CADERNO.md#exerc%C3%ADcio-17--projeto-legal-em-um-clique-20-min'],
+  ['Fachada paramétrica', 'Exercício 24 · nós, atrator e NURBS', 'CADERNO.md#exerc%C3%ADcio-24--fachada-param%C3%A9trica-30-min'],
   ['Planta documentada', 'Exercício 21 · cotas de nível, etiquetas, câmera', 'CADERNO.md#exerc%C3%ADcio-21--planta-documentada-25-min'],
 ];
 
@@ -54,7 +55,10 @@ export function abrirInicio(app, aba = 'inicio') {
   if (aba === 'aprender') corpo = `<div class="ini-tit">APRENDIZADO</div><p class="ini-p">Exercícios curtos do Caderno, na ordem em que as ferramentas se encaixam no projeto. O manual completo explica cada área da tela.</p><div class="ini-grade">` +
     EXERCICIOS.map(([t, s, u]) => `<a class="ini-cartao" href="${DOCS}${u}" target="_blank" rel="noopener"><span class="ini-ico">${ICO('<path d="M6 4.5h9l3 3v12H6z"/><path d="M9 11h6M9 14.5h6"/>')}</span><b>${esc(t)}</b><small>${esc(s)}</small></a>`).join('') +
     `<a class="ini-cartao" href="${DOCS}MANUAL.md" target="_blank" rel="noopener"><span class="ini-ico">${ICO('<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z"/><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H19"/>')}</span><b>Manual de uso</b><small>A tela, as ferramentas e os atalhos</small></a></div>`;
-  if (aba === 'novidades') corpo = `<div class="ini-tit">NOVIDADES · 0.6.4</div><ul class="ini-lista">
+  if (aba === 'novidades') corpo = `<div class="ini-tit">NOVIDADES · 0.7</div><ul class="ini-lista">
+    <li><b>Nós paramétricos:</b> o lado Grasshopper do Studio. Brises com atrator e painéis em onda, mudando ao vivo no 3D.</li>
+    <li><b>Superfície NURBS:</b> onda, sela e cúpula, com a rede de controle.</li>
+    </ul><div class="ini-tit">0.6.4</div><ul class="ini-lista">
     <li><b>Vista interna:</b> um clique no ambiente e saem as quatro elevações das paredes.</li>
     <li><b>Claraboia</b> sobre cobertura ou laje, <b>linha guia</b> com encaixe nos cruzamentos e <b>escala</b>.</li>
     </ul><div class="ini-tit">0.6.3</div><ul class="ini-lista">
@@ -74,7 +78,7 @@ export function abrirInicio(app, aba = 'inicio') {
     <a class="botao" href="https://github.com/leonardocamilo-collab/bimvos-studio/blob/main/HISTORICO.md" target="_blank" rel="noopener">Histórico completo</a>`;
   el.innerHTML = `<div class="ini-janela" role="dialog" aria-label="Início">
     <nav class="ini-lado">${lado.map(([k, n, p]) => `<button data-aba="${k}" class="${k === aba ? 'ativo' : ''}">${ICO(p)}${n}</button>`).join('')}
-      <div class="ini-rodape">BIMVOS Studio 0.6.4<br>Licença educacional</div></nav>
+      <div class="ini-rodape">BIMVOS Studio 0.7.0<br>Licença educacional</div></nav>
     <section class="ini-corpo"><div class="ini-cab"><h1>${aba === 'aprender' ? 'Aprender' : aba === 'novidades' ? 'Novidades' : 'BIMVOS Studio'}</h1>${temProjeto ? '<button class="mini ini-fechar" data-x="fechar" title="Fechar (Esc)">×</button>' : ''}</div>${corpo}</section></div>`;
   el.hidden = false;
   document.body.classList.add('no-inicio');

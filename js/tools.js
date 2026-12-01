@@ -10,7 +10,7 @@ import { pontoRef, resolverCota, desenhoCota, camCorte } from './vistas.js';
 import { desenhoAnotacao } from './anotacoes.js';
 import { Cobertura, Escada, GuardaCorpo, Cortina, Terreno, varaMagica } from './ferramentasConstrucao.js';
 import { CotaNivel, Texto, Etiqueta, CotaRaio, CotaAngulo, Camera } from './ferramentasDocumentacao.js';
-import { VistaInterna, Claraboia, LinhaGuia, Escala, segmentosGuia } from './ferramentasAuxiliares.js';
+import { VistaInterna, Claraboia, LinhaGuia, Escala, SuperficieNurbs, Nos, segmentosGuia } from './ferramentasAuxiliares.js';
 import { copiar, moverElementos, girar, espelhar, paralela, estender, aparar, dividir, cortesNaParede, rotacao, reflexao } from './edicao.js';
 
 const TOL_PX = 12;
@@ -29,7 +29,7 @@ export class Ferramentas {
       pilar: new Pilar(app), viga: new Viga(app), ambiente: new Ambiente(app),
       corte: new Corte(app), cota: new Cota(app),
       elevacao: new Corte(app, 'fachada'), cotanivel: new CotaNivel(app), texto: new Texto(app), etiqueta: new Etiqueta(app), cotaraio: new CotaRaio(app), cotaangulo: new CotaAngulo(app), camera: new Camera(app),
-      vistainterna: new VistaInterna(app), claraboia: new Claraboia(app), guia: new LinhaGuia(app), escala: new Escala(app),
+      vistainterna: new VistaInterna(app), claraboia: new Claraboia(app), guia: new LinhaGuia(app), escala: new Escala(app), nurbs: new SuperficieNurbs(app), nos: new Nos(app),
       cobertura: new Cobertura(app), escada: new Escada(app), guarda: new GuardaCorpo(app), cortina: new Cortina(app), terreno: new Terreno(app),
     };
     this.lista.copiar = this.lista.mover; // copiar = mover com Ctrl

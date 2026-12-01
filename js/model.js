@@ -29,6 +29,8 @@ export const CLASSES = {
   anot: { nome: 'Anotação', plural: 'Anotações', ifc: '' },
   skylight: { nome: 'Claraboia', plural: 'Claraboias', ifc: 'IfcWindow' },
   guia: { nome: 'Linha guia', plural: 'Linhas guia', ifc: '' },
+  nurbs: { nome: 'Superfície NURBS', plural: 'Superfícies NURBS', ifc: 'IfcBuildingElementProxy' },
+  param: { nome: 'Paramétrico', plural: 'Paramétricos', ifc: 'IfcShadingDevice' },
 };
 
 // pastas das camadas (como as pastas de camadas do ArchiCAD: Design › Arquitetônico, Estrutural…)
@@ -43,7 +45,7 @@ export const COMBINACOES_PADRAO = [
   { id: 'CB-IMP', name: 'Implantação', on: ['L-PAR', 'L-LAJ', 'L-COB', 'L-TER', 'L-COT'] },
 ];
 
-export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB', section: 'L-COT', dim: 'L-COT', roof: 'L-COB', stair: 'L-CIR', railing: 'L-CIR', curtain: 'L-FAC', terrain: 'L-TER', anot: 'L-COT', skylight: 'L-COB', guia: 'L-REF' };
+export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB', section: 'L-COT', dim: 'L-COT', roof: 'L-COB', stair: 'L-CIR', railing: 'L-CIR', curtain: 'L-FAC', terrain: 'L-TER', anot: 'L-COT', skylight: 'L-COB', guia: 'L-REF', nurbs: 'L-FOR', param: 'L-FAC' };
 
 // categorias de ambiente (cor de fundo na planta)
 export const CATEGORIAS_AMBIENTE = [
@@ -113,6 +115,7 @@ export function migrar(doc) {
   doc.curtainTypes ||= n.curtainTypes;
   for (const t of n.openingTypes) if (!doc.openingTypes.some((x) => x.id === t.id)) doc.openingTypes.push(t);
   doc.masters ||= n.masters;
+  doc.grafos ||= {};
   doc.objectTypes ||= n.objectTypes;
   doc.columnTypes ||= n.columnTypes;
   doc.views ||= [];
@@ -420,6 +423,20 @@ export class Modelo {
     const id = this.novoId('CLA');
     d.elements[id] = { id, cls: 'skylight', level: props.level || d.levels[0].id, p: [r4(p[0]), r4(p[1])], w: props.w ?? 0.9, d: props.d ?? 0.9, rot: props.rot || 0,
       host: props.host || null, name: '', layer: props.layer || CAMADA_PADRAO.skylight };
+    return id;
+  }
+  criarNurbs(d, p, w, dd, props = {}) {
+    const id = this.novoId('NUR');
+    d.elements[id] = { id, cls: 'nurbs', level: props.level || d.levels[0].id, p: [r4(p[0]), r4(p[1])], w: r4(w), d: r4(dd), rot: props.rot || 0,
+      nu: props.nu ?? 6, nv: props.nv ?? 6, forma: props.forma || 'onda', amplitude: props.amplitude ?? 0.8, ondas: props.ondas ?? 1, base: props.base ?? 3,
+      espessura: props.espessura ?? 0.06, material: props.material || 'M-CON', livre: null, name: '', layer: props.layer || CAMADA_PADRAO.nurbs };
+    return id;
+  }
+  // elemento paramétrico: mostra o resultado vivo de um grafo de nós
+  criarParam(d, grafo, props = {}) {
+    const id = this.novoId('PRM'), gid = 'G' + d.seq++;
+    (d.grafos ||= {})[gid] = grafo;
+    d.elements[id] = { id, cls: 'param', level: props.level || d.levels[0].id, grafo: gid, name: grafo.nome || 'Paramétrico', layer: props.layer || CAMADA_PADRAO.param };
     return id;
   }
   criarGuia(d, a, b, props = {}) {

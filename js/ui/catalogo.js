@@ -53,8 +53,8 @@ export const FERRAMENTAS = {
   cotaraio: { nome: 'Cota radial', curto: 'Raio', pronta: true },
   cotaangulo: { nome: 'Cota de ângulo', curto: 'Ângulo', pronta: true },
   grelha: { nome: 'Sistema de grelha', curto: 'Grelha', versao: '0.7', desc: 'Eixos estruturais nomeados (A, B, C · 1, 2, 3)' },
-  nos: { nome: 'Nós paramétricos', curto: 'Nós', versao: '0.7' },
-  nurbs: { nome: 'Superfície NURBS', curto: 'NURBS', versao: '0.7' },
+  nos: { nome: 'Nós paramétricos', curto: 'Nós', pronta: true, desc: 'Selecione uma parede ou superfície: brises, painéis, atrator, onda' },
+  nurbs: { nome: 'Superfície NURBS', curto: 'NURBS', pronta: true, desc: 'Onda, sela, cúpula: dois cantos e a forma' },
 };
 
 // ---------- Barra de edição (como a Pet Palette do ArchiCAD) ----------

@@ -267,8 +267,23 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 
 ---
 
+## EXERCÍCIO 24 · FACHADA PARAMÉTRICA (30 min)
+
+1. Abra o exemplo. Em 3D, selecione a parede da fachada da porta.
+2. Paramétrico → **Nós**. Abre "Brises com atrator" ligado à parede.
+3. Arraste o deslizador do **Número** (colunas) de 30 para 50 e veja as lâminas se multiplicarem.
+4. No nó **Ponto**, mude x para mover o atrator ao longo da fachada. No **Remapear**, troque o máximo para 45°.
+5. Troque o exemplo para **Painéis perfurados em onda**. No **Onda (seno)**, mude Ondas para 3 e "Também na altura" para sim.
+6. Feche o editor. Com **NURBS**, desenhe uma superfície de 12 × 6 atrás da casa, forma sela, amplitude 1,2.
+7. Selecione a superfície e chame **Nós**: aparecem as lâminas sobre ela. Mude as colunas do Dividir superfície para 24.
+8. Exporte o IFC 4 e encontre os IfcShadingDevice.
+
+**Confira:** com o Remapear invertido, as lâminas perto do atrator giram mais; desligando "Inverter", acontece o contrário.
+
+---
+
 ### Próximos exercícios (com as próximas versões)
 - 0.3: forma livre e empurrar/puxar; pilares, vigas e ambientes; tipos.
 - 0.4: mapa de vistas, cortes, fachadas e cotas.
 - 0.5: caderno de pranchas e Projeto legal.
-- 0.7: fachada paramétrica com nós.
+- 0.7.1: importar Rhino (.3dm), Siga-me, Sistema de grelha e o painel de licenças.

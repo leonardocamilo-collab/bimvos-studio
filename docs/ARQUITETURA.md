@@ -48,7 +48,7 @@ As seções seguem a Toolbox do ArchiCAD. Cada seção mostra as ferramentas pro
 | Ponto de vista | ArchiCAD | Corte (N), Elevação, Vista interna, Câmera | Detalhe 0.7 |
 | Documentação | ArchiCAD | Cota (H), Cota de nível, Cota radial, Cota de ângulo, Texto, Etiqueta | — |
 | Eixos e guias | SketchUp | Eixo de trabalho (Y), Linha guia | Sistema de grelha 0.7 |
-| Paramétrico | Grasshopper, Rhino | — | Nós paramétricos e Superfície NURBS: 0.7 |
+| Paramétrico | Grasshopper, Rhino | Nós paramétricos, Superfície NURBS | — |
 
 A barra de edição fica à direita da barra de informações e acende quando há algo selecionado. As ferramentas de edição não ficam na caixa, porque agem sobre o que já existe.
 
@@ -81,7 +81,10 @@ js/
   ui/paineis06.js      os painéis de Informações deles (e das anotações), descritos por campos
   anotacoes.js         cota de nível, texto, etiqueta, cota radial e de ângulo: desenho para a tela e o PDF
   ferramentasDocumentacao.js  as ferramentas dessas anotações e a Câmera
-  ferramentasAuxiliares.js    Vista interna, Claraboia, Linha guia e Escala
+  ferramentasAuxiliares.js    Vista interna, Claraboia, Linha guia, Escala, NURBS e Nós
+  nurbs.js             superfície B-spline (Cox–de Boor), formas prontas, malha com espessura
+  parametrico.js       tipos de nó, avaliação do grafo, geometria do elemento paramétrico, exemplos
+  ui/nos.js            editor de nós (gaveta embaixo do desenho)
   model.js             documento, classes, tipos, camadas, materiais
   geom.js · objetos.js · edicao.js · ambientes.js · vistas.js · sol.js
   renderer.js          WebGL2: 3D, planta, corte, sombras

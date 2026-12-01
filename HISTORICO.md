@@ -2,6 +2,30 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.7.0 · 30/11/2026 · Paramétrico: superfície NURBS e nós (fachada paramétrica)
+
+Pedido do Leonardo: seguir para a 0.7, o lado Grasshopper e Rhino do Studio.
+
+- **Superfície NURBS** (`js/nurbs.js`):
+  - B-spline de grau 3 com vetor de nós uniforme fixado nas pontas (base de Cox–de Boor);
+  - a rede de controle é uma grade sobre um retângulo, com as formas onda, ondas cruzadas, sela e cúpula;
+  - amplitude, ondas, base e espessura; de 4 a 10 pontos em cada direção;
+  - malha com espessura, área e volume, planta com o contorno, IFC como proxy.
+- **Nós paramétricos** (`js/parametrico.js` e o editor `js/ui/nos.js`), com 12 tipos de nó:
+  - Entrada: Número com deslizador, Ponto, Parede, Superfície;
+  - Lógica: Série, Atrator, Onda, Remapear;
+  - Geometria: Dividir parede, Dividir superfície;
+  - Componente: Brises, Painéis perfurados.
+  - Listas combinadas com números, como no Grasshopper; o grafo é avaliado com memória e não trava em ciclos.
+- **Editor de nós** numa gaveta embaixo do desenho:
+  - a vista 3D sobe para não ficar coberta;
+  - paleta, fios em curva, arrastar e ligar, deslizador com o modelo ao vivo (soltar vira um passo do Desfazer);
+  - resumo de cada saída;
+  - três exemplos prontos: brises com atrator, painéis perfurados em onda, brises na superfície NURBS.
+- **Elemento paramétrico** no modelo, que mostra o resultado do grafo e acompanha a parede ou a superfície de origem. Entra nos quantitativos e no IFC (IfcShadingDevice para brises, IfcPlate para painéis; proxy no 2x3).
+- **Dividir parede** acha sozinho a face externa.
+- **Testes:** `test/parametrico.test.js` (21 verificações): vetor de nós, partição da unidade, cantos, superfície plana com área exata, onda, sela, divisão da parede pelo lado de fora, atrator, remapear, brises, painéis, listas, ciclo, elemento vivo, desfazer, parede apagada, IFC nos três esquemas.
+
 ## 0.6.4 · 30/11/2026 · Vista interna, claraboia, linha guia e escala
 
 Pedido do Leonardo: seguir. Entraram as quatro ferramentas que ainda estavam "em breve" na caixa.

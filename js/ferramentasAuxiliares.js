@@ -171,3 +171,63 @@ export class Escala {
   }
   tecla(e) { if (e.key === 'Escape' && this.base) { this.base = null; this.ref = null; this.app.temp([]); return true; } return false; }
 }
+
+// ---------- Superfície NURBS: dois cantos em planta; a forma (onda, sela, cúpula) e a altura ficam em Informações ----------
+import { exemplo } from './parametrico.js';
+import { abrirNos } from './ui/nos.js';
+export class SuperficieNurbs {
+  constructor(app) { this.app = app; this.a = null; }
+  ativar() { paraPlanta(this.app); this.a = null; this.app.dica('Superfície NURBS: dois cantos opostos em planta · digite "8;4" · a forma e a altura ficam em Informações'); }
+  desativar() { this.a = null; this.app.temp([]); this.app.vcb('', ''); }
+  mover(ev) {
+    const e = encaixar(this.app, ev.x, ev.y, this.a);
+    if (!e) return;
+    this.ultimo = e;
+    const g = marcarEncaixe(this.app, e);
+    if (this.a) { const r = [this.a, [e.p[0], this.a[1]], e.p, [this.a[0], e.p[1]]]; g.push({ segs: r.map((q, i) => [L3(q, e.z), L3(r[(i + 1) % 4], e.z)]), cor: COR.sel }); this.app.vcb('Lados', `${fmt(Math.abs(e.p[0] - this.a[0]))};${fmt(Math.abs(e.p[1] - this.a[1]))}`); }
+    this.app.temp(g, e);
+  }
+  baixar(ev) { const e = encaixar(this.app, ev.x, ev.y, this.a); if (e) this.clicar(e.p); }
+  clicar(p) {
+    if (!this.a) { this.a = p; return; }
+    const x0 = Math.min(this.a[0], p[0]), y0 = Math.min(this.a[1], p[1]), w = Math.abs(p[0] - this.a[0]), d = Math.abs(p[1] - this.a[1]);
+    this.a = null; this.app.temp([]);
+    if (w < 0.2 || d < 0.2) return;
+    const m = this.app.modelo;
+    const id = m.operar('Superfície NURBS', (dd) => m.criarNurbs(dd, [x0, y0], w, d, { level: this.app.nivelAtualId, ...this.app.opcoes06.nurbs }));
+    this.app.ferramentas.usar('selecionar'); this.app.selecionar(id);
+  }
+  valor(txt) {
+    if (!this.a || !String(txt).includes(';')) return;
+    const [x, y] = String(txt).split(';').map(parseNum);
+    if (!(x > 0) || !(y > 0)) return;
+    const sx = this.ultimo ? Math.sign(this.ultimo.p[0] - this.a[0]) || 1 : 1, sy = this.ultimo ? Math.sign(this.ultimo.p[1] - this.a[1]) || 1 : 1;
+    this.clicar([this.a[0] + sx * x, this.a[1] + sy * y]);
+  }
+  tecla(e) { if (e.key === 'Escape' && this.a) { this.a = null; this.app.temp([]); return true; } return false; }
+}
+
+// ---------- Nós paramétricos: abre o editor do elemento paramétrico selecionado, ou cria um a partir da seleção ----------
+export class Nos {
+  constructor(app) { this.app = app; }
+  ativar() {
+    const app = this.app, m = app.modelo, sel = [...app.selecao].map((id) => m.el(id)).filter(Boolean);
+    const voltar = () => setTimeout(() => app.ferramentas.usar('selecionar'), 0);
+    const prm = sel.find((e) => e.cls === 'param');
+    if (prm) { voltar(); abrirNos(app, prm.id); return; }
+    const w = sel.find((e) => e.cls === 'wall' && Math.abs(e.bulge || 0) < 1e-4), s = sel.find((e) => e.cls === 'nurbs');
+    if (!w && !s) { app.aviso('Nós paramétricos: selecione uma parede reta ou uma superfície NURBS (ou um elemento paramétrico) e chame os Nós'); voltar(); return; }
+    let def;
+    if (w) {
+      const u = v2.norm(v2.sub(w.b, w.a)), nn = v2.perp(u), c = v2.lerp(w.a, w.b, 0.5), z = m.nivel(w.level).elevation + m.alturaParede(w) / 2;
+      const pt = v2.add(c, v2.mul(nn, 2));
+      def = exemplo('brisesAtrator', { parede: w.id, ponto: [Math.round(pt[0] * 100) / 100, Math.round(pt[1] * 100) / 100, Math.round(z * 100) / 100] });
+    } else def = exemplo('brisesSuperficie', { nurbs: s.id });
+    const id = m.operar('Fachada paramétrica', (d) => m.criarParam(d, def, { level: (w || s).level }));
+    voltar();
+    app.selecionar(id);
+    abrirNos(app, id);
+    app.aviso(`${def.nome}: mexa nos deslizadores e veja o modelo mudar`);
+  }
+  mover() {} baixar() {} valor() {}
+}

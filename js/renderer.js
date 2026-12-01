@@ -187,7 +187,14 @@ void main(){}`);
   }
 
   // ---------- câmera ----------
+  // a imagem pode subir na tela (quando a gaveta de nós cobre a parte de baixo)
   matrizes() {
+    const r = this._matrizes();
+    if (!this.desloc) return r;
+    const T = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, this.desloc, 0, 1];
+    return { ...r, P: mul4(T, r.P), VP: mul4(T, r.VP) };
+  }
+  _matrizes() {
     const asp = this.W / this.H;
     if (this.modo === 'planta') {
       const c = this.cam2, hw = this.W / 2 * c.escala, hh = this.H / 2 * c.escala;

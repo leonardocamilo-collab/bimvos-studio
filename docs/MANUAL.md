@@ -1,6 +1,6 @@
 # MANUAL DE USO · BIMVOS STUDIO
 
-> Versão do manual: 0.6.4 · 30/11/2026 · acompanha o BIMVOS Studio 0.6.4 (protótipo)
+> Versão do manual: 0.7 · 30/11/2026 · acompanha o BIMVOS Studio 0.7.0 (protótipo)
 
 O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você desenha como num croqui, e cada traço já é informação: o tipo da parede, o material, a área, o volume, a porta com sua medida. Dessa informação saem a planta, os quantitativos e o arquivo IFC.
 
@@ -243,6 +243,35 @@ No Navegador, aba Pranchas, há quatro mestres: A4 vertical, A3, A2 e A1 horizon
   - selecione, escolha Escala e clique no ponto-base;
   - digite o fator (2, 0,5 ou 150%), ou clique num ponto de referência e digite o novo comprimento;
   - as posições e as formas crescem; portas e janelas acompanham a parede; espessuras e seções continuam as dos tipos.
+
+## 4b6. PARAMÉTRICO: SUPERFÍCIE NURBS E NÓS (O LADO GRASSHOPPER E RHINO)
+
+### Superfície NURBS
+- Ferramenta **NURBS** (seção Paramétrico): dois cantos opostos em planta (ou digite "12;6").
+- Em Informações:
+  - **forma**: onda, ondas cruzadas, sela (paraboloide hiperbólico) ou cúpula;
+  - **amplitude**, **ondas**, **altura da base** e **espessura**;
+  - **pontos da rede de controle** (4 a 10 em cada direção);
+  - medidas, rotação e material.
+- A superfície é uma B-spline de grau 3 que passa pelos cantos da rede. Serve de casca, cobertura livre ou pórtico, e de base para os nós.
+
+### Nós paramétricos
+Selecione uma **parede reta**, uma **superfície NURBS** ou um elemento paramétrico e chame **Nós**. Abre-se a gaveta do editor embaixo do desenho, e o resultado aparece vivo no 3D, logo acima.
+- **Paleta** (à esquerda):
+  - **Entrada:** Número (deslizador), Ponto, Parede, Superfície;
+  - **Lógica:** Série, Atrator, Onda (seno), Remapear;
+  - **Geometria:** Dividir parede, Dividir superfície;
+  - **Componente:** Brises, Painéis perfurados.
+- **Ligar:** arraste de uma saída (●, à direita do nó) até uma entrada (à esquerda). Clique numa entrada ligada para soltar o fio.
+- **Mover:** arraste o título do nó. Arraste o fundo para andar pela tela; Centralizar volta ao começo.
+- **Deslizador:** o modelo muda enquanto você arrasta, e soltar o deslizador vira um passo do Desfazer.
+- **Listas:** um número vale para todos os itens de uma lista, como no Grasshopper. Cada saída mostra um resumo em azul (68 quadros, 68 valores…).
+- **Exemplos prontos:**
+  - Brises com atrator: as lâminas giram mais perto de um ponto;
+  - Painéis perfurados em onda: a abertura de cada painel segue uma onda;
+  - Brises na superfície NURBS.
+- **Dividir parede:** o padrão é a **face externa**, escolhida sozinha pelo lado de fora da casa.
+- **Elemento paramétrico:** o editor gera um elemento na camada Fachada. Ele aparece nos quantitativos (número de peças) e no IFC: IfcShadingDevice para os brises e IfcPlate para os painéis (no 2x3, proxy). Se a parede de origem mudar, o paramétrico muda junto.
 
 ## 4c. VISTAS: MAPA DO PROJETO, CORTES, FACHADAS E COTAS
 

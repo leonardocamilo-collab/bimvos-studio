@@ -120,11 +120,13 @@ class App {
         : e.cls === 'beam' ? (this.modelo.material(this.modelo.tipoViga(e.type).material)?.color || '#c9c9c4')
         : e.cls === 'roof' || e.cls === 'stair' ? (this.modelo.material(e.material)?.color || '#c9c9c4')
         : e.cls === 'railing' || e.cls === 'skylight' ? '#8e949a'
+        : e.cls === 'nurbs' ? (this.modelo.material(e.material)?.color || '#d9d6cf')
+        : e.cls === 'param' ? (this.modelo.material(g.material)?.color || '#b98a5e')
         : e.cls === 'curtain' ? (this.modelo.material(this.modelo.tipoCortina(e.type).material)?.color || '#8e949a')
         : e.cls === 'terrain' ? (this.modelo.material('M-TER')?.color || '#a8b98a')
         : e.cls === 'zone' ? ((CATEGORIAS_AMBIENTE.find((c) => c[0] === e.cat) || CATEGORIAS_AMBIENTE[0])[2])
         : (this.modelo.material(this.modelo.tipoObjeto(e.type).material)?.color || '#e8e6e1');
-      itens.push({ id, geo: g, cor, nivel: e.level, dupla: e.cls === 'mesh' || (e.cls === 'mass' && !(Math.abs(e.h || 0) > 1e-4)) });
+      itens.push({ id, geo: g, cor, nivel: e.level, dupla: e.cls === 'mesh' || e.cls === 'nurbs' || e.cls === 'param' || (e.cls === 'mass' && !(Math.abs(e.h || 0) > 1e-4)) });
     }
     return itens;
   }
@@ -895,6 +897,7 @@ class UI {
     desenharNavegador(this);
     desenharBandeja(this);
     desenharAbas(this.app);
+    if (this.editorNos) { if (!m.el(this.editorNos.elId)) this.editorNos.fechar(); else if (!this.editorNos.ocupado()) this.editorNos.desenhar(); }
     this.inspetor();
     this.barra();
   }
