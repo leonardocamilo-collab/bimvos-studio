@@ -47,6 +47,10 @@ export function comandos(app, ui) {
     refazer: () => { const r = app.modelo.redo(); if (r) app.aviso('Refeito: ' + r); },
     selTudo: () => { app.selecao = new Set(app.modelo.elementos.filter((x) => x.cls !== 'opening' && app.modelo.visivel(x) && !app.modelo.travado(x)).map((x) => x.id)); app.selecionar(null, true); },
     apagar: () => app.apagarSelecao(),
+    selSemelhantes: () => { const ref = [...app.selecao].map((id) => app.modelo.el(id)).filter(Boolean); if (!ref.length) { app.aviso('Selecione um elemento para achar os semelhantes'); return; } const chave = (e) => `${e.cls}|${e.type || e.kind || ''}`, ks = new Set(ref.map(chave)); app.selecao = new Set(app.modelo.elementos.filter((e) => ks.has(chave(e)) && app.modelo.visivel(e) && !app.modelo.travado(e)).map((e) => e.id)); app.selecionar(null, true); app.aviso(`Semelhantes: ${app.selecao.size} elementos`); },
+    selInverter: () => { const ja = app.selecao; app.selecao = new Set(app.modelo.elementos.filter((e) => e.cls !== 'opening' && !ja.has(e.id) && app.modelo.visivel(e) && !app.modelo.travado(e)).map((e) => e.id)); app.selecionar(null, true); app.aviso(`Seleção invertida: ${app.selecao.size} elementos`); },
+    selJanela: () => { app.ferramentas.usar('selecionar'); app.ferramentas.lista.selecionar.metodo('caixa'); },
+    selPoligono: () => { app.ferramentas.usar('selecionar'); app.ferramentas.lista.selecionar.metodo('poligono'); },
     vista3d: () => { app.vistaSalva = null; app.modo('3d'); }, vistaPlanta: () => { app.vistaSalva = null; app.modo('planta'); },
     enquadrar: () => (app.renderer.modo === 'corte' ? app.renderer.enquadrarCorte(app.caixa()) : app.enquadrar()),
     campoVisao: () => app.painelCampoVisao(), conectarIA: () => abrirConectarIA(app), painelObra: () => abrirPainelObra(app),
@@ -77,6 +81,7 @@ export function executarComando(app, ui, id) {
   if (id.startsWith('edicao:')) return app.ferramentas.usar(id.slice(7));
   if (id.startsWith('marca:')) return alternar(app, ui, id.slice(6));
   if (id.startsWith('estilo:')) return app.estilo3d(id.slice(7));
+  if (id.startsWith('fundo:')) return app.fundo3d(id.slice(6));
   if (id.startsWith('at:')) return abrirGestorAtributos(ui, id.slice(3), { mvo: app.modelo.doc.project.repr?.mvo, sobre: app.modelo.doc.project.repr?.sobre, canetas: app.modelo.doc.project.repr?.canetas });
   if (id === 'alternarVista') return app.modo(app.renderer.modo === 'planta' ? '3d' : 'planta');
   if (id === 'abrir') return document.querySelector('#arquivo')?.click();
@@ -103,7 +108,7 @@ export function montarMenus(app, ui) {
   barra.innerHTML = MENUS.map((m) => `<div class="menu-wrap"><button class="menu-bt" data-menu="${m.id}">${esc(m.nome)}</button><div class="menu" id="menu-${m.id}">${m.itens.map(item).join('')}</div></div>`).join('');
   const fechar = () => barra.querySelectorAll('.menu').forEach((x) => x.classList.remove('aberto'));
   const marcar = (menu) => menu.querySelectorAll('[data-cmd^="marca:"]').forEach((b) => b.classList.toggle('marcado', marcado(app, b.dataset.cmd.slice(6))));
-  const marcarEstilo = (menu) => menu.querySelectorAll('[data-cmd^="estilo:"]').forEach((b) => b.classList.toggle('marcado', (app.renderer.estilo || 'cores') === b.dataset.cmd.slice(7)));
+  const marcarEstilo = (menu) => { menu.querySelectorAll('[data-cmd^="estilo:"]').forEach((b) => b.classList.toggle('marcado', (app.renderer.estilo || 'cores') === b.dataset.cmd.slice(7))); menu.querySelectorAll('[data-cmd^="fundo:"]').forEach((b) => { const f = app.renderer.fundo3d || 'branco', k = b.dataset.cmd.slice(6); b.classList.toggle('marcado', k === f || (k === 'cor' && f.startsWith('#'))); }); };
   let aberto = false;
   barra.querySelectorAll('.menu-bt').forEach((b) => {
     b.onclick = (e) => { e.stopPropagation(); const m = $('#menu-' + b.dataset.menu), ja = m.classList.contains('aberto'); fechar(); if (!ja) { marcar(m); marcarEstilo(m); m.classList.add('aberto'); aberto = true; } else aberto = false; };

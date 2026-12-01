@@ -1,7 +1,7 @@
 // Painéis de Informações dos elementos de Construção da 0.6, descritos por campos.
 // O mesmo descritor serve à ferramenta (opções de desenho) e ao elemento selecionado.
 
-import { CONTEUDOS_ROTULO } from '../anotacoes.js';
+import { CONTEUDOS_ROTULO, FONTES_ROTULO } from '../anotacoes.js';
 import { criarProposto, dialogoImportarTerreno, dialogoMemorial } from './sitio.js';
 import { envelopeZoneamento, indicesDoLote } from '../massa.js';
 import { fmt, parseNum } from '../math.js';
@@ -84,8 +84,13 @@ export function campos(m, cls, kind) {
   if (cls === 'skylight') return [['w', 'Largura (m)', 'num'], ['d', 'Comprimento (m)', 'num'], ['rot', 'Rotação (°)', 'num']];
   if (cls === 'anot') {
     const k = kind;
-    if (k === 'texto') return [['txt', 'Texto', 'txt', ''], ['tam', 'Altura (m)', 'num', '0,25 = 5 mm em 1:50'], ['rot', 'Rotação (°)', 'num']];
-    if (k === 'etiqueta') return [['conteudo', 'Conteúdo', 'sel', CONTEUDOS_ROTULO], ['txt', 'Texto livre (| quebra a linha; {tipo} {material} {area} {espessura})', 'txt', 'Texto'], ['ponta', 'Ponta', 'sel', [['', 'Automática'], ['seta', 'Seta'], ['ponto', 'Ponto'], ['traco', 'Traço'], ['x', 'Xis'], ['nada', 'Nenhuma']]], ['moldura', 'Moldura', 'sel', [['', 'Sem'], ['1', 'Com moldura']]], ['tam', 'Altura do texto (m)', 'num']];
+    const TXT = [['fonte', 'Fonte', 'sel', FONTES_ROTULO], ['negrito', 'Negrito', 'sel', [['', 'Não'], ['1', 'Sim']]], ['italico', 'Itálico', 'sel', [['', 'Não'], ['1', 'Sim']]], ['cor', 'Cor do texto', 'cor', '#1d1d1f'], ['mascara', 'Máscara (fundo branco)', 'sel', [['', 'Sem'], ['1', 'Com máscara']]]];
+    if (k === 'texto') return [['txt', 'Texto', 'txt', ''], ['tam', 'Altura (m)', 'num', '0,25 = 5 mm em 1:50'], ['rot', 'Rotação (°)', 'num'], ...TXT];
+    if (k === 'etiqueta') return [['conteudo', 'Conteúdo', 'sel', CONTEUDOS_ROTULO], ['txt', 'Texto livre (| quebra a linha; {tipo} {material} {area} {espessura})', 'txt', 'Texto'],
+      ['tam', 'Altura do texto (m)', 'num', '0,20 = 4 mm em 1:50'], ['entrelinha', 'Entrelinha (× altura)', 'num', '1,45'], ...TXT,
+      ['linha', 'Linha de chamada', 'sel', [['', 'Reta (com quebras)'], ['curva', 'Curva'], ['sem', 'Sem linha']]], ['ombro', 'Ombro sob o texto', 'sel', [['', 'Com ombro'], ['0', 'Sem ombro']]],
+      ['ponta', 'Ponta', 'sel', [['', 'Automática'], ['seta', 'Seta'], ['ponto', 'Ponto'], ['traco', 'Traço'], ['x', 'Xis'], ['nada', 'Nenhuma']]], ['tamPonta', 'Tamanho da ponta (×)', 'num', '1'],
+      ['corLinha', 'Cor da linha', 'cor', '#1d1d1f'], ['espLinha', 'Espessura da linha (mm)', 'num', '0,18'], ['moldura', 'Moldura', 'sel', [['', 'Sem'], ['1', 'Com moldura']]]];
     if (k === 'nivel') return [['z', 'Cota (m)', 'numVazio', 'automática (topo da laje)'], ['tam', 'Altura do texto (m)', 'num']];
     return [['tam', 'Altura do texto (m)', 'num']];
   }
@@ -96,6 +101,7 @@ export function htmlCampos(lista, obj, pre) {
   return lista.map(([k, rot, tipo, x]) => {
     const id = `${pre}${k}`;
     if (tipo === 'txt') return `<label class="campo"><span>${rot}</span><input id="${id}" value="${esc(obj[k] ?? '')}" placeholder="${esc(x || '')}"></label>`;
+    if (tipo === 'cor') return `<label class="campo"><span>${rot}</span><span class="campo-cor"><input type="color" id="${id}" value="${esc(obj[k] || x || '#1d1d1f')}"><button type="button" class="btn-mini" data-limpa="${id}" title="Voltar ao padrão">padrão</button></span></label>`;
     if (tipo === 'sel') return `<label class="campo"><span>${rot}</span><select id="${id}">${x.map(([v, n]) => `<option value="${esc(v)}"${String(obj[k]) === String(v) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
     const v = obj[k] == null ? '' : fmt(obj[k], k === 'riser' || k === 'tread' ? 3 : 2);
     return `<label class="campo"><span>${rot}</span><input id="${id}" value="${esc(v)}" placeholder="${esc(x || '')}"></label>`;
@@ -106,6 +112,7 @@ export function lerCampo(box, pre, [k, , tipo]) {
   if (!x) return undefined;
   if (tipo === 'sel') return k === 'vira' ? parseInt(x.value, 10) : x.value;
   if (tipo === 'txt') return x.value;
+  if (tipo === 'cor') return x.dataset.limpo ? '' : x.value;
   const t = x.value.trim();
   if (t === '') return tipo === 'numVazio' ? null : undefined;
   const n = parseNum(t);
@@ -203,7 +210,8 @@ export function ligar06(app, box, sel, f) {
     for (const k of ['level', 'layer']) { const x = box.querySelector('#e6_' + k); if (x) x.onchange = () => m.operar(k === 'level' ? 'Nível' : 'Camada', (d) => { d.elements[id][k] = x.value; }); }
     for (const c of campos(m, e.cls, e.kind)) {
       const x = box.querySelector(`#e6_${c[0]}`);
-      if (x) x.onchange = () => { const v = lerCampo(box, 'e6_', c); if (v !== undefined) m.operar(c[1].replace(/ \(.*\)/, ''), (d) => { d.elements[id][c[0]] = c[0] === 'tam' ? Math.max(0.05, v ?? 0.25) : c[0] === 'rot' ? (v ?? 0) : (c[0] === 'nu' || c[0] === 'nv') ? Math.max(4, Math.min(10, Math.round(v))) : v; }); };
+      if (x) x.onchange = () => { const v = lerCampo(box, 'e6_', c); if (v !== undefined) m.operar(c[1].replace(/ \(.*\)/, ''), (d) => { const el = d.elements[id], k = c[0]; if (v === '' || v === null && (k === 'tamPonta' || k === 'entrelinha' || k === 'espLinha')) { delete el[k]; return; } el[k] = k === 'tam' ? Math.max(0.05, v ?? 0.25) : k === 'rot' ? (v ?? 0) : (k === 'nu' || k === 'nv') ? Math.max(4, Math.min(10, Math.round(v))) : k === 'tamPonta' ? Math.max(0.2, Math.min(5, v)) : k === 'entrelinha' ? Math.max(0.8, Math.min(4, v)) : k === 'espLinha' ? Math.max(0.05, Math.min(2, v)) : v; }); };
+      const lb = box.querySelector(`[data-limpa="e6_${c[0]}"]`); if (lb && x) lb.onclick = () => { x.dataset.limpo = '1'; x.onchange(); };
     }
     box.querySelectorAll('[data-tz]').forEach((x) => (x.onchange = () => { const v = parseNum(x.value); if (!isNaN(v)) m.operar('Cota do canto', (d) => { d.elements[id].pts[+x.dataset.tz][2] = v; }); }));
     box.querySelectorAll('[data-tp]').forEach((x) => (x.onchange = () => { const v = parseNum(x.value); if (!isNaN(v)) m.operar('Cota do ponto', (d) => { d.elements[id].pontos[+x.dataset.tp][2] = v; }); }));

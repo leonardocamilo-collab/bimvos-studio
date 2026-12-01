@@ -279,7 +279,9 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc, repr = null) {
   for (const e of modelo.elementos) {
     if (e.cls !== 'anot' || e.level !== nivel.id || e.vista || !modelo.visivel(e) || !op.anotacoes) continue;
     const da = desenhoAnotacao(modelo, geos, e);
+    if (da.corLinha || da.espLinha) { c.push('q'); if (da.corLinha) c.push(`${rgb(da.corLinha)} RG`); if (da.espLinha) lw(da.espLinha); }
     for (const [p, q] of da.segs) linha(p, q);
+    if (da.corLinha || da.espLinha) c.push('Q');
     anots.push(da);
   }
   // marcas dos detalhes desta planta (bolha com número e prancha)
@@ -312,7 +314,11 @@ function desenharPlanta(c, modelo, geos, nivel, ox, oy, esc, repr = null) {
   for (const da of anots) for (const t of da.textos) {
     const tam = Math.max(1.6, Math.min(6, t.tam * k)), co = Math.cos(t.ang), si = Math.sin(t.ang), w = t.alinha === 'centro' ? String(t.txt).length * tam * 0.27 : t.alinha === 'direita' ? String(t.txt).length * tam * 0.54 : 0;
     const px = ox + (t.p[0] - cx) * k - co * w + si * tam * 0.35, py = oy + (t.p[1] - cy) * k - si * w - co * tam * 0.35;
-    c.push(`0 g BT /F1 ${n2(tam * PT)} Tf ${n2(co)} ${n2(si)} ${n2(-si)} ${n2(co)} ${mm(px)} ${mm(py)} Tm ${pdfTexto(t.txt)} Tj ET`);
+    const s = t.estilo, fn = s?.negrito ? 'F2' : 'F1', cor = s?.cor ? `${rgb(s.cor)} rg` : '0 g';
+    if (s?.mascara) { const L = String(t.txt).length * tam * 0.55; c.push(`q 1 g ${n2(co)} ${n2(si)} ${n2(-si)} ${n2(co)} ${mm(px)} ${mm(py)} cm ${mm(-0.4)} ${mm(-tam * 0.25)} ${mm(L + 0.8)} ${mm(tam * 1.15)} re f Q`); }
+    // itálico: inclinação de 12° na matriz do texto (o Helvetica do PDF não tem a variante oblíqua embutida aqui)
+    const k2 = s?.italico ? 0.21 : 0;
+    c.push(`${cor} BT /${fn} ${n2(tam * PT)} Tf ${n2(co)} ${n2(si)} ${n2(-si + co * k2)} ${n2(co + si * k2)} ${mm(px)} ${mm(py)} Tm ${pdfTexto(t.txt)} Tj ET 0 g`);
   }
   c.push('0 g 0 G');
   return { w: (mx[0] - mn[0]) * k, h: (mx[1] - mn[1]) * k };

@@ -977,3 +977,7 @@ text.ed-cota { stroke: none; }
 .po-campos input, .po-campos select { width: 100%; min-width: 0; box-sizing: border-box; }
 .painel-obra.com-boletim, .painel-obra.com-boletim.com-modelo { width: calc(100vw - 40px); }
 .po-gantt td:first-child { white-space: nowrap; }
+/* 0.18: campo de cor (rótulos) */
+.campo-cor { display: flex; gap: 6px; align-items: center; }
+.campo-cor input[type=color] { width: 38px; height: 24px; padding: 0; border: 1px solid #d2d2d7; border-radius: 6px; background: #fff; }
+.campo-cor .btn-mini { font-size: 11px; padding: 2px 8px; border: 1px solid #d2d2d7; border-radius: 6px; background: #fff; cursor: pointer; }

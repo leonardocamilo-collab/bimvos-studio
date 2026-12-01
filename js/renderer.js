@@ -12,7 +12,7 @@ void main(){ vNor = aNor; vPos = aPos; gl_Position = uVP * vec4(aPos, 1.0); gl_P
 const FS = `#version 300 es
 precision highp float;
 in vec3 vNor; in vec3 vPos;
-uniform vec4 uCor; uniform vec4 uPlano; uniform float uCortando; uniform vec3 uPoche; uniform float uSel; uniform vec3 uSelCor; uniform vec3 uOlho; uniform float uDupla; uniform float uEstilo; uniform float uNevoa;
+uniform vec4 uCor; uniform vec4 uPlano; uniform float uCortando; uniform vec3 uPoche; uniform float uSel; uniform vec3 uSelCor; uniform vec3 uOlho; uniform float uDupla; uniform float uEstilo; uniform float uNevoa; uniform vec3 uNevoaCor;
 uniform float uSol; uniform vec3 uSolDir; uniform mat4 uLuzVP; uniform highp sampler2DShadow uSombra; uniform float uTexel;
 out vec4 cor;
 // 1 = iluminado, 0 = na sombra (PCF 3 × 3 com comparação em hardware)
@@ -45,7 +45,7 @@ void main(){
   else if (uEstilo > 0.5) { base = vec3(0.975, 0.972, 0.965); luz = luz * 0.62 + 0.4; } // maquete branca (papel-pluma)
   vec3 c = base * luz;
   // névoa leve da distância (profundidade aérea), só no 3D
-  if (uNevoa > 0.0) { float f = clamp((length(vPos - uOlho) - uNevoa) / (uNevoa * 5.0), 0.0, 0.35); c = mix(c, vec3(0.90, 0.92, 0.95), f); }
+  if (uNevoa > 0.0) { float f = clamp((length(vPos - uOlho) - uNevoa) / (uNevoa * 5.0), 0.0, 0.35); c = mix(c, uNevoaCor, f); }
   c = mix(c, uSelCor, uSel * 0.35);
   cor = vec4(c, uCor.a);
 }`;
@@ -124,6 +124,7 @@ void main(){}`);
     // corte/fachada: o (ponto da linha), n (para onde se olha), centro [s, z] na tela, escala (m/px), cortar
     this.cam3 = { o: [0, 0], n: [0, 1], centro: [0, 1.5], escala: 0.02, cortar: true };
     this.fixas3d = []; // linhas de nível no corte
+    this.fixasPlanta = []; // linhas com cor própria na planta (rótulos com a cor da linha de chamada)
     this.nivelZ = 0;
     this.poche = [0.17, 0.17, 0.18];
     this.pickFbo = null;
@@ -424,8 +425,11 @@ void main(){}`);
     const estilo = { branco: 1, linhas: 2 }[this.estilo] || 0;
     if (P.u.uEstilo) gl.uniform1f(P.u.uEstilo, this.modo === '3d' ? estilo : 0);
     if (P.u.uNevoa) gl.uniform1f(P.u.uNevoa, this.modo === '3d' && !this.cam.orto ? Math.max(25, this.cam.dist * 1.6) : 0);
+    if (P.u.uNevoaCor) { const f3 = this.fundo3d || 'branco', hx = f3.startsWith('#') ? hexRGB(f3) : null; gl.uniform3fv(P.u.uNevoaCor, hx || { ceu: [0.9, 0.92, 0.95], cinza: [0.87, 0.87, 0.86], escuro: [0.18, 0.18, 0.2] }[f3] || [0.985, 0.985, 0.985]); }
     // fundo da vista: céu suave no 3D (como o ArchiCAD), papel na planta e no corte
-    const fundo = this.modo === '3d' ? (estilo === 2 ? 'linear-gradient(180deg,#f7f7f5 0%,#ffffff 100%)' : 'linear-gradient(180deg,#bccbdb 0%,#dbe3ea 42%,#ecefef 62%,#e7e6e1 100%)') : '#fbfbf9';
+    // fundo da vista (Vista → Fundo): branco por padrão; céu suave, cinza, escuro ou uma cor do usuário
+    const F = { branco: '#ffffff', ceu: 'linear-gradient(180deg,#c9d5e2 0%,#e3e9ee 45%,#f1f1ee 70%,#ebeae6 100%)', cinza: 'linear-gradient(180deg,#e9e9e6 0%,#d9d9d5 100%)', escuro: 'linear-gradient(180deg,#3a3c40 0%,#232427 100%)' };
+    const fundo = this.modo === '3d' ? (F[this.fundo3d] || (this.fundo3d && this.fundo3d.startsWith('#') ? this.fundo3d : F.branco)) : '#ffffff';
     if (this._fundo !== fundo) { this._fundo = fundo; this.canvas.style.background = fundo; }
     gl.uniform1f(P.u.uSol, usarSol ? 1 : 0);
     // a sombra fica sempre na unidade 1 (nada ligado quando o sol está desligado)
@@ -592,7 +596,7 @@ void main(){}`);
   _temporarios(VP) {
     const gl = this.gl;
     const L = this.progL;
-    const t = { linhas: [...this.temp.linhas, ...this.destaque, ...(this.modo === 'corte' ? this.fixas3d : [])] };
+    const t = { linhas: [...(this.modo === 'planta' ? this.fixasPlanta : []), ...this.temp.linhas, ...this.destaque, ...(this.modo === 'corte' ? this.fixas3d : [])] };
     if (!t.linhas.length) return;
     gl.disable(gl.DEPTH_TEST);
     gl.uniformMatrix4fv(L.u.uVP, false, VP);

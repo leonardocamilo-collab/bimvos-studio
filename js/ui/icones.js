@@ -77,6 +77,8 @@ export const ICONES = {
   m_ret: '<rect x="4.5" y="6.5" width="15" height="11" rx="1"/><circle class="f" cx="4.5" cy="6.5" r="1.4"/><circle class="f" cx="19.5" cy="17.5" r="1.4"/>',
   m_poli: '<path d="M4.5 18.5 6 6l8 3.5 5.5-3-1 12z"/>',
   m_vara: '<path d="M4 20 14.5 9.5"/><path d="M14.5 9.5l2-2"/><path d="M18 3v3.5M16.2 4.8h3.6M20 10v2.4M18.8 11.2h2.4M10.5 3.5V6M9.3 4.7h2.4"/>',
+  m_cadeia: '<path d="M4 18 9 8l6 6 5-9"/><circle class="f" cx="4" cy="18" r="1.3"/><circle class="f" cx="9" cy="8" r="1.3"/><circle class="f" cx="15" cy="14" r="1.3"/><circle class="f" cx="20" cy="5" r="1.3"/>',
+  m_retgir: '<path d="M4 14 13 5l7 7-9 9z"/><circle class="f" cx="4" cy="14" r="1.3"/><circle class="f" cx="13" cy="5" r="1.3"/>',
   m_reta: '<path d="M5 19 19 5"/><circle class="f" cx="5" cy="19" r="1.4"/><circle class="f" cx="19" cy="5" r="1.4"/>',
   m_arco: '<path d="M4 17a9 9 0 0 1 16 0"/><circle class="f" cx="4" cy="17" r="1.4"/><circle class="f" cx="20" cy="17" r="1.4"/>',
   m_circ: '<circle cx="12" cy="12" r="7.5"/><circle class="f" cx="12" cy="12" r="1.2"/>',

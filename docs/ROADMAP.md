@@ -63,7 +63,12 @@ Pendências anotadas na 0.10 (01/12/2026), com o que a pesquisa trouxe para cada
 - Reaproveitar o obra5d_calc.js do plugin (o mesmo cálculo) e ligar aos quantitativos do Studio; o 3D do painel é o próprio renderizador do Studio.
 - A IA (MCP) ganha comandos de orçamento e cronograma.
 
-## 13. DEPOIS DA 0.17
+## 13. FEITO NA 0.18
+- Empurrar/Puxar até um ponto do modelo; seleção por janela, cruzada e polígono (com cotas e rótulos); semelhantes e inverter; métodos da parede, laje e viga; rótulos com fonte, cor, linha curva, ombro, ponta e máscara; fundo do 3D configurável.
+
+## 14. DEPOIS DA 0.18
+- Biblioteca BIMVOS (objetos paramétricos com serviços de orçamento, e a loja online), pela proposta GDL × 3D Warehouse: próxima versão.
+- Cor das linhas de chamada também no corte; seleção por área no corte.
 - 4D: paredes subindo pela altura durante a simulação (como o plugin) e esquadrias medidas por peça no modelo; planilha .xlsx (hoje CSV).
 - Preços de referência por estado e mês (SINAPI) para o orçamento detalhado, como opção ao CUB.
 - Biblioteca BIMVOS (objetos paramétricos com serviços de orçamento, e a loja online): ver a proposta na conversa de 01/12.

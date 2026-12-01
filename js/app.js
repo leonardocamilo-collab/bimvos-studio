@@ -35,7 +35,9 @@ import { montarNavegador, desenharNavegador } from './ui/navegador.js';
 import { montarBandeja, desenharBandeja } from './ui/bandeja.js';
 import { OPCOES06, FERR06, painelFerramenta06, painelElemento06, ligar06 } from './ui/paineis06.js';
 import { desenharInfobox } from './ui/infobox.js';
-import { desenhoAnotacao } from './anotacoes.js';
+import { desenhoAnotacao, FAMILIA_FONTE } from './anotacoes.js';
+// estilo CSS do texto das anotações (fonte, negrito, itálico, cor e máscara)
+const cssTexto = (s) => !s ? '' : `${s.fonte ? `font-family:${FAMILIA_FONTE[s.fonte]};` : ''}${s.negrito ? 'font-weight:700;' : ''}${s.italico ? 'font-style:italic;' : ''}${s.cor ? `color:${s.cor};` : ''}${s.mascara ? 'background:#fff;padding:0 .15em;text-shadow:none;' : ''}`;
 import { simboloCamera } from './ferramentasDocumentacao.js';
 import { simboloInterna, segmentosGuia } from './ferramentasAuxiliares.js';
 import { marcasDaVista, marcaNoPonto } from './marcasDetalhe.js';
@@ -107,7 +109,7 @@ class App {
     try { Object.assign(this.ajudas, JSON.parse(localStorage.getItem('bimvos-studio:ajudas')) || {}); } catch { /* padrão */ }
     this.opcoesViga = { type: 'VIG-14x30', offset: 0 };
     this.opcoesAmbiente = { cat: 'social', nome: '' };
-    try { this.renderer.estilo = localStorage.getItem('bimvos-studio:estilo3d') || 'cores'; } catch { this.renderer.estilo = 'cores'; }
+    try { this.renderer.estilo = localStorage.getItem('bimvos-studio:estilo3d') || 'cores'; this.renderer.fundo3d = localStorage.getItem('bimvos-studio:fundo3d') || 'branco'; } catch { this.renderer.estilo = 'cores'; this.renderer.fundo3d = 'branco'; }
     this.ui = new UI(this);
     this.ferramentas = new Ferramentas(this);
     this.modelo.ouvir(() => this.modeloMudou());
@@ -242,6 +244,7 @@ class App {
         if (igual && this.ajudas.ocultarSemelhantes) it.oculto = true;
       } else it.esmaecido = false;
     }
+    const coloridas = []; // linhas de chamada com cor própria
     if (planta) {
       // símbolos de corte (em todos os níveis) e cotas do nível
       const vistos = new Set();
@@ -253,7 +256,7 @@ class App {
         if (e.cls === 'grid' && op.eixos) segs.push(...desenhoGrelha(e).segs);
         if (e.cls === 'lote' && e.level === this.nivelAtualId && this.geos.get(e.id)) segs.push(...tracejar(this.geos.get(e.id).plan, 1.2, 0.25, 0.15));
         if (e.cls === 'dim' && e.level === this.nivelAtualId && op.cotas) { const [pa, pb] = resolverCota(this.modelo, e), dc = desenhoCota(pa, pb, e.off); if (dc) segs.push(...dc.segs); }
-        if (e.cls === 'anot' && e.level === this.nivelAtualId && !e.vista && op.anotacoes) segs.push(...desenhoAnotacao(this.modelo, this.geos, e).segs);
+        if (e.cls === 'anot' && e.level === this.nivelAtualId && !e.vista && op.anotacoes) { const da = desenhoAnotacao(this.modelo, this.geos, e); if (da.corLinha) coloridas.push({ segs: da.segs, cor: [...hexRgb(da.corLinha), 1] }); else segs.push(...da.segs); }
       }
       // tramas do corte e linhas das camadas (opções de vista do modelo), a 1:50 na tela
       if (op.poche === 'trama' || op.camadas || this.modelo.elementos.some((x) => x.repr?.tramaCorte)) {
@@ -282,6 +285,7 @@ class App {
       if (st?.oculto) it.oculto = true;
     }
     this.renderer.definirPlanta(segs, nv.elevation + pc + 0.01);
+    { const zc = nv.elevation + pc + 0.012; this.renderer.fixasPlanta = coloridas.map((g) => ({ segs: g.segs.map(([p, q]) => [[p[0], p[1], zc], [q[0], q[1], zc]]), cor: g.cor })); }
     // no corte: linhas de nível
     if (this.renderer.modo === 'corte') this.linhasNivelCorte();
     this.marcarSelecao?.();
@@ -470,6 +474,12 @@ class App {
     this.renderer.estilo = k; try { localStorage.setItem('bimvos-studio:estilo3d', k); } catch { /* sem armazenamento */ }
     if (this.renderer.modo !== '3d') this.modo('3d');
     this.renderer.precisa = true; this.aviso({ cores: 'Estilo do 3D: sombreado com as cores dos materiais', branco: 'Estilo do 3D: maquete branca', linhas: 'Estilo do 3D: linhas ocultas (desenho)' }[k] || k);
+  }
+  fundo3d(k) {
+    const gravar = (v) => { this.renderer.fundo3d = v; try { localStorage.setItem('bimvos-studio:fundo3d', v); } catch { /* */ } this.renderer.precisa = true; this.pedirDesenho(); };
+    if (k === 'cor') { const inp = document.createElement('input'); inp.type = 'color'; inp.value = (this.renderer.fundo3d || '').startsWith('#') ? this.renderer.fundo3d : '#f2f2ef'; inp.oninput = () => gravar(inp.value); inp.onchange = () => { gravar(inp.value); this.aviso(`Fundo do 3D: ${inp.value}`); }; inp.click(); return; }
+    gravar(k); if (this.renderer.modo !== '3d') this.modo('3d');
+    this.aviso({ branco: 'Fundo do 3D: branco', ceu: 'Fundo do 3D: céu suave', cinza: 'Fundo do 3D: cinza claro', escuro: 'Fundo do 3D: escuro' }[k] || 'Fundo do 3D');
   }
   // campo de visão em graus (vertical, como o SketchUp) ou distância focal em mm (sensor 35 mm, 24 mm de altura)
   definirCampoVisao(graus, silencioso = false) {
@@ -700,7 +710,7 @@ class App {
             const t = this.renderer.naTela([tx.p[0], tx.p[1], z]);
             if (!t) continue;
             const px = Math.max(7, Math.min(48, tx.tam / esc2));
-            h.push(`<div class="rot-anot${sel ? ' sel' : ''}${tx.alinha === 'esquerda' ? ' esq' : ''}" style="left:${t[0]}px;top:${t[1]}px;font-size:${px.toFixed(1)}px;transform:${tx.alinha === 'esquerda' ? 'translate(0,-100%)' : tx.alinha === 'direita' ? 'translate(-100%,-100%)' : 'translate(-50%,-100%)'} rotate(${(-tx.ang * 180 / Math.PI).toFixed(2)}deg)">${esc(tx.txt)}</div>`);
+            h.push(`<div class="rot-anot${sel ? ' sel' : ''}${tx.alinha === 'esquerda' ? ' esq' : ''}" style="left:${t[0]}px;top:${t[1]}px;font-size:${px.toFixed(1)}px;transform:${tx.alinha === 'esquerda' ? 'translate(0,-100%)' : tx.alinha === 'direita' ? 'translate(-100%,-100%)' : 'translate(-50%,-100%)'} rotate(${(-tx.ang * 180 / Math.PI).toFixed(2)}deg);${sel ? '' : cssTexto(tx.estilo)}">${esc(tx.txt)}</div>`);
           }
         }
       }
@@ -714,7 +724,7 @@ class App {
         for (const tx of desenhoAnotacao(m, this.geos, e).textos) {
           const t = this.renderer.naTela(this.corteP3(tx.p)), t2 = this.renderer.naTela(this.corteP3([tx.p[0], tx.p[1] + tx.tam])); if (!t) continue;
           const px = Math.max(7, Math.min(48, t2 ? Math.abs(t2[1] - t[1]) : 11));
-          h.push(`<div class="rot-anot${sel ? ' sel' : ''}${tx.alinha === 'esquerda' ? ' esq' : ''}" style="left:${t[0]}px;top:${t[1]}px;font-size:${px.toFixed(1)}px;transform:${tx.alinha === 'esquerda' ? 'translate(0,-100%)' : tx.alinha === 'direita' ? 'translate(-100%,-100%)' : 'translate(-50%,-100%)'} rotate(${(-tx.ang * 180 / Math.PI).toFixed(2)}deg)">${esc(tx.txt)}</div>`);
+          h.push(`<div class="rot-anot${sel ? ' sel' : ''}${tx.alinha === 'esquerda' ? ' esq' : ''}" style="left:${t[0]}px;top:${t[1]}px;font-size:${px.toFixed(1)}px;transform:${tx.alinha === 'esquerda' ? 'translate(0,-100%)' : tx.alinha === 'direita' ? 'translate(-100%,-100%)' : 'translate(-50%,-100%)'} rotate(${(-tx.ang * 180 / Math.PI).toFixed(2)}deg);${sel ? '' : cssTexto(tx.estilo)}">${esc(tx.txt)}</div>`);
         }
       }
       const col = document.querySelector('#coluna'), lim = col && getComputedStyle(col).display !== 'none' ? col.getBoundingClientRect().left - 135 : Infinity;
@@ -926,6 +936,7 @@ class App {
     cv.addEventListener('pointercancel', fim);
     cv.addEventListener('dblclick', (ev) => {
       const f = this.ferramentas.atual;
+      if (this.ferramentas.nomeAtual === 'selecionar' && f.laco) { f.laco.pop(); f.fecharLaco(); return; } // fecha o polígono de seleção
       // duplo clique num grupo (com a Seta) entra nele para editar, como no SketchUp
       if (this.ferramentas.nomeAtual === 'selecionar') {
         const r = cv.getBoundingClientRect(), id = this.renderer.escolher(ev.clientX - r.left, ev.clientY - r.top), g = id && this.modelo.el(id)?.grupo;
@@ -1527,7 +1538,7 @@ class UI {
       };
     });
   }
-  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.17<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
+  rodapeLicenca() { const el = document.querySelector('.ini-rodape'); const est = estadoLicenca(lerLicenca()); if (el) el.innerHTML = `BIMVOS Studio 0.18<br>${esc(est.ativa ? est.rotulo : 'Licença educacional (protótipo)')}`; }
 
   // editor de atalhos: qualquer comando, gravar a tecla pressionando-a; exportar e importar
   dialogoAtalhos(filtro = '') {
@@ -1750,7 +1761,7 @@ class UI {
       h += '<div class="linha-acoes"><button class="botao perigo" data-acao="apagar">Apagar</button></div>';
     } else if (f === 'parede') {
       const o = app.opcoesParede;
-      h = `<h2>Parede</h2><p class="sub">${app.ferramentas.lista.parede.arco ? 'Modo arco (A para reta)' : 'Modo reta (A para arco)'}</p>` +
+      h = `<h2>Parede</h2><p class="sub">Método: ${({ simples: 'simples', cadeia: 'cadeia', ret: 'retângulo', retGir: 'retângulo girado', arco: 'arco' })[app.ferramentas.lista.parede.modoGeo] || 'cadeia'} · troque na barra de cima (A alterna o arco)</p>` +
         campoSel('Tipo', 'op_tipo', m.doc.wallTypes.map((t) => [t.id, `${t.name}`]), o.type) +
         campo('Altura', 'op_alt', o.height == null ? '' : fmt(o.height), 'até o nível de cima');
     } else if (f === 'laje') {

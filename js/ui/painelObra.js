@@ -198,7 +198,8 @@ export function abrirPainelObra(app, aba = 'painel') {
       if (!lista.length) return `${cabPlano()}<div class="po-vazio">O modelo ainda não tem elementos com serviço.</div>`;
       const prazo = Math.max(...lista.map((t) => t.fim), ...Object.values(base).map((v) => v[1])), pxDia = Math.max(4, Math.min(24, (raiz.classList.contains('com-modelo') && !raiz.classList.contains('largo') ? 240 : 360) / prazo)), larg = prazo * pxDia + 20, critico = S.critico !== false;
       let cab = '', grade = '';
-      for (let d = 0; d <= prazo; d += 7) { cab += `<text class="po-eixo" x="${d * pxDia + 2}" y="14">${fmtData(data(d))}</text>`; grade += `<line x1="${d * pxDia}" x2="${d * pxDia}" y1="0" y2="100%" class="po-grade"/>`; }
+      const passoRot = Math.max(1, Math.ceil(46 / (7 * pxDia))); // a data cabe em ~46 px: com dias estreitos, uma a cada 2, 3… semanas
+      for (let d = 0, w = 0; d <= prazo; d += 7, w++) { if (w % passoRot === 0) cab += `<text class="po-eixo" x="${d * pxDia + 2}" y="14">${fmtData(data(d))}</text>`; grade += `<line x1="${d * pxDia}" x2="${d * pxDia}" y1="0" y2="100%" class="po-grade"/>`; }
       let h = `<table class="po-gantt"><thead><tr><th>Etapa</th><th>Pavimento</th><th class="num">Dias</th><th>Início</th><th>Fim</th><th class="num">Folga</th><th class="num">Custo</th><th style="padding:0"><svg width="${larg}" height="22">${cab}</svg></th></tr></thead><tbody>`;
       lista.forEach((t) => {
         const b0 = base[t.chave], atraso = b0 ? t.fim - b0[1] : 0, selT = E.itens.some((it) => SEL().has(it.id) && it.et + '|' + it.pav === t.chave);

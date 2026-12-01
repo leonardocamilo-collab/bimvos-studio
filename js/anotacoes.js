@@ -86,6 +86,20 @@ export function pontoDoElemento(modelo, geos, el) {
   return null;
 }
 
+// estilo do texto de rótulos e textos: fonte, negrito, itálico, cor e máscara (fundo branco atrás do texto)
+export const FONTES_ROTULO = [['', 'Padrão (sem serifa)'], ['poppins', 'Poppins'], ['barlow', 'Barlow'], ['serif', 'Com serifa'], ['mono', 'Monoespaçada'], ['arch', 'Técnica (estreita)']];
+export const FAMILIA_FONTE = { '': 'inherit', poppins: "'Poppins', system-ui, sans-serif", barlow: "'Barlow', 'Barlow Condensed', system-ui, sans-serif", serif: "Georgia, 'Times New Roman', serif", mono: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace", arch: "'Arial Narrow', 'Roboto Condensed', sans-serif-condensed, sans-serif" };
+export function estiloTexto(e) {
+  if (!e.fonte && !e.negrito && !e.italico && !e.cor && !e.mascara) return null;
+  return { fonte: e.fonte || '', negrito: !!e.negrito && e.negrito !== '0', italico: !!e.italico && e.italico !== '0', cor: e.cor || null, mascara: !!e.mascara && e.mascara !== '0' };
+}
+// linha de chamada curva: subdivisão de Chaikin pelos pontos (com só dois pontos, um cotovelo suave)
+export function curvaChamada(P) {
+  let C = P.length === 2 ? [P[0], [P[0][0] + (P[1][0] - P[0][0]) * 0.15, P[1][1]], P[1]] : P.slice();
+  for (let k = 0; k < 4; k++) { const N = [C[0]]; for (let i = 0; i + 1 < C.length; i++) { const p = C[i], q = C[i + 1]; N.push([p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25], [p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]); } N.push(C[C.length - 1]); C = N; }
+  return C;
+}
+
 export function desenhoAnotacao(modelo, geos, e) {
   const segs = [], textos = [];
   const T = (p, txt, ang = 0, tam = 0.25, alinha = 'centro') => textos.push({ p, txt, ang, tam, alinha });
@@ -99,18 +113,21 @@ export function desenhoAnotacao(modelo, geos, e) {
     T([p[0] + r + 0.45, p[1] + 0.17], sinal(z), 0, e.tam || 0.22);
     return { segs, textos, z };
   }
-  if (e.kind === 'texto' && e.p) { T(e.p, e.txt || 'Texto', (e.rot || 0) * Math.PI / 180, e.tam || 0.25, 'esquerda'); return { segs, textos }; }
+  if (e.kind === 'texto' && e.p) { T(e.p, e.txt || 'Texto', (e.rot || 0) * Math.PI / 180, e.tam || 0.25, 'esquerda'); textos[0].estilo = estiloTexto(e); return { segs, textos }; }
   if (e.kind === 'etiqueta') {
     // rótulo (ArchiCAD): linha de chamada com quebras, ponta (seta, ponto, traço ou nada), texto de uma ou mais linhas,
     // que lê o elemento pelo modelo de conteúdo (tipo, composição da parede, material, área…) e se atualiza sozinho
     const el = e.ref ? modelo.el(e.ref) : null, a = (el && !e.vista && pontoDoElemento(modelo, geos, el)) || e.p, /* no corte, a ponta fica onde se clicou */ q = e.q || v2.add(a, [1.2, 0.8]);
-    const linhas = linhasRotulo(modelo, geos, el, e), tm = e.tam || 0.2, lh = tm * 1.45;
-    const L = Math.max(0.6, ...linhas.map((t) => t.length * tm * 0.55)), dir = q[0] >= a[0] ? 1 : -1;
-    const cam = [a, ...(e.pts || []), q];
-    for (let i = 0; i + 1 < cam.length; i++) segs.push([cam[i], cam[i + 1]]);
-    segs.push([q, [q[0] + dir * L, q[1]]]); // ombro: o texto fica em cima dele
+    const linhas = linhasRotulo(modelo, geos, el, e), tm = e.tam || 0.2, lh = tm * (e.entrelinha || 1.45);
+    const L = Math.max(0.6, ...linhas.map((t) => t.length * tm * (e.negrito ? 0.6 : 0.55))), dir = q[0] >= a[0] ? 1 : -1;
+    // linha de chamada: reta (com quebras), curva (suave pelos pontos) ou sem linha
+    const tipoLinha = e.linha || 'reta';
+    let cam = [a, ...(e.pts || []), q];
+    if (tipoLinha === 'curva') cam = curvaChamada(cam);
+    if (tipoLinha !== 'sem') for (let i = 0; i + 1 < cam.length; i++) segs.push([cam[i], cam[i + 1]]);
+    if (e.ombro !== '0' && tipoLinha !== 'sem') segs.push([q, [q[0] + dir * L, q[1]]]); // ombro: o texto fica em cima dele
     // ponta da linha de chamada
-    const ponta = e.ponta || (el ? 'ponto' : 'seta'), d0 = v2.norm(v2.sub(cam[1], a)), n0 = v2.perp(d0), s = tm * 0.35;
+    const ponta = tipoLinha === 'sem' ? 'nada' : e.ponta || (el ? 'ponto' : 'seta'), d0 = v2.norm(v2.sub(cam[1], a)), n0 = v2.perp(d0), s = tm * 0.35 * (e.tamPonta || 1);
     if (ponta === 'seta') segs.push([a, v2.add(a, v2.add(v2.mul(d0, s * 1.6), v2.mul(n0, s * 0.55)))], [a, v2.add(a, v2.add(v2.mul(d0, s * 1.6), v2.mul(n0, -s * 0.55)))]);
     else if (ponta === 'ponto') for (let k = 0; k < 10; k++) { const t0 = (k / 10) * 2 * Math.PI, t1 = ((k + 1) / 10) * 2 * Math.PI, r = s * 0.35; segs.push([[a[0] + r * Math.cos(t0), a[1] + r * Math.sin(t0)], [a[0] + r * Math.cos(t1), a[1] + r * Math.sin(t1)]]); }
     else if (ponta === 'traco') segs.push([v2.add(a, v2.mul(v2.norm(v2.add(d0, n0)), s)), v2.add(a, v2.mul(v2.norm(v2.add(d0, n0)), -s))]);
@@ -119,7 +136,8 @@ export function desenhoAnotacao(modelo, geos, e) {
     const x0 = dir > 0 ? q[0] + 0.05 : q[0] - L - 0.05 + L;
     linhas.forEach((t, i) => T([dir > 0 ? x0 : q[0] - 0.05, q[1] + tm * 0.55 + (linhas.length - 1 - i) * lh], t, 0, tm, dir > 0 ? 'esquerda' : 'direita'));
     if (e.moldura) { const yb = q[1] + tm * 0.2, yt = q[1] + tm * 0.55 + (linhas.length - 1) * lh + tm * 0.95, xa = dir > 0 ? q[0] : q[0] - L - 0.1, xb = dir > 0 ? q[0] + L + 0.1 : q[0]; segs.push([[xa, yb], [xb, yb]], [[xb, yb], [xb, yt]], [[xb, yt], [xa, yt]], [[xa, yt], [xa, yb]]); }
-    return { segs, textos, ancora: a, linhas };
+    const est = estiloTexto(e); for (const t of textos) t.estilo = est;
+    return { segs, textos, ancora: a, linhas, corLinha: e.corLinha || null, espLinha: e.espLinha || null };
   }
   if (e.kind === 'raio') {
     const w = modelo.el(e.ref);

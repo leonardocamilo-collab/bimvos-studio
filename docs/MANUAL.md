@@ -675,6 +675,22 @@ Depois de conectado, peça em português: "crie uma casa de 8 × 10 m com laje e
 - **Exportar para Excel**: quadro detalhado (elemento × camada × serviço) e resumo com preços, em CSV.
 - Reforma: o existente fica fora do custo; o que é a demolir vira demolição e entulho.
 
+## 30. EMPURRAR ATÉ UM PONTO, SELEÇÃO, MÉTODOS E RÓTULOS (0.18)
+
+- **Empurrar/Puxar até um ponto:** clique na face e leve o mouse até um ponto de outro elemento (vértice, meio, ponta). A face para no plano desse ponto. O rótulo mostra "Até: …" e a distância; digitar um número continua valendo.
+- **Seleção por área (Seta):**
+  - Arraste para a direita: pega o que fica inteiro dentro (janela).
+  - Arraste para a esquerda: pega o que toca (cruzada).
+  - Polígono: na Caixa de Informações, escolha o laço, clique os cantos e feche com Enter ou duplo clique.
+  - Shift soma à seleção. Cotas, rótulos, textos e cortes entram.
+  - Edição → Selecionar semelhantes (Ctrl Shift A) e Inverter a seleção.
+- **Métodos da Parede** (Caixa de Informações): simples, cadeia, retângulo, retângulo girado e arco. A Laje tem também o retângulo girado; a Viga, simples ou cadeia.
+- **Rótulo:** selecione e edite em Informações.
+  - Texto: fonte, negrito, itálico, cor, máscara, altura e entrelinha.
+  - Linha de chamada: reta, curva ou sem linha; ombro; ponta e tamanho; cor e espessura.
+  - "padrão" volta a cor ao normal.
+- **Fundo do 3D:** Vista → Fundo do 3D (branco, céu, cinza, escuro ou outra cor).
+
 ## LICENÇAS EDUCACIONAIS
 
 Ajuda → Licenças educacionais.

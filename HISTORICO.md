@@ -2,6 +2,32 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.18.0 · 01/12/2026 · Empurrar até um ponto, métodos de geometria e de seleção, rótulos editáveis, fundo branco
+
+Pedido do Leonardo, testando a 0.17: o Empurrar/Puxar não pegava o ponto como no SketchUp; faltavam os métodos de geometria e os de seleção (as cotas da vista não se selecionavam); o fundo do 3D estava azulado; os rótulos precisavam de edição (tamanho, fonte, linha de chamada).
+
+- **Empurrar/Puxar até um ponto (SketchUp):** puxando o topo, a face de uma forma ou a face de uma parede, o mouse encaixa num ponto do modelo (vértice, meio, ponta, interseção). A distância vai até o plano que passa por ele. O cursor e o rótulo mostram o ponto ("Até: vértice · 2,00 m") e uma linha tracejada liga o ponto à face.
+- **Cotas e rótulos selecionáveis:** o clique na Seta nunca acertava as linhas desenhadas (cotas, rótulos, textos, linhas de corte, guias e eixos). A conta da distância usava o resultado de `closestOnSegment` como ponto, e ele é um objeto, então a distância dava NaN. Corrigido. A cota agora também se pega pelas linhas de chamada e pelo texto.
+- **Métodos de seleção (ArchiCAD/AutoCAD):**
+  - Retângulo: arrastando para a direita, pega o que fica inteiro dentro (janela, azul contínuo); para a esquerda, o que toca (cruzada, verde tracejado). O arrasto funciona mesmo começando sobre um elemento: a laje cobre a planta, e um clique sem arrastar continua selecionando.
+  - Polígono (laço): clique os cantos; Enter ou duplo clique fecha.
+  - Valem para o modelo e para o desenho: cotas, rótulos, textos, cortes, guias, eixos. Shift soma à seleção.
+  - Edição: Selecionar semelhantes (Ctrl Shift A, mesma classe e tipo) e Inverter a seleção.
+  - Código: `js/selecaoArea.js`.
+- **Métodos de geometria na Caixa de Informações:**
+  - Parede: simples, cadeia, retângulo (quatro paredes; digite "8;10"), retângulo girado (a aresta e depois a largura) e arco.
+  - Laje: ganha o retângulo girado.
+  - Viga: simples ou cadeia.
+- **Rótulos editáveis:**
+  - Texto: fonte (Poppins, Barlow, com serifa, monoespaçada, técnica), negrito, itálico, cor, máscara branca e entrelinha.
+  - Linha de chamada: reta com quebras, curva ou sem linha; com ou sem ombro; tamanho da ponta; cor e espessura da linha.
+  - O texto livre ganha fonte, negrito, itálico, cor e máscara.
+  - Na tela e no PDF: cor, espessura, negrito, itálico inclinado e máscara.
+- **Fundo do 3D configurável:** branco por padrão. Em Vista → Fundo do 3D: branco, céu, cinza claro, escuro ou outra cor. A névoa acompanha o fundo e a escolha fica salva.
+- **Gantt:** as datas do cabeçalho não se sobrepõem mais quando a obra é longa (uma data a cada 1, 2, 3… semanas, conforme a escala).
+- Teste novo: `test/v018.test.js` (retângulo girado, janela × cruzada × polígono, estilos e linha de chamada do rótulo).
+- **Biblioteca (GDL × 3D Warehouse):** a proposta enviada na conversa fica para a próxima versão.
+
 ## 0.17.0 · 01/12/2026 · Orçamento e planejamento (4D/5D), trazido do plugin
 
 Pedido do Leonardo: montar no Studio o painel de orçamento e planejamento do plugin (1.55), com a mesma lógica e interpretação. A regra continua a dele: a base é o que se modela; o 4D, o 5D e a documentação são formas de extrair essa informação.

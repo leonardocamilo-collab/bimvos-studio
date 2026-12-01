@@ -39,10 +39,13 @@ function metodosDe(app, f) {
   const M = (id, icone, rot, ativo, fazer) => ({ id, icone, rot, ativo, fazer });
   const contorno = (comVara) => [
     M('ret', 'm_ret', 'Retângulo', () => t.ret && !t.vara, () => t.metodo('ret')),
-    M('contorno', 'm_poli', 'Contorno pelos cantos', () => !t.ret && !t.vara, () => t.metodo('contorno')),
+    ...(f === 'laje' ? [M('retGir', 'm_retgir', 'Retângulo girado', () => !!t.retGir, () => t.metodo('retGir'))] : []),
+    M('contorno', 'm_poli', 'Contorno pelos cantos', () => !t.ret && !t.vara && !t.retGir, () => t.metodo('contorno')),
     ...(comVara ? [M('vara', 'm_vara', 'Vara mágica: clique dentro das paredes', () => !!t.vara, () => t.metodo('vara'))] : []),
   ];
-  if (f === 'parede') return [M('reta', 'm_reta', 'Reta', () => !t.arco, () => { if (t.arco) { t.arco = false; t.reiniciar(); } }), M('arco', 'm_arco', 'Arco', () => t.arco, () => { if (!t.arco) { t.arco = true; t.reiniciar(); } })];
+  if (f === 'parede') return [['simples', 'm_reta', 'Simples (uma parede)'], ['cadeia', 'm_cadeia', 'Cadeia (polilinha)'], ['ret', 'm_ret', 'Retângulo'], ['retGir', 'm_retgir', 'Retângulo girado'], ['arco', 'm_arco', 'Arco (A)']].map(([k, i, r]) => M(k, i, r, () => t.modoGeo === k, () => t.metodo(k)));
+  if (f === 'viga') return [['simples', 'm_reta', 'Simples'], ['cadeia', 'm_cadeia', 'Cadeia']].map(([k, i, r]) => M(k, i, r, () => t.modoGeo === k, () => t.metodo(k)));
+  if (f === 'selecionar') return [['caixa', 'm_ret', 'Retângulo: da esquerda para a direita, o que fica dentro; da direita para a esquerda, o que toca'], ['poligono', 'm_poli', 'Polígono (laço): o que fica dentro']].map(([k, i, r]) => M(k, i, r, () => (t.metodoSel || 'caixa') === k, () => t.metodo(k)));
   if (f === 'laje' || f === 'cobertura') return contorno(true);
   if (f === 'terreno') return contorno(false);
   if (f === 'forma') return [M('retangulo', 'm_ret', 'Retângulo (R)', () => t.modo === 'retangulo', () => { t.modo = 'retangulo'; t.pts = []; t.dicaModo(); }),

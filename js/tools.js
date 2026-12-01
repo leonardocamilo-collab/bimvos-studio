@@ -14,6 +14,7 @@ import { CotaNivel, Texto, Etiqueta, CotaRaio, CotaAngulo, Camera } from './ferr
 import { VistaInterna, Claraboia, LinhaGuia, Escala, SuperficieNurbs, Nos, segmentosGuia, Grelha, SigaMe } from './ferramentasAuxiliares.js';
 import { cruzamentosGrelha } from './grelha.js';
 import { segmentosDoNivel, pontos3D, marcaDoEncaixe, COR_ENCAIXE, cursorSeta } from './encaixes.js';
+import { segmentosNaTela, selecionarPorRetangulo, selecionarPorPoligono } from './selecaoArea.js';
 import { ladoMaisPerto } from './massa.js';
 import { copiar, moverElementos, moverVertical, girar, espelhar, paralela, estender, aparar, dividir, cortesNaParede, rotacao, reflexao } from './edicao.js';
 
@@ -366,7 +367,32 @@ export function marcarEncaixe(app, e) {
 // ---------- selecionar (com alças nas pontas das paredes) ----------
 class Selecionar {
   constructor(app) { this.app = app; this.alca = null; }
-  ativar() { this.app.dica('Clique para selecionar · Shift soma · arraste as pontas da parede · Delete apaga'); }
+  ativar() { this.laco = null; this.caixa = null; this.dicaSel(); }
+  dicaSel() { this.app.dica(this.metodoSel === 'poligono' ? 'Polígono: clique os cantos do laço · Enter ou duplo clique fecha · seleciona o que fica dentro · Esc cancela' : 'Clique para selecionar · Shift soma · arraste no vazio: para a direita pega o que fica dentro, para a esquerda o que toca · Delete apaga'); }
+  metodo(k) { this.metodoSel = k; this.laco = null; this.caixa = null; this.desenharArea(); this.dicaSel(); this.app.ui?.ferramentaMudou?.('selecionar'); }
+  desativar() { this.laco = null; this.caixa = null; this.desenharArea(); }
+  // retângulo ou laço desenhado sobre a vista
+  desenharArea(cursor = null) {
+    let s = document.querySelector('#selArea');
+    if ((!this.caixa || this.caixa.pendente) && !this.laco) { if (s) s.remove(); return; }
+    const cv = this.app.canvas.getBoundingClientRect();
+    if (!s) { s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.id = 'selArea'; document.body.appendChild(s); }
+    Object.assign(s.style, { position: 'fixed', left: cv.left + 'px', top: cv.top + 'px', width: cv.width + 'px', height: cv.height + 'px', pointerEvents: 'none', zIndex: 18 });
+    if (this.caixa) {
+      const c = this.caixa, x = Math.min(c.x0, c.x1), y = Math.min(c.y0, c.y1), janela = c.x1 >= c.x0;
+      s.innerHTML = `<rect x="${x}" y="${y}" width="${Math.abs(c.x1 - c.x0)}" height="${Math.abs(c.y1 - c.y0)}" fill="${janela ? 'rgba(10,132,255,.10)' : 'rgba(52,199,89,.10)'}" stroke="${janela ? '#0a84ff' : '#2a9a3a'}" stroke-width="1.2"${janela ? '' : ' stroke-dasharray="6 4"'}/>`;
+    } else {
+      const P = cursor ? [...this.laco, cursor] : this.laco;
+      s.innerHTML = `<polygon points="${P.map((p) => p.join(',')).join(' ')}" fill="rgba(10,132,255,.10)" stroke="#0a84ff" stroke-width="1.2" stroke-dasharray="5 3"/>${this.laco.map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#0a84ff"/>`).join('')}`;
+    }
+  }
+  aplicarArea(ids, somar, rotulo) {
+    const app = this.app;
+    if (!somar) app.selecao = new Set();
+    for (const id of ids) app.selecao.add(id);
+    app.expandirGrupos(); app.selecionar(null, true); this.mostrarAlcas();
+    app.aviso(`${rotulo}: ${ids.length} elemento${ids.length === 1 ? '' : 's'}`);
+  }
   alcas() {
     const sel = [...this.app.selecao].map((id) => this.app.modelo.el(id)).filter((e) => e && e.cls === 'wall');
     if (sel.length !== 1) return [];
@@ -377,6 +403,8 @@ class Selecionar {
   }
   mover(ev) {
     const app = this.app;
+    if (this.caixa) { const c = this.caixa; c.x1 = ev.x; c.y1 = ev.y; if (c.pendente) { if (Math.hypot(c.x1 - c.x0, c.y1 - c.y0) < 6) return; c.pendente = false; } this.desenharArea(); app.canvas.style.cursor = 'crosshair'; return; }
+    if (this.laco) { this.desenharArea([ev.x, ev.y]); app.canvas.style.cursor = 'crosshair'; return; }
     if (this.arrasto) {
       const e = encaixar(app, ev.x, ev.y, null, { ignorar: [this.arrasto.w.id] });
       if (!e) return;
@@ -422,7 +450,7 @@ class Selecionar {
       for (const e of app.modelo.elementos) {
         if (e.cls !== 'anot' || e.vista !== app.vistaAtual.id || !app.modelo.visivel(e)) continue;
         const da = desenhoAnotacao(app.modelo, app.geos, e), ts = [...da.segs, ...da.textos.map((tx) => [tx.p, [tx.p[0] + Math.cos(tx.ang) * 0.6, tx.p[1] + Math.sin(tx.ang) * 0.6]])];
-        for (const [a, b] of ts) { const ta = app.renderer.naTela(app.corteP3(a)), tb = app.renderer.naTela(app.corteP3(b)); if (!ta || !tb) continue; const q = closestOnSegment([ev.x, ev.y], [ta[0], ta[1]], [tb[0], tb[1]]), d = Math.hypot(q[0] - ev.x, q[1] - ev.y); if (d < 7 && (!m2 || d < m2.d)) m2 = { id: e.id, d }; }
+        for (const [a, b] of ts) { const ta = app.renderer.naTela(app.corteP3(a)), tb = app.renderer.naTela(app.corteP3(b)); if (!ta || !tb) continue; const d = closestOnSegment([ev.x, ev.y], [ta[0], ta[1]], [tb[0], tb[1]]).d; if (d < 7 && (!m2 || d < m2.d)) m2 = { id: e.id, d }; }
       }
       return m2?.id || null;
     }
@@ -431,7 +459,7 @@ class Selecionar {
     let melhor = null;
     const testa = (id, a, b) => {
       const ta = app.renderer.naTela([a[0], a[1], z]), tb = app.renderer.naTela([b[0], b[1], z]);
-      const q = closestOnSegment([ev.x, ev.y], [ta[0], ta[1]], [tb[0], tb[1]]), d = Math.hypot(q[0] - ev.x, q[1] - ev.y);
+      const d = closestOnSegment([ev.x, ev.y], [ta[0], ta[1]], [tb[0], tb[1]]).d;
       if (d < 7 && (!melhor || d < melhor.d)) melhor = { id, d };
     };
     for (const e of app.modelo.elementos) {
@@ -440,20 +468,37 @@ class Selecionar {
       if (e.cls === 'guia' && e.level === app.nivelAtualId) { const [[p, q]] = segmentosGuia(e, false); testa(e.id, p, q); }
       if (e.cls === 'grid') for (const ax of e.eixos) testa(e.id, ax.a, ax.b);
       if (e.cls === 'anot' && e.level === app.nivelAtualId && !e.vista) { const da = desenhoAnotacao(app.modelo, app.geos, e); for (const [p, q] of da.segs) testa(e.id, p, q); for (const tx of da.textos) testa(e.id, tx.p, [tx.p[0] + Math.cos(tx.ang) * 0.6, tx.p[1] + Math.sin(tx.ang) * 0.6]); }
-      if (e.cls === 'dim' && e.level === app.nivelAtualId) { const [pa, pb] = resolverCota(app.modelo, e), dc = desenhoCota(pa, pb, e.off); if (dc) testa(e.id, dc.segs[0][0], dc.segs[0][1]); }
+      if (e.cls === 'dim' && e.level === app.nivelAtualId) { const [pa, pb] = resolverCota(app.modelo, e), dc = desenhoCota(pa, pb, e.off); if (dc) { for (const [p, q] of dc.segs) testa(e.id, p, q); const L = 0.35; testa(e.id, [dc.texto[0] - Math.cos(dc.ang) * L, dc.texto[1] - Math.sin(dc.ang) * L], [dc.texto[0] + Math.cos(dc.ang) * L, dc.texto[1] + Math.sin(dc.ang) * L]); } } // a linha, as linhas de chamada e o texto
     }
     return melhor?.id || null;
   }
   baixar(ev) {
+    if (this.metodoSel === 'poligono') { (this.laco ||= []).push([ev.x, ev.y]); this.somarLaco = ev.shiftKey || this.somarLaco; this.desenharArea(); return false; }
     if (this.alca) { this.arrasto = { ...this.alca }; return true; }
     const linha = this.linhaPerto(ev);
     if (linha) { this.app.ultimoClique = null; this.app.selecionar(linha, ev.shiftKey); this.mostrarAlcas(); return false; }
     const id = this.app.renderer.escolher(ev.x, ev.y);
+    // como no ArchiCAD: arrastar desenha o retângulo de seleção mesmo começando sobre um elemento (a laje cobre a planta);
+    // um clique sem arrastar seleciona o elemento
+    this.caixa = { x0: ev.x, y0: ev.y, x1: ev.x, y1: ev.y, somar: ev.shiftKey, pendente: true, antes: new Set(this.app.selecao) };
     this.app.selecionar(id, ev.shiftKey);
     this.mostrarAlcas();
     return false;
   }
+  fecharLaco() {
+    const L = this.laco; this.laco = null; this.desenharArea();
+    if (!L || L.length < 3) return;
+    this.aplicarArea(selecionarPorPoligono(segmentosNaTela(this.app), L), this.somarLaco, 'Polígono'); this.somarLaco = false;
+  }
   soltar() {
+    if (this.caixa) {
+      const c = this.caixa; this.caixa = null; this.desenharArea(); this.app.canvas.style.cursor = '';
+      if (c.pendente || Math.hypot(c.x1 - c.x0, c.y1 - c.y0) < 6) return; // foi um clique
+      this.app.selecao = c.somar ? c.antes : new Set();
+      const r = selecionarPorRetangulo(segmentosNaTela(this.app), c.x0, c.y0, c.x1, c.y1);
+      this.aplicarArea(r.ids, c.somar, r.janela ? 'Janela (inteiro dentro)' : 'Cruzada (o que toca)');
+      return;
+    }
     const ar = this.arrasto;
     this.arrasto = null;
     if (!ar || !ar.atual) return;
@@ -476,6 +521,9 @@ class Selecionar {
     app.vcb('', '');
   }
   tecla(e) {
+    if (this.laco && (e.key === 'Enter')) { this.fecharLaco(); return true; }
+    if (this.laco && e.key === 'Escape') { this.laco = null; this.desenharArea(); return true; }
+    if (this.laco && e.key === 'Backspace') { this.laco.pop(); this.desenharArea(); return true; }
     if (e.key === 'Delete' || e.key === 'Backspace') { this.app.apagarSelecao(); return true; }
     return false;
   }
@@ -1008,14 +1056,14 @@ class Empurrar {
     this.dNovo = 0;
     app.dica({ lado: c.relevo ? 'Puxe para fora (saliência) ou empurre para dentro (nicho) · digite a distância' : 'A face inteira: engrossa ou afina este lado da parede', topo: 'Altura da parede', ponta: 'Comprimento da parede', borda: 'Tamanho do relevo' }[c.tipo] || '');
   }
-  previaFace() {
+  previaFace(extra = [], enc = null) {
     const app = this.app, a = this.alvo, w = app.modelo.el(a.id), q = this.dNovo, segs = [];
     if (a.face.tipo === 'lado') {
       const r = (w.relevos || []).find((x) => x.id === a.face.relevo) || { lado: a.face.lado, s0: 0, s1: quadroParede(app.modelo, w).L, z0: 0, z1: quadroParede(app.modelo, w).H, d: 0 };
       const c = cantosRelevo(app.modelo, w, r, r.d + q), b = cantosRelevo(app.modelo, w, r, r.d);
       for (let i = 0; i < 4; i++) segs.push([c[i], c[(i + 1) % 4]], [b[i], c[i]]);
     } else segs.push([a.p, [a.p[0] + a.dir[0] * q, a.p[1] + a.dir[1] * q, a.p[2] + a.dir[2] * q]]);
-    app.temp([{ segs, cor: COR.prev }]);
+    app.temp([{ segs, cor: COR.prev }, ...extra], enc);
   }
   aplicarFace(q) {
     const app = this.app, a = this.alvo; if (!a?.face) return; this.alvo = null; app.temp([]); app.vcb('', '');
@@ -1028,7 +1076,8 @@ class Empurrar {
     if (this.alvo?.face) {
       const a = this.alvo, l2 = a.sv[0] ** 2 + a.sv[1] ** 2 || 1;
       this.dNovo = Math.round((((ev.x - a.x0) * a.sv[0] + (ev.y - a.y0) * a.sv[1]) / l2) * 100) / 100;
-      this.previaFace(); app.vcb('Distância', fmt(this.dNovo));
+      const s = this.encaixeAte(ev, a.p, a.dir); if (s) this.dNovo = s.d;
+      this.previaFace(s ? s.marcas : [], s?.e); app.vcb('Distância', fmt(this.dNovo));
       return;
     }
     if (!this.alvo && app.paredeEdicao) { // dentro da parede: realça a face sob o cursor
@@ -1047,25 +1096,40 @@ class Empurrar {
     if (a.lado != null) { // face lateral: empurra o lado ao longo da normal
       const dd = ((ev.x - a.x0) * a.dir[0] + (ev.y - a.y0) * a.dir[1]) / (a.dir[0] ** 2 + a.dir[1] ** 2);
       this.dNovo = Math.round(dd * 100) / 100;
+      const s = this.encaixeAte(ev, a.o3, a.n3); if (s) this.dNovo = s.d;
       const pts = ladoEmpurrado(a.P, a.lado, this.dNovo);
-      this.contorno({ ...a, pts }, a.h, COR.prev);
+      this.contorno({ ...a, pts }, a.h, COR.prev, s);
       app.vcb('Distância', fmt(this.dNovo));
       return;
     }
     const dz = (a.y0 - ev.y) / a.ppm;
     let h = Math.round((a.h0 + dz) * 100) / 100;
+    const s = this.encaixeAte(ev, [a.pts[0][0], a.pts[0][1], a.zBase + a.h0], [0, 0, 1]); if (s) h = a.h0 + s.d;
     if (a.el.cls === 'wall') h = Math.max(0.1, h);
     this.hNovo = h;
-    this.contorno(a, h, COR.prev);
+    this.contorno(a, h, COR.prev, s);
     app.vcb('Distância', fmt(h - a.h0));
   }
-  contorno(inf, h, cor) {
+  contorno(inf, h, cor, s = null) {
     const segs = [], pts = inf.pts, zt = inf.zBase + h, zb = inf.zBase;
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i], q = pts[(i + 1) % pts.length];
       segs.push([[p[0], p[1], zt], [q[0], q[1], zt]], [[p[0], p[1], zb], [p[0], p[1], zt]]);
     }
-    this.app.temp([{ segs, cor }]);
+    this.app.temp([{ segs, cor }, ...(s ? s.marcas : [])], s?.e || null);
+  }
+  // como no SketchUp: puxando, o mouse encaixa num ponto do modelo (vértice, meio, ponta, interseção) e a distância
+  // vai até o plano que passa por ele; o cursor e o rótulo mostram o ponto, e uma linha tracejada liga à face
+  encaixeAte(ev, origem, dir) {
+    const app = this.app, L = Math.hypot(...dir) || 1, u = dir.map((v) => v / L);
+    const e = encaixar(app, ev.x, ev.y, null, {});
+    if (!e || e.tipo === 'livre' || e.tipo === 'eixo' || e.tipo === 'guia') return null;
+    const P = [e.p[0], e.p[1], e.z], d = Math.round(((P[0] - origem[0]) * u[0] + (P[1] - origem[1]) * u[1] + (P[2] - origem[2]) * u[2]) * 1000) / 1000;
+    const pe = [origem[0] + u[0] * d, origem[1] + u[1] * d, origem[2] + u[2] * d], tr = [];
+    const n = Math.max(2, Math.round(Math.hypot(P[0] - pe[0], P[1] - pe[1], P[2] - pe[2]) / 0.15));
+    for (let i = 0; i < n; i += 2) { const f0 = i / n, f1 = Math.min(1, (i + 1) / n); tr.push([[pe[0] + (P[0] - pe[0]) * f0, pe[1] + (P[1] - pe[1]) * f0, pe[2] + (P[2] - pe[2]) * f0], [pe[0] + (P[0] - pe[0]) * f1, pe[1] + (P[1] - pe[1]) * f1, pe[2] + (P[2] - pe[2]) * f1]]); }
+    e.rotulo = `Até: ${e.rotulo || 'ponto'} · ${fmt(d)} m`;
+    return { e, d, P, marcas: [...marcarEncaixe(app, e), { segs: tr, cor: COR.guia }] };
   }
   baixar(ev) {
     const app = this.app;
@@ -1085,7 +1149,7 @@ class Empurrar {
         if (rMid) {
           const i = ladoMaisPerto(P, rMid), a0 = P[i], b0 = P[(i + 1) % P.length], u = v2.norm(v2.sub(b0, a0)), n = [u[1], -u[0]]; // fora (anti-horário)
           const mid = v2.lerp(a0, b0, 0.5), t0 = app.renderer.naTela([mid[0], mid[1], zm]), t1 = app.renderer.naTela([mid[0] + n[0], mid[1] + n[1], zm]);
-          if (t0 && t1) { this.alvo = { ...inf, id, P, lado: i, x0: ev.x, y0: ev.y, dir: [t1[0] - t0[0], t1[1] - t0[1]], h0: inf.h }; this.dNovo = 0; return; }
+          if (t0 && t1) { this.alvo = { ...inf, id, P, lado: i, x0: ev.x, y0: ev.y, dir: [t1[0] - t0[0], t1[1] - t0[1]], h0: inf.h, o3: [mid[0], mid[1], zm], n3: [n[0], n[1], 0] }; this.dNovo = 0; return; }
         }
       }
     }
@@ -1156,7 +1220,8 @@ class Pilar {
 
 // ---------- viga (G): como a parede, em cadeia ----------
 class Viga {
-  constructor(app) { this.app = app; this.pts = []; }
+  constructor(app) { this.app = app; this.pts = []; this.modoGeo = 'cadeia'; }
+  metodo(m) { this.modoGeo = m; this.pts = []; this.app.temp([]); this.app.dica(m === 'simples' ? 'Viga simples: dois cliques' : 'Viga em cadeia: clique no começo e em cada apoio · Esc termina'); }
   ativar() { this.pts = []; this.app.dica('Viga: clique no começo e em cada apoio · Esc termina · o topo fica no nível de cima'); }
   desativar() { this.pts = []; this.app.temp([]); this.app.vcb('', ''); }
   mover(ev) {
@@ -1181,7 +1246,7 @@ class Viga {
   clicar(p) {
     const base = this.pts[this.pts.length - 1];
     if (base && v2.dist(base, p) < 0.01) return;
-    if (base) { const m = this.app.modelo, o = this.app.opcoesViga; m.operar('Viga', (d) => m.criarViga(d, base, p, { level: this.app.nivelAtualId, type: o.type, offset: o.offset || 0 })); }
+    if (base) { const m = this.app.modelo, o = this.app.opcoesViga; m.operar('Viga', (d) => m.criarViga(d, base, p, { level: this.app.nivelAtualId, type: o.type, offset: o.offset || 0 })); if (this.modoGeo === 'simples') { this.pts = []; this.app.temp([]); return; } }
     this.pts.push(p);
   }
   valor(txt) {
@@ -1349,13 +1414,24 @@ class Cota {
 }
 
 // ---------- parede ----------
+// métodos geométricos da parede (como a Info Box do ArchiCAD): simples, cadeia, retângulo, retângulo girado e arco
+const DICAS_PAREDE = {
+  cadeia: 'Cadeia: clique para começar e em cada canto · Esc termina · digite o comprimento ou "3;2"',
+  simples: 'Simples: dois cliques, uma parede · digite o comprimento',
+  ret: 'Retângulo: dois cantos opostos (quatro paredes) · digite "8;10"',
+  retGir: 'Retângulo girado: clique a aresta (dois pontos) e depois a largura',
+  arco: 'Arco: clique no começo, no fim e depois na curvatura · A volta para reta',
+};
 class Parede {
-  constructor(app) { this.app = app; this.pts = []; this.arco = false; this.fase = 0; }
+  constructor(app) { this.app = app; this.pts = []; this.modoGeo = 'cadeia'; this.fase = 0; }
+  get arco() { return this.modoGeo === 'arco'; }
+  set arco(v) { this.modoGeo = v ? 'arco' : 'cadeia'; }
+  metodo(m) { this.modoGeo = m; this.reiniciar(); this.app.temp([]); this.app.ui?.ferramentaMudou?.('parede'); }
   ativar() { this.reiniciar(); }
   desativar() { this.reiniciar(); this.app.temp([]); this.app.vcb('', ''); }
   reiniciar() {
     this.pts = []; this.fase = 0; this.fim = null;
-    this.app.dica(this.arco ? 'Arco: clique no começo, no fim e depois na curvatura · A volta para reta' : 'Clique para começar · clique para cada canto · Esc termina · A para arco · digite o comprimento');
+    this.app.dica(DICAS_PAREDE[this.modoGeo] || DICAS_PAREDE.cadeia);
   }
   opcoes() { return this.app.opcoesParede; }
   mover(ev) {
@@ -1373,13 +1449,30 @@ class Parede {
     const e = encaixar(this.app, ev.x, ev.y, base);
     if (!e) return;
     this.ultimo = e;
-    const segs = marcarEncaixe(this.app, e);
-    if (base) {
+    const segs = marcarEncaixe(this.app, e), tw = this.app.modelo.tipoParede(this.opcoes().type).thickness;
+    const poli = this.poligono(e.p);
+    if (poli) {
+      const s2 = []; poli.forEach((p, i) => s2.push(...faixaParede(p, poli[(i + 1) % poli.length], tw, z)));
+      segs.push({ segs: s2, cor: COR.prev });
+      const a = poli[0], b = poli[1], c = poli[2]; this.app.vcb('Lados', `${fmt(v2.dist(a, b))};${fmt(v2.dist(b, c))}`);
+    } else if (base) {
       const cor = corEixo(e);
-      segs.push({ segs: faixaParede(base, e.p, this.app.modelo.tipoParede(this.opcoes().type).thickness, z), cor });
+      segs.push({ segs: faixaParede(base, e.p, tw, z), cor });
       this.app.vcb('Comprimento', fmt(v2.dist(base, e.p)));
     }
     this.app.temp(segs, e);
+  }
+  // contorno do retângulo (ou do girado) com o ponto atual
+  poligono(p) {
+    if (this.modoGeo === 'ret' && this.pts.length === 1) return retangulo(this.pts[0], p);
+    if (this.modoGeo === 'retGir' && this.pts.length === 2) return retanguloGirado(this.pts[0], this.pts[1], p);
+    return null;
+  }
+  criarContorno(poli) {
+    const o = this.opcoes(), m = this.app.modelo;
+    if (poli.some((q, i) => v2.dist(q, poli[(i + 1) % poli.length]) < 0.01)) return;
+    m.operar('Paredes (retângulo)', (d) => poli.forEach((q, i) => m.criarParede(d, q, poli[(i + 1) % poli.length], { type: o.type, level: this.app.nivelAtualId, height: o.height })));
+    this.reiniciar(); this.app.temp([]);
   }
   baixar(ev) {
     if (this.arco && this.fase === 2) { this.criar(this.pts[0], this.fim, this.flecha || 0); this.reiniciar(); return; }
@@ -1393,10 +1486,14 @@ class Parede {
       if (this.fase === 0) { this.pts = [p]; this.fase = 1; return; }
       if (this.fase === 1) { if (v2.dist(p, this.pts[0]) < 0.01) return; this.fim = p; this.fase = 2; return; }
     }
+    const poli = this.poligono(p);
+    if (poli) { this.criarContorno(poli); return; }
+    if (this.modoGeo === 'ret' || this.modoGeo === 'retGir') { if (!this.pts.length || v2.dist(this.pts[this.pts.length - 1], p) > 0.01) this.pts.push(p); return; }
     const base = this.pts[this.pts.length - 1];
     if (base && v2.dist(base, p) < 0.01) return;
     if (base) {
       this.criar(base, p, 0);
+      if (this.modoGeo === 'simples') { this.reiniciar(); this.app.temp([]); return; }
       // fechou no primeiro ponto: termina
       if (this.pts.length > 1 && v2.dist(p, this.pts[0]) < 0.002) { this.reiniciar(); this.app.temp([]); return; }
     }
@@ -1410,6 +1507,8 @@ class Parede {
     if (this.arco && this.fase === 2) { const v = parseNum(txt); if (!isNaN(v)) { this.criar(this.pts[0], this.fim, v); this.reiniciar(); } return; }
     const base = this.pts[this.pts.length - 1];
     if (!base || !this.ultimo) return;
+    if (this.modoGeo === 'ret' && this.pts.length === 1 && txt.includes(';')) { const [dx, dy] = txt.split(';').map(parseNum); if (!isNaN(dx) && !isNaN(dy)) { const sx = Math.sign(this.ultimo.p[0] - base[0]) || 1, sy = Math.sign(this.ultimo.p[1] - base[1]) || 1; this.criarContorno(retangulo(base, [base[0] + sx * dx, base[1] + sy * dy])); } return; }
+    if (this.modoGeo === 'retGir' && this.pts.length === 2) { const v = parseNum(txt); if (!isNaN(v)) { const n = v2.perp(v2.norm(v2.sub(this.pts[1], this.pts[0]))), lado = Math.sign(v2.dot(v2.sub(this.ultimo.p, this.pts[0]), n)) || 1; this.criarContorno(retanguloGirado(this.pts[0], this.pts[1], v2.add(this.pts[0], v2.mul(n, lado * v)))); } return; }
     // "4" = comprimento na direção atual; "3;2" = deslocamento x;y
     if (txt.includes(';')) {
       const [dx, dy] = txt.split(';').map(parseNum);
@@ -1447,7 +1546,7 @@ class Laje {
     const z = fc?.z ?? this.app.nivelAtual().elevation;
     if (fc && !this.pts.length) this.app.dica(`Forma sobre a face da ${fc.nome} (cota ${fmt(fc.z)}) · depois U para puxar a partir dela`);
     const segs = marcarEncaixe(this.app, e);
-    const poli = this.ret && this.pts.length === 1 ? retangulo(this.pts[0], e.p) : [...this.pts, e.p];
+    const poli = this.ret && this.pts.length === 1 ? retangulo(this.pts[0], e.p) : this.retGir && this.pts.length === 2 ? retanguloGirado(this.pts[0], this.pts[1], e.p) : [...this.pts, e.p];
     const s2 = [];
     for (let i = 0; i < poli.length - 1; i++) s2.push([L3(poli[i], z), L3(poli[i + 1], z)]);
     if (poli.length > 2) s2.push([L3(poli[poli.length - 1], z), L3(poli[0], z)]);
@@ -1467,9 +1566,10 @@ class Laje {
     if (!e) return;
     this.clicar(e.p);
   }
-  metodo(m) { this.ret = m === 'ret'; this.vara = m === 'vara'; this.pts = []; this.app.temp([]); this.app.dica(this.vara ? 'Laje · vara mágica: clique dentro das paredes' : this.ret ? 'Laje: dois cantos opostos · digite "6;4"' : 'Clique nos cantos da laje · clique no primeiro (ou Enter) para fechar · R para retângulo'); }
+  metodo(m) { this.ret = m === 'ret'; this.vara = m === 'vara'; this.retGir = m === 'retGir'; this.pts = []; this.app.temp([]); this.app.dica(this.vara ? 'Laje · vara mágica: clique dentro das paredes' : this.ret ? 'Laje: dois cantos opostos · digite "6;4"' : this.retGir ? 'Laje · retângulo girado: a aresta (dois pontos) e depois a largura' : 'Clique nos cantos da laje · clique no primeiro (ou Enter) para fechar · R para retângulo'); }
   clicar(p) {
     if (this.ret && this.pts.length === 1) { this.criar(retangulo(this.pts[0], p)); return; }
+    if (this.retGir) { if (this.pts.length === 2) { this.criar(retanguloGirado(this.pts[0], this.pts[1], p)); return; } if (!this.pts.length || v2.dist(this.pts[this.pts.length - 1], p) > 0.01) this.pts.push(p); return; }
     if (this.pts.length >= 3 && v2.dist(p, this.pts[0]) < 0.002) { this.criar(this.pts); return; }
     this.pts.push(p);
   }
@@ -1496,12 +1596,18 @@ class Laje {
   tecla(e) {
     if (e.key === 'Enter') { this.criar(this.pts); return true; }
     if (e.key === 'Escape') { this.pts = []; this.app.temp([]); return true; }
-    if (e.key.toLowerCase() === 'r') { this.ret = !this.ret; this.pts = []; this.app.dica(this.ret ? 'Retângulo: dois cantos opostos · digite "6;4"' : 'Clique nos cantos da laje · R para retângulo'); return true; }
+    if (e.key.toLowerCase() === 'r') { this.ret = !this.ret; this.retGir = false; this.vara = false; this.pts = []; this.app.dica(this.ret ? 'Retângulo: dois cantos opostos · digite "6;4"' : 'Clique nos cantos da laje · R para retângulo'); return true; }
     return false;
   }
 }
 
 const retangulo = (a, b) => [a, [b[0], a[1]], b, [a[0], b[1]]];
+// retângulo girado (ArchiCAD): a aresta a→b e a largura até o terceiro clique (perpendicular)
+export function retanguloGirado(a, b, c) {
+  const L = v2.dist(a, b); if (L < 1e-6) return [a, b, b, a];
+  const n = v2.perp(v2.norm(v2.sub(b, a))), h = v2.dot(v2.sub(c, a), n);
+  return [a, b, v2.add(b, v2.mul(n, h)), v2.add(a, v2.mul(n, h))];
+}
 
 // ---------- porta / janela ----------
 class Abertura {

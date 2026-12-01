@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { ferramentasMCP } from '../js/apiCatalogo.js';
 
 const PORTA = +(process.env.BIMVOS_PORTA || 8787);
-const VERSAO = '0.17.0';
+const VERSAO = '0.18.0';
 const log = (...a) => process.stderr.write(`[bimvos-mcp] ${a.join(' ')}\n`);
 
 // ---------- WebSocket mínimo (RFC 6455): handshake, quadros de texto, ping/pong, fechamento ----------

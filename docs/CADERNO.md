@@ -447,6 +447,14 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 5. Planejamento: início no próximo mês; mude Vedações para 12 dias e veja o caminho crítico. Salve a linha de base, aumente para 15 dias e veja o atraso. Rode a simulação 4D.
 6. Modelo 4D/5D: selecione as paredes do térreo, Medir 100 %; uma parede a 40 %. Abra o boletim e exporte o Excel.
 
+## EXERCÍCIO 45 · PUXAR ATÉ O BEIRAL, SELECIONAR COTAS E EDITAR RÓTULOS (20 min)
+
+1. No 3D da casa, desenhe uma forma ao lado e puxe o topo até a quina da laje da cobertura. Veja "Até: vértice" e a altura exata.
+2. Na planta, cote duas paredes. Arraste para a direita sobre toda a casa (janela) e depois para a esquerda num pedaço (cruzada). Compare o que entra. Clique numa cota sozinha.
+3. Selecione uma parede e use Selecionar semelhantes. Depois, Inverter a seleção.
+4. Parede → retângulo girado: um anexo de 4 × 3 m a 15°.
+5. Faça um rótulo de composição numa parede: Poppins, negrito, linha curva vermelha de 0,35 mm, ponta em seta maior e máscara. Gere o PDF e confira.
+
 ---
 
 ### Próximos exercícios (com as próximas versões)
