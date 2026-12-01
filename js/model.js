@@ -10,17 +10,17 @@
 // Medidas em metros; x para leste, y para norte, z para cima.
 
 export const CLASSES = {
-  wall: { nome: 'Parede', ifc: 'IfcWall' },
-  slab: { nome: 'Laje', ifc: 'IfcSlab' },
-  opening: { nome: 'Abertura', ifc: 'IfcDoor / IfcWindow' },
-  object: { nome: 'Objeto', ifc: 'IfcFurniture' },
-  mesh: { nome: 'Peça importada', ifc: 'IfcBuildingElementProxy' },
-  mass: { nome: 'Forma', ifc: 'IfcBuildingElementProxy' },
-  column: { nome: 'Pilar', ifc: 'IfcColumn' },
-  beam: { nome: 'Viga', ifc: 'IfcBeam' },
-  zone: { nome: 'Ambiente', ifc: 'IfcSpace' },
-  section: { nome: 'Corte', ifc: '' },
-  dim: { nome: 'Cota', ifc: '' },
+  wall: { nome: 'Parede', plural: 'Paredes', ifc: 'IfcWall' },
+  slab: { nome: 'Laje', plural: 'Lajes', ifc: 'IfcSlab' },
+  opening: { nome: 'Abertura', plural: 'Portas e janelas', ifc: 'IfcDoor / IfcWindow' },
+  object: { nome: 'Objeto', plural: 'Objetos', ifc: 'IfcFurniture' },
+  mesh: { nome: 'Peça importada', plural: 'Peças importadas', ifc: 'IfcBuildingElementProxy' },
+  mass: { nome: 'Forma', plural: 'Formas', ifc: 'IfcBuildingElementProxy' },
+  column: { nome: 'Pilar', plural: 'Pilares', ifc: 'IfcColumn' },
+  beam: { nome: 'Viga', plural: 'Vigas', ifc: 'IfcBeam' },
+  zone: { nome: 'Ambiente', plural: 'Ambientes', ifc: 'IfcSpace' },
+  section: { nome: 'Corte', plural: 'Cortes', ifc: '' },
+  dim: { nome: 'Cota', plural: 'Cotas', ifc: '' },
 };
 
 export const CAMADA_PADRAO = { wall: 'L-PAR', slab: 'L-LAJ', object: 'L-MOB', mass: 'L-FOR', column: 'L-EST', beam: 'L-EST', zone: 'L-AMB', section: 'L-COT', dim: 'L-COT' };

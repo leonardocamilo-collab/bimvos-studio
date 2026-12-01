@@ -1,6 +1,6 @@
 # MANUAL DE USO · BIMVOS STUDIO
 
-> Versão do manual: 0.5 · 30/11/2026 · acompanha o BIMVOS Studio 0.2 (protótipo)
+> Versão do manual: 0.5.1 · 30/11/2026 · acompanha o BIMVOS Studio 0.5.1 (protótipo)
 
 O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você desenha como num croqui, e cada traço já é informação: o tipo da parede, o material, a área, o volume, a porta com sua medida. Dessa informação saem a planta, os quantitativos e o arquivo IFC.
 
@@ -8,16 +8,20 @@ O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você des
 
 ## 1. A TELA
 
+A tela segue a organização do ArchiCAD e do SketchUp: cada coisa no seu lugar fixo. O mapa completo está em [ARQUITETURA.md](ARQUITETURA.md).
+
 | Parte | Onde fica | Para que serve |
 |---|---|---|
-| **Barra de cima** | Topo | Nome do projeto, 3D ou Planta, nível em que você trabalha, desfazer e refazer, menus Projeto e Arquivo, licença |
-| **Barra de edição** | Abaixo do topo, no centro | Aparece quando há algo selecionado: mover, copiar, girar, espelhar, paralela, estender, aparar, dividir, apagar |
-| **Painel do projeto** | Esquerda | Mapa do Projeto (plantas, cortes, fachadas, 3D e vistas salvas), camadas, ambientes, contagem dos elementos e quantitativos ao vivo |
-| **Dock** | Embaixo, no centro | As ferramentas de criar. A letra no canto é o atalho |
-| **Rosa dos ventos** | Embaixo, à direita | Aponta o norte verdadeiro, em planta e em 3D |
-| **Inspetor** | Direita | Aparece quando há algo selecionado ou uma ferramenta ativa: tipo, medidas, quantidades |
-| **Medida** | Embaixo, à direita | A caixa de medida: digite e tecle Enter a qualquer momento |
-| **Dica** | Acima do dock | O que a ferramenta espera de você agora |
+| **Barra de menus** | Topo, à esquerda | Arquivo, Editar, Vista, Criar, Documentar, Projeto, Ajuda. Todos os comandos. Os que ainda vão chegar aparecem em cinza, com a versão |
+| **Opções rápidas** | Abaixo do topo, à esquerda | 3D ou Planta, o nível em que você trabalha, o estudo de sol |
+| **Barra de edição** | Ao lado das opções rápidas | Aparece quando há algo selecionado: mover, copiar, girar, espelhar, paralela, estender, aparar, dividir, apagar |
+| **Navegador** | Esquerda | Quatro abas: **Projeto** (plantas, cortes, fachadas, 3D, quadros), **Vistas** (vistas salvas com câmera e camadas), **Pranchas** (caderno) e **Publicar** (PDF, IFC, arquivo) |
+| **Caixa de ferramentas** | Embaixo, no centro | As ferramentas em grupos: Desenho livre, Construção, Aberturas, Interiores, Documentação, Medição e eixos, Paramétrico. Clique no nome do grupo (▾) para ver o grupo inteiro, inclusive as próximas ferramentas |
+| **Bandeja** | Direita | Painéis que abrem e fecham: **Informações** (o elemento selecionado ou a ferramenta ativa), Camadas, Estrutura (árvore do modelo), Materiais, Biblioteca, Ambientes, Quantitativos |
+| **Barra de status** | Rodapé | A ferramenta ativa, a dica do que ela espera e a caixa **Medida** (digite e tecle Enter a qualquer momento) |
+| **Rosa dos ventos** | Canto inferior direito da vista | Aponta o norte verdadeiro, em planta e em 3D |
+
+Vista → Mostrar/ocultar o Navegador ou a Bandeja libera espaço para desenhar. Ajuda → Catálogo de ferramentas mostra todas as ferramentas, prontas e previstas. Ajuda → Atalhos lista as teclas.
 
 ## 2. NAVEGAR
 

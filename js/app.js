@@ -5,7 +5,7 @@ import { pontoRotulo, detectarAmbiente } from './ambientes.js';
 import { camCorte, fachadasAuto, resolverCota, desenhoCota, cotarParede } from './vistas.js';
 import { simboloCorte } from './tools.js';
 import { posicaoSol, direcaoSol, horaTexto, rumo } from './sol.js';
-import { exportarCaderno, conteudoFolha, caixaVista, nomeVista, arrumar, montarProjetoLegal, novaVista, areaUtil, escalaQueCabe, estatisticasLegal } from './pranchas.js';
+import { exportarCaderno, conteudoFolha, caixaVista, nomeVista, arrumar, montarProjetoLegal, novaVista, areaUtil, escalaQueCabe, estatisticasLegal, quadroDe } from './pranchas.js';
 import { pdfParaSvg } from './svgpdf.js';
 const detectarAmbienteApp = (obs, p) => detectarAmbiente(obs, p, obs.flat());
 import { construirTudo, quantitativos, caminho } from './geom.js';
@@ -20,39 +20,12 @@ import { importarSkp } from './importar.js';
 import { formaEmLaje, formaEmParedes, reconhecer } from './edicao.js';
 
 const $ = (s) => document.querySelector(s);
-const ICONES = {
-  selecionar: '<path d="M5 3l14 8-6 1.6L10.2 19 5 3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
-  mover: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
-  parede: '<path d="M3 17h18v3H3zM3 10h18v3H3zM8 13v4M15 13v4M11 6v4M5 3h14v3H5zM16 6v4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
-  laje: '<path d="M3 10l9-5 9 5-9 5-9-5zM3 10v3l9 5 9-5v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
-  porta: '<path d="M6 21V4h9v17M4 21h16M12 12.5h.01" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 4c3.5 2 5 5 5 9" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="1.5 2"/>',
-  janela: '<rect x="4" y="5" width="16" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 5v14M4 12h16" fill="none" stroke="currentColor" stroke-width="1.4"/>',
-  medir: '<path d="M3 16l13-13 5 5L8 21z M7 12l2 2M10 9l2 2M13 6l2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
-  objeto: '<path d="M4 13h16v5H4zM6 13V9a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v4M6 18v2M18 18v2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
-  eixos: '<path d="M5 19V5M5 19h14M5 5l-2 3M5 5l2 3M19 19l-3-2M19 19l-3 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="5" cy="19" r="1.6" fill="currentColor"/>',
-  copiar: '<rect x="8" y="8" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.6"/>',
-  girar: '<path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
-  espelhar: '<path d="M12 3v18" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2"/><path d="M9 7L3 17h6zM15 7l6 10h-6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
-  paralela: '<path d="M4 8h16M4 16h16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 9.5v5M10.5 13l1.5 1.5 1.5-1.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>',
-  estender: '<path d="M3 12h11M20 4v16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14 12h5M16 9.5l3 2.5-3 2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="1.5 1.5"/>',
-  aparar: '<path d="M8 4v16M3 12h5M16 12h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8 12h8" stroke="currentColor" stroke-width="1.4" stroke-dasharray="1.5 2"/><circle cx="12" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M13.3 8.5L15 11M10.7 8.5L9 11" stroke="currentColor" stroke-width="1.3"/>',
-  dividir: '<path d="M3 12h7M14 12h7M12 6v12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
-  cota: '<path d="M4 8v8M20 8v8M4 12h16M7 10.5l-3 1.5 3 1.5M17 10.5l3 1.5-3 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
-  corte: '<path d="M5 4v16M19 4v16" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2"/><path d="M5 4h4M5 20h4M19 4h-4M19 20h-4M9 4l-2-2M9 20l-2 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
-  pilar: '<path d="M8 3h8v18H8zM6 3h12M6 21h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
-  viga: '<path d="M3 9h18v5H3zM5 14v6M19 14v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
-  ambiente: '<path d="M4 4h16v16H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 10h8M8 14h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
-  forma: '<path d="M4 9l8-4 8 4v7l-8 4-8-4z M4 9l8 4 8-4 M12 13v7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
-  empurrar: '<path d="M4 15l8 4 8-4M4 15V11l8-4 8 4v4M12 3v8M9 6l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
-  apagar: '<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
-};
-const DOCK = [['selecionar', 'Selecionar', 'V'], '|', ['forma', 'Forma', 'R'], ['empurrar', 'Puxar', 'U'], '|', ['parede', 'Parede', 'W'], ['pilar', 'Pilar', 'I'], ['viga', 'Viga', 'G'], ['laje', 'Laje', 'S'], ['porta', 'Porta', 'D'], ['janela', 'Janela', 'J'], ['objeto', 'Objeto', 'O'], ['ambiente', 'Ambiente', 'Z'], '|', ['cota', 'Cota', 'H'], ['corte', 'Corte', 'N'], ['medir', 'Medir', 'T'], ['eixos', 'Eixo', 'Y']];
-// barra de edição: aparece com algo selecionado ou com uma ferramenta de edição ativa
-const EDICAO = [['mover', 'Mover', 'M'], ['copiar', 'Copiar', 'C'], ['girar', 'Girar', 'Q'], ['espelhar', 'Espelhar', 'K'], '|',
-  ['paralela', 'Paralela', 'F'], ['estender', 'Estender', 'E'], ['aparar', 'Aparar', 'X'], ['dividir', 'Dividir', 'B'], '|', ['apagar', 'Apagar', 'Del']];
-const FERR_EDICAO = new Set(['mover', 'copiar', 'girar', 'espelhar', 'paralela', 'estender', 'aparar', 'dividir']);
-const ATALHOS = { v: 'selecionar', m: 'mover', c: 'copiar', w: 'parede', s: 'laje', d: 'porta', j: 'janela', o: 'objeto', t: 'medir', y: 'eixos',
-  q: 'girar', k: 'espelhar', f: 'paralela', e: 'estender', x: 'aparar', b: 'dividir', r: 'forma', l: 'forma', u: 'empurrar', i: 'pilar', g: 'viga', z: 'ambiente', h: 'cota', n: 'corte' };
+import { ICONES } from './ui/icones.js';
+import { FERRAMENTAS, EDICAO, FERR_EDICAO, ATALHOS, GRUPOS, resumoCatalogo } from './ui/catalogo.js';
+import { montarMenus } from './ui/menus.js';
+import { montarCaixa } from './ui/caixa.js';
+import { montarNavegador, desenharNavegador } from './ui/navegador.js';
+import { montarBandeja, desenharBandeja } from './ui/bandeja.js';
 const CHAVE_LOCAL = 'bimvos-studio:projeto';
 
 class App {
@@ -397,6 +370,28 @@ class App {
     return isFinite(mn[0]) ? [mn, mx] : null;
   }
 
+  // vistas salvas (Mapa de Vistas): câmera + camadas visíveis
+  salvarVista() {
+    if (this.emPrancha) this.sairFolha();
+    if (this.renderer.modo !== '3d') this.modo('3d');
+    const n = (this.modelo.doc.views || []).length + 1;
+    const camadas = Object.fromEntries(this.modelo.doc.layers.map((l) => [l.id, l.visible !== false]));
+    this.modelo.operar('Salvar vista', (d) => { d.views ||= []; d.views.push({ id: 'V' + d.seq++, name: `Vista ${n}`, cam: JSON.parse(JSON.stringify(this.renderer.cam)), layers: camadas }); });
+    this.aviso(`Vista ${n} salva com a câmera e as camadas`);
+  }
+
+  abrirVista(id) {
+    const w = (this.modelo.doc.views || []).find((x) => x.id === id);
+    if (!w) return;
+    if (this.emPrancha) this.sairFolha();
+    if (w.layers && this.modelo.doc.layers.some((l) => w.layers[l.id] != null && (l.visible !== false) !== w.layers[l.id]))
+      this.modelo.operar('Camadas da vista', (d) => { for (const l of d.layers) if (w.layers[l.id] != null) l.visible = w.layers[l.id]; });
+    Object.assign(this.renderer.cam, JSON.parse(JSON.stringify(w.cam)));
+    this.modo('3d');
+    this.vistaSalva = w.id;
+    this.ui.atualizar();
+  }
+
   enquadrar() { this.renderer.enquadrar(this.caixa() || [[-5, -5, 0], [5, 5, 3]]); }
 
   // ---------- eventos ----------
@@ -559,6 +554,7 @@ class App {
   folha(id = this.folhaAtual) { return (this.modelo.doc.sheets || []).find((f) => f.id === id); }
 
   abrirFolha(id) {
+    if (this.ui) this.ui.abaNav = 'pranchas';
     if (this.renderer.sol?.ativo) this.ligarSol(false);
     this.folhaAtual = id;
     this.vistaFolhaSel = null;
@@ -728,23 +724,12 @@ class App {
 class UI {
   constructor(app) {
     this.app = app;
-    const dock = $('#dock');
-    dock.innerHTML = DOCK.map((d) => d === '|' ? '<div class="div"></div>'
-      : `<button data-f="${d[0]}" title="${d[1]} (${d[2]})"><svg viewBox="0 0 24 24">${ICONES[d[0]]}</svg><span>${d[1]}</span><kbd>${d[2]}</kbd></button>`).join('');
-    dock.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) app.ferramentas.usar(b.dataset.f); });
-    const bar = $('#barraEdicao');
-    bar.innerHTML = EDICAO.map((d) => d === '|' ? '<div class="div"></div>'
-      : `<button data-f="${d[0]}" title="${d[1]} (${d[2]})"><svg viewBox="0 0 24 24">${ICONES[d[0]]}</svg><span>${d[1]}</span></button>`).join('');
-    bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.f === 'apagar') app.apagarSelecao(); else app.ferramentas.usar(b.dataset.f); });
-    const menuP = $('#menuProjeto');
-    $('#bProjeto').onclick = (e) => { e.stopPropagation(); $('#menuArquivo').classList.remove('aberto'); menuP.classList.toggle('aberto'); };
-    document.addEventListener('click', () => menuP.classList.remove('aberto'));
-    menuP.onclick = (e) => {
-      const a = e.target.dataset.acao;
-      if (a === 'local') this.dialogoProjeto();
-      if (a === 'materiais') this.dialogoMateriais();
-      if (a === 'eixoReset') app.modelo.operar('Eixo de trabalho', (d) => { d.workAxes = { origin: [0, 0], angle: 0 }; });
-    };
+    // a estrutura do software nasce do catálogo (js/ui/catalogo.js)
+    montarMenus(app, this);
+    montarCaixa(app);
+    montarNavegador(this);
+    montarBandeja(this);
+    // barra de opções rápidas: 3D/Planta, sol, nível
     $('#bSol').onclick = () => app.ligarSol(!app.renderer.sol.ativo);
     $('#solFechar').onclick = () => app.ligarSol(false);
     $('#solData').onchange = (e) => { app.solEstado.data = e.target.value; app.atualizarSol(); };
@@ -760,13 +745,6 @@ class UI {
         $('#solHora').value = app.solEstado.hora; app.atualizarSol();
       }, 60);
     };
-    $('#bSalvarVista').onclick = () => {
-      if (app.renderer.modo !== '3d') app.modo('3d');
-      const n = (app.modelo.doc.views || []).length + 1;
-      app.modelo.operar('Salvar vista', (d) => { d.views ||= []; d.views.push({ id: 'V' + d.seq++, name: `Vista ${n}`, cam: JSON.parse(JSON.stringify(app.renderer.cam)) }); });
-      app.aviso(`Vista ${n} salva no Mapa do Projeto`);
-    };
-    $('#bNovaCamada').onclick = () => app.modelo.operar('Nova camada', (d) => { d.layers.push({ id: 'L-' + d.seq++, name: `Camada ${d.layers.length + 1}`, visible: true, locked: false }); });
     document.querySelectorAll('.segmentado button').forEach((b) => (b.onclick = () => app.modo(b.dataset.modo)));
     $('#nivel').onchange = (e) => app.mudarNivel(e.target.value);
     $('#bDesfazer').onclick = () => { const r = app.modelo.undo(); if (r) app.aviso('Desfeito: ' + r); };
@@ -774,20 +752,6 @@ class UI {
     const nome = $('#nomeProjeto');
     nome.onchange = () => app.modelo.operar('Nome do projeto', (d) => { d.name = nome.value.trim() || 'Projeto sem título'; });
     nome.onkeydown = (e) => { if (e.key === 'Enter') nome.blur(); };
-    const menu = $('#menuArquivo');
-    $('#bArquivo').onclick = (e) => { e.stopPropagation(); $('#menuProjeto').classList.remove('aberto'); menu.classList.toggle('aberto'); };
-    document.addEventListener('click', () => menu.classList.remove('aberto'));
-    menu.onclick = (e) => {
-      const a = e.target.dataset.acao;
-      if (a === 'novo') app.novo();
-      if (a === 'exemplo') app.exemplo();
-      if (a === 'abrir') $('#arquivo').click();
-      if (a === 'skp') $('#arquivoSkp').click();
-      if (a === 'salvar') app.salvarArquivo();
-      if (a === 'ifc') this.dialogoIFC();
-      if (a === 'pdf') this.dialogoPDF();
-      if (a === 'png') { app.renderer.desenhar(); app.canvas.toBlob((b) => app.baixar(app.nomeArquivo('.png'), b, 'image/png')); }
-    };
     $('#arquivo').onchange = (e) => { const f = e.target.files[0]; if (f) f.text().then((t) => app.abrirArquivo(t)); e.target.value = ''; };
     $('#arquivoSkp').onchange = (e) => { const f = e.target.files[0]; if (f) app.importarSketchUp(f); e.target.value = ''; };
     $('#bLicenca').onclick = () => $('#dlgLicenca').showModal();
@@ -796,7 +760,9 @@ class UI {
   }
 
   ferramentaMudou(nome) {
-    document.querySelectorAll('#dock button, #barraEdicao button').forEach((b) => b.classList.toggle('ativo', b.dataset.f === nome));
+    document.querySelectorAll('#dock button[data-f], #barraEdicao button').forEach((b) => b.classList.toggle('ativo', b.dataset.f === nome));
+    document.querySelectorAll('#dock .grupo-caixa').forEach((g) => g.classList.toggle('tem-ativa', !!g.querySelector(`.itens button[data-f="${nome}"]`)));
+    $('#status').textContent = FERRAMENTAS[nome]?.nome || EDICAO.find((e) => e[0] === nome)?.[1] || '';
     this.barra();
     this.app.canvas.style.cursor = nome === 'selecionar' ? '' : 'crosshair';
     this.inspetor();
@@ -808,89 +774,51 @@ class UI {
     $('#nivel').innerHTML = m.niveisOrdenados().reverse().map((l) => `<option value="${l.id}"${l.id === this.app.nivelAtualId ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
     $('#bDesfazer').disabled = !m.desfazer.length;
     $('#bRefazer').disabled = !m.refazer.length;
-    // mapa do projeto: plantas, cortes, fachadas, 3D e vistas salvas
-    const va = this.app.vistaAtual, modo = this.app.renderer.modo;
-    const item = (attrs, nome, meta, ativo) => `<li ${attrs} class="${ativo ? 'ativo' : ''}"><span>${nome}</span><span class="meta">${meta}</span></li>`;
-    const secs = this.app.secoes();
-    $('#mapaProjeto').innerHTML =
-      '<li class="grupo-mapa grupo-acao"><span>Plantas · níveis</span><button class="mini" id="bNovoNivel" title="Novo nível (dois cliques numa planta editam nome e cota)">+</button></li>' + m.niveisOrdenados().reverse().map((l) => item(`data-v="planta" data-n="${l.id}"`, esc(l.name), `${l.elevation >= 0 ? '+' : ''}${fmt(l.elevation)}`, modo === 'planta' && l.id === this.app.nivelAtualId)).join('') +
-      '<li class="grupo-mapa">Cortes e fachadas</li>' + secs.map((s) => item(`data-v="corte" data-s="${s.id}"`, esc(s.name), s.kind === 'fachada' ? 'fachada' : 'corte', modo === 'corte' && va?.id === s.id)).join('') +
-      '<li class="grupo-mapa">3D</li>' + item('data-v="3d"', 'Perspectiva', '', modo === '3d' && !this.app.vistaSalva && !this.app.emPrancha) +
-      (d.views || []).map((v) => item(`data-v="salva" data-w="${v.id}"`, esc(v.name), 'vista', modo === '3d' && this.app.vistaSalva === v.id && !this.app.emPrancha)).join('') +
-      '<li class="grupo-mapa grupo-acao"><span>Caderno de pranchas</span><button class="mini" id="bNovaFolha" title="Nova prancha">+</button></li>' +
-      (d.sheets || []).map((f) => item(`data-v="folha" data-f="${f.id}"`, `${esc(f.numero)} · ${esc(f.nome)}`, f.formato, this.app.emPrancha && this.app.folhaAtual === f.id)).join('') +
-      `<li data-v="legal" class="acao-mapa"><span>⚙︎ Montar Projeto legal</span><span class="meta"></span></li>` +
-      ((d.sheets || []).length ? `<li data-v="publicar" class="acao-mapa"><span>⤓ Publicar caderno (PDF)</span><span class="meta"></span></li>` : '');
-    $('#mapaProjeto').querySelectorAll('li[data-v]').forEach((li) => (li.onclick = () => {
-      const v = li.dataset.v;
-      this.app.vistaSalva = null;
-      if (v === 'planta') { if (this.app.renderer.modo === 'planta') { if (li.dataset.n !== this.app.nivelAtualId) this.app.mudarNivel(li.dataset.n); } else { this.app.nivelAtualId = li.dataset.n; this.app.modo('planta'); } }
-      if (v === 'corte') this.app.abrirCorte(li.dataset.s);
-      if (v === '3d') this.app.modo('3d');
-      if (v === 'folha') { this.app.abrirFolha(li.dataset.f); return; }
-      if (v === 'legal') { this.app.projetoLegal(); return; }
-      if (v === 'publicar') { this.app.publicarCaderno(); return; }
-      if (v === 'salva') { const w = d.views.find((x) => x.id === li.dataset.w); if (w) { Object.assign(this.app.renderer.cam, JSON.parse(JSON.stringify(w.cam))); this.app.modo('3d'); this.app.vistaSalva = w.id; this.atualizar(); } }
-    }));
-    $('#mapaProjeto').querySelectorAll('li[data-v=planta]').forEach((li) => (li.ondblclick = () => this.editarNivel(li.dataset.n)));
-    $('#bNovaFolha').onclick = (ev) => { ev.stopPropagation(); this.app.novaFolha(); };
-    $('#bNovoNivel').onclick = (ev) => { ev.stopPropagation(); m.operar('Novo nível', (dd) => {
-      const top = [...dd.levels].sort((a, b) => b.elevation - a.elevation)[0];
-      const id = 'N' + dd.seq++;
-      dd.levels.push({ id, name: `Nível ${dd.levels.length}`, elevation: Math.round((top.elevation + 3) * 100) / 100, height: 2.8 });
-    }); };
-    // camadas
-    const ICO_OLHO = '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
-    const ICO_TRAVA = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
-    $('#listaCamadas').innerHTML = d.layers.map((l) => {
-      const n = m.elementos.filter((e) => e.layer === l.id).length;
-      return `<li data-l="${l.id}" class="${l.visible === false ? 'apagada' : ''}"><span class="nome-c">${esc(l.name)}</span><span class="meta">${n}</span>
-        <button class="mini olho${l.visible === false ? ' off' : ''}" data-x="vis" title="Mostrar/ocultar">${ICO_OLHO}</button>
-        <button class="mini trava${l.locked ? ' on' : ''}" data-x="trava" title="Travar/destravar">${ICO_TRAVA}</button></li>`;
-    }).join('');
-    $('#listaCamadas').querySelectorAll('li').forEach((li) => {
-      const id = li.dataset.l;
-      li.querySelectorAll('button').forEach((b) => (b.onclick = (ev) => {
-        ev.stopPropagation();
-        m.operar(b.dataset.x === 'vis' ? 'Mostrar camada' : 'Travar camada', (dd) => { const l = dd.layers.find((x) => x.id === id); if (b.dataset.x === 'vis') l.visible = l.visible === false; else l.locked = !l.locked; });
-        if (b.dataset.x === 'vis' || b.dataset.x === 'trava') for (const sid of [...this.app.selecao]) { const e = m.el(sid); if (e && (!m.visivel(e) || m.travado(e))) this.app.selecao.delete(sid); }
-      }));
-      li.onclick = () => { this.app.selecao = new Set(m.elementos.filter((e) => e.layer === id && m.visivel(e) && !m.travado(e)).map((e) => e.id)); this.app.selecionar(null, true); };
-      li.ondblclick = () => this.renomearCamada(id);
-    });
-    // ambientes do nível (quadro de áreas)
-    const zs = m.elementos.filter((e) => e.cls === 'zone' && e.level === this.app.nivelAtualId).sort((a, b) => String(a.number).localeCompare(String(b.number)));
-    const geos = this.app.geos || new Map();
-    const tot = zs.reduce((s, e) => s + (geos.get(e.id)?.area || 0), 0);
-    $('#listaAmbientes').innerHTML = zs.length ? zs.map((e) => `<li data-z="${e.id}" class="${this.app.selecao.has(e.id) ? 'ativo' : ''}"><span><i class="pinta" style="background:${(CATEGORIAS_AMBIENTE.find((c) => c[0] === e.cat) || CATEGORIAS_AMBIENTE[0])[2]}"></i>${esc(e.number)} · ${esc(e.name)}</span><span class="meta">${fmt(geos.get(e.id)?.area || 0)} m²</span></li>`).join('') +
-      `<li class="total"><span>Total do nível</span><span class="meta">${fmt(tot)} m²</span></li>` : '<li class="vazia"><span>Use Ambiente (Z) e clique dentro das paredes</span></li>';
-    $('#listaAmbientes').querySelectorAll('li[data-z]').forEach((li) => (li.onclick = () => this.app.selecionar(li.dataset.z)));
-    // modelo
-    const cont = (c) => m.elementos.filter((e) => e.cls === c).length;
-    const portas = m.elementos.filter((e) => e.cls === 'opening' && m.medidasAbertura(e).kind === 'door').length;
-    $('#listaElementos').innerHTML = [['Paredes', cont('wall'), 'wall'], ['Lajes', cont('slab'), 'slab'], ['Portas', portas, 'door'], ['Janelas', cont('opening') - portas, 'window'], ['Pilares', cont('column'), 'column'], ['Vigas', cont('beam'), 'beam'], ['Objetos', cont('object'), 'object'], ['Ambientes', cont('zone'), 'zone'], ...(cont('mass') ? [['Formas', cont('mass'), 'mass']] : []), ...(cont('mesh') ? [['Peças do SketchUp', cont('mesh'), 'mesh']] : [])]
-      .map(([n, k, c]) => `<li data-c="${c}"><span>${n}</span><span class="meta">${k}</span></li>`).join('');
-    $('#listaElementos').querySelectorAll('li').forEach((li) => (li.onclick = () => {
-      const c = li.dataset.c;
-      this.app.selecao = new Set(m.elementos.filter((e) => (c === 'door' || c === 'window') ? e.cls === 'opening' && m.medidasAbertura(e).kind === c : e.cls === c).map((e) => e.id));
-      this.app.selecionar(null, true);
-    }));
-    // quantitativos
-    const q = quantitativos(m, this.app.geos || new Map());
-    const soma = (f, k) => q.filter(f).reduce((s, l) => s + (l[k] || 0), 0);
-    $('#quantitativos').innerHTML = [
-      ['Paredes (comprimento)', fmt(soma((l) => l.cls === 'wall', 'comprimento')) + ' m'],
-      ['Paredes (área líquida)', fmt(soma((l) => l.cls === 'wall', 'area')) + ' m²'],
-      ['Alvenaria (volume)', fmt(soma((l) => l.cls === 'wall', 'volume')) + ' m³'],
-      ['Lajes (área)', fmt(soma((l) => l.cls === 'slab', 'area')) + ' m²'],
-      ['Concreto (volume)', fmt(soma((l) => l.cls === 'slab', 'volume')) + ' m³'],
-      ['Esquadrias (área)', fmt(soma((l) => l.cls === 'opening', 'area')) + ' m²'],
-      ['Estrutura (volume)', fmt(soma((l) => l.cls === 'column' || l.cls === 'beam', 'volume')) + ' m³'],
-      ['Ambientes (área útil)', fmt(soma((l) => l.cls === 'zone', 'area')) + ' m²'],
-      ['Objetos', String(q.filter((l) => l.cls === 'object').length) + ' un'],
-    ].map(([a, b]) => `<span class="q-rot">${a}</span><span class="q-val">${b}</span>`).join('');
+    desenharNavegador(this);
+    desenharBandeja(this);
     this.inspetor();
     this.barra();
+  }
+
+  renomearVista(id) {
+    const m = this.app.modelo, v = (m.doc.views || []).find((x) => x.id === id);
+    const li = document.querySelector(`#mapaProjeto li[data-w="${id}"]`);
+    if (!li || !v) return;
+    li.onclick = null;
+    li.innerHTML = `<input class="ed-nome" value="${esc(v.name)}" aria-label="Nome da vista"><button class="mini" data-apagar title="Apagar a vista">×</button>`;
+    const n = li.querySelector('input');
+    n.focus(); n.select();
+    let feito = false;
+    const salvar = () => { if (feito) return; feito = true; m.operar('Renomear vista', (dd) => { const x = dd.views.find((y) => y.id === id); x.name = n.value.trim() || x.name; }); };
+    li.querySelector('[data-apagar]').onmousedown = (e) => { e.preventDefault(); feito = true; m.operar('Apagar vista', (dd) => { dd.views = dd.views.filter((y) => y.id !== id); }); };
+    n.onkeydown = (e) => { if (e.key === 'Enter') salvar(); if (e.key === 'Escape') { feito = true; this.atualizar(); } e.stopPropagation(); };
+    n.onblur = salvar;
+  }
+
+  dialogoQuadro(ref) {
+    const q = quadroDe(this.app.modelo, this.app.geos || new Map(), ref);
+    if (!q) return;
+    const tab = `<table class="tabela"><thead><tr>${q.colunas.map((c) => `<th class="${c[2] === 'd' ? 'num' : ''}">${esc(c[0])}</th>`).join('')}</tr></thead><tbody>` +
+      (q.linhas.length ? q.linhas.map((l) => `<tr>${l.map((x, i) => `<td class="${q.colunas[i][2] === 'd' ? 'num' : ''}">${esc(x)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${q.colunas.length}">Nada para listar ainda.</td></tr>`) +
+      (q.total ? `<tr class="total">${q.total.map((x, i) => `<td class="${q.colunas[i][2] === 'd' ? 'num' : ''}">${esc(x)}</td>`).join('')}</tr>` : '') + '</tbody></table>';
+    this.abrirDialogo(`<h2>${esc(q.titulo.toUpperCase())}</h2><p class="sub">Lista viva: acompanha o modelo. Para pôr numa prancha, use Pranchas → selecione a prancha → Quadro.</p>
+      <div class="tabela-rolar">${tab}</div><div class="linha-acoes"><button class="botao primario" data-fechar>Fechar</button></div>`);
+  }
+
+  dialogoAtalhos() {
+    const linhas = [...GRUPOS.flatMap((g) => g.ferramentas.filter((id) => FERRAMENTAS[id].pronta && FERRAMENTAS[id].tecla).map((id) => [FERRAMENTAS[id].tecla, FERRAMENTAS[id].nome, g.nome])),
+      ...EDICAO.filter((e) => e !== '|').map((e) => [e[2], e[1], 'Edição']),
+      ['Ctrl Z / Ctrl Shift Z', 'Desfazer / refazer', 'Geral'], ['P', 'Alternar 3D e planta', 'Vista'], ['Shift Z', 'Enquadrar tudo', 'Vista'], ['Esc', 'Cancelar / voltar a Selecionar', 'Geral'], ['Ctrl P', 'Pranchas em PDF', 'Arquivo']];
+    this.abrirDialogo(`<h2>ATALHOS DE TECLADO</h2><p class="sub">Digite a medida a qualquer momento: ela vai para a caixa Medida, como no SketchUp.</p>
+      <div class="tabela-rolar"><table class="tabela"><thead><tr><th>Tecla</th><th>Comando</th><th>Grupo</th></tr></thead><tbody>${linhas.map((l) => `<tr><td><kbd>${esc(l[0])}</kbd></td><td>${esc(l[1])}</td><td>${esc(l[2])}</td></tr>`).join('')}</tbody></table></div>
+      <div class="linha-acoes"><button class="botao primario" data-fechar>Fechar</button></div>`);
+  }
+
+  dialogoCatalogo() {
+    const h = resumoCatalogo().map((g) => `<div class="grupo-tit">${esc(g.grupo.toUpperCase())}${g.ref ? ` <small>· ${esc(g.ref)}</small>` : ''}</div>
+      <div class="cat-grade">${g.ferramentas.map((f) => `<div class="cat-item${f.pronta ? '' : ' em-breve'}"><svg viewBox="0 0 24 24">${ICONES[f.id] || ''}</svg><span>${esc(f.nome)}</span><em>${f.pronta ? (f.tecla || '✓') : esc(f.versao)}</em></div>`).join('')}</div>`).join('');
+    this.abrirDialogo(`<h2>CATÁLOGO DE FERRAMENTAS</h2><p class="sub">Toda ferramenta tem o seu lugar na caixa. As que estão em cinza já têm grupo e versão marcados no roteiro.</p>${h}
+      <div class="linha-acoes"><button class="botao primario" data-fechar>Fechar</button></div>`);
   }
 
   barra() {
@@ -1084,16 +1012,16 @@ class UI {
       h = `<h2>${f === 'porta' ? 'Porta' : 'Janela'}</h2><p class="sub">Passe sobre uma parede · F inverte o lado</p>` +
         campoSel('Tipo', 'op_tipo', m.doc.openingTypes.filter((t) => t.kind === kind).map((t) => [t.id, t.name]), o.type);
     }
-    box.hidden = !h;
+    if (!h) h = '<p class="nada-sel">Nada selecionado.<br>Escolha uma ferramenta ou clique num elemento para ver as informações dele.</p>';
     box.innerHTML = h;
-    if (!h) return;
+    if (h.startsWith('<p class="nada-sel"')) return;
     this.ligarInspetor(sel, f);
   }
 
   // ---------- inspetor da prancha ----------
   inspetorFolha() {
     const app = this.app, m = app.modelo, box = $('#inspetor'), f = app.folha();
-    if (!f) { box.hidden = true; return; }
+    if (!f) { box.innerHTML = '<p class="nada-sel">Nenhuma prancha aberta.</p>'; return; }
     const secs = app.secoes();
     const v = f.vistas.find((x) => x.id === app.vistaFolhaSel);
     const escOps = ESCALAS.map((e) => [String(e), `1:${e}`]);
@@ -1113,7 +1041,6 @@ class UI {
         '<div class="linha-acoes"><button class="botao" data-fa="arrumar">Arrumar as vistas</button><button class="botao" data-fa="publicarFolha">PDF desta prancha</button></div>' +
         '<div class="linha-acoes"><button class="botao perigo" data-fa="apagarFolha">Apagar a prancha</button></div>';
     }
-    box.hidden = false;
     box.innerHTML = h;
     const mudarF = (nome, fn) => m.operar(nome, (d) => fn(d.sheets.find((x) => x.id === f.id)));
     const ao = (id, fn) => { const x = box.querySelector('#' + id); if (x) x.onchange = () => fn(x.value); };

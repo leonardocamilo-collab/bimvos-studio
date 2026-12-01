@@ -66,7 +66,7 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
   const pessoa = e(`IFCPERSON($,${str(doc.author || 'Autor')},$,$,$,$,$,$)`);
   const org = e(`IFCORGANIZATION($,'BIMVOS',$,$,$)`);
   const po = e(`IFCPERSONANDORGANIZATION(${pessoa},${org},$)`);
-  const app = e(`IFCAPPLICATION(${org},'0.5','BIMVOS Studio','BIMVOS-STUDIO')`);
+  const app = e(`IFCAPPLICATION(${org},'0.5.1','BIMVOS Studio','BIMVOS-STUDIO')`);
   const dono = e(`IFCOWNERHISTORY(${po},${app},$,.ADDED.,$,$,$,${agoraS})`);
   const OH = dono;
 

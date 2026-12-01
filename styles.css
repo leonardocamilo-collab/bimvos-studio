@@ -284,3 +284,156 @@ body.modo-prancha .rodape, body.modo-prancha #vazio { visibility: hidden !import
 .vista-alvo:hover { fill: rgba(0, 113, 227, 0.04); stroke: rgba(0, 113, 227, 0.45); stroke-dasharray: 4 3; }
 .vista-alvo.sel { fill: rgba(143, 212, 0, 0.06); stroke: #6f9600; stroke-dasharray: none; }
 .lista.mapa li.acao-mapa span:first-child { color: #0b5bb5; font-weight: 500; }
+
+/* =====================================================================
+   ESTRUTURA DO SOFTWARE (0.5.1) — menus · opções rápidas · Navegador ·
+   caixa de ferramentas em grupos · barra de edição · Bandeja · status
+   ===================================================================== */
+.topo { grid-template-columns: 1fr auto 1fr; }
+.marca { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.menus { display: flex; gap: 1px; margin-left: 6px; }
+.menu-bt { border: 0; background: transparent; padding: 5px 9px; border-radius: 7px; cursor: pointer; font-weight: 500; color: var(--texto); font-size: 13px; }
+.menu-bt:hover, .menu-wrap:has(.menu.aberto) .menu-bt { background: rgba(0, 0, 0, 0.06); }
+.menus .menu { left: 0; right: auto; top: 34px; min-width: 260px; }
+.menu button { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.menu button kbd { font: 500 11px var(--fonte); color: var(--texto-3); }
+.menu button em { font: 600 10px var(--fonte); font-style: normal; color: var(--texto-3); background: rgba(118, 118, 128, 0.12); padding: 1px 6px; border-radius: 999px; }
+.menu button:disabled { color: var(--texto-3); cursor: default; }
+.menu button:disabled:hover { background: transparent; color: var(--texto-3); }
+.menu button:hover kbd { color: rgba(255, 255, 255, 0.75); }
+.centro .nome-projeto { text-align: center; font-weight: 600; color: var(--texto); min-width: 200px; }
+
+.opcoes-rapidas { position: fixed; top: 62px; left: 264px; display: flex; align-items: center; gap: 6px; padding: 4px; z-index: 14;
+  background: var(--vidro); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border: 1px solid var(--borda); border-radius: 12px; box-shadow: var(--sombra); }
+.opcoes-rapidas .segmentado { margin: 0; }
+
+/* Navegador */
+.navegador { display: flex; flex-direction: column; padding: 6px; }
+.abas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 2px; background: rgba(118, 118, 128, 0.12); border-radius: 9px; margin-bottom: 6px; flex: none; }
+.abas button { border: 0; background: transparent; padding: 5px 0; border-radius: 7px; cursor: pointer; font-size: 11.5px; font-weight: 500; color: var(--texto-2); }
+.abas button.ativo { background: #fff; color: var(--texto); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.navegador .titulo-sec { margin: 6px 8px 2px; }
+.navegador .lista.mapa { overflow: auto; flex: 1; padding: 0 2px; }
+.lista.mapa li.grupo-mapa { display: flex; justify-content: space-between; align-items: center; }
+.lista li.vazia { cursor: default; color: var(--texto-3); font-size: 12px; }
+.lista li.vazia:hover { background: transparent; }
+.lista li.em-breve { color: var(--texto-3); cursor: default; }
+.lista li.em-breve:hover { background: transparent; }
+
+/* Caixa de ferramentas em grupos */
+.dock { align-items: flex-end; gap: 0; padding: 4px 6px 6px; }
+.grupo-caixa { position: relative; display: flex; flex-direction: column; align-items: stretch; padding: 0 4px; }
+.grupo-caixa + .grupo-caixa { border-left: 1px solid var(--borda); }
+.grupo-caixa .itens { display: flex; gap: 1px; }
+.rotulo-grupo { border: 0; background: transparent; font: 600 9.5px var(--fonte); letter-spacing: 0.06em; text-transform: uppercase; color: var(--texto-3); padding: 2px 4px 3px; cursor: pointer; border-radius: 6px; white-space: nowrap; }
+.rotulo-grupo i { font-style: normal; margin-left: 3px; opacity: 0.7; }
+.rotulo-grupo:hover, .grupo-caixa.aberto .rotulo-grupo { color: var(--texto); background: rgba(0, 0, 0, 0.05); }
+.grupo-caixa.tem-ativa .rotulo-grupo { color: var(--texto); }
+.dock .itens button { width: 50px; height: 48px; }
+.pop-grupo { display: none; position: absolute; bottom: calc(100% + 12px); left: 0; min-width: 230px; padding: 6px; z-index: 30;
+  background: var(--vidro-forte); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--borda); border-radius: 12px; box-shadow: var(--sombra); }
+.grupo-caixa.aberto .pop-grupo { display: block; }
+.pop-tit { font: 600 10.5px var(--fonte); letter-spacing: 0.06em; color: var(--texto-3); padding: 4px 8px 6px; display: flex; flex-direction: column; }
+.pop-tit small { font-weight: 500; letter-spacing: 0; text-transform: none; }
+.dock .pop-grupo button { position: static; width: 100%; height: 32px; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 0 8px; border-radius: 8px; color: var(--texto); }
+.dock .pop-grupo button svg { width: 18px; height: 18px; flex: none; }
+.dock .pop-grupo button span { font-size: 12.5px; flex: 1; text-align: left; }
+.dock .pop-grupo button kbd { position: static; font-size: 10.5px; }
+.dock .pop-grupo button em { font: 600 10px var(--fonte); font-style: normal; color: var(--texto-3); background: rgba(118, 118, 128, 0.12); padding: 1px 6px; border-radius: 999px; }
+.dock .pop-grupo button:disabled { color: var(--texto-3); cursor: default; }
+.dock .pop-grupo button:disabled:hover { background: transparent; }
+.dock .pop-grupo button.ativo::after { display: none; }
+
+/* Bandeja */
+.bandeja { position: fixed; right: 12px; top: 64px; bottom: 96px; width: 284px; overflow: auto; z-index: 10; padding: 4px;
+  background: var(--vidro); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); }
+.painel + .painel { border-top: 1px solid var(--borda); }
+.cab-painel { width: 100%; display: flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 9px 8px; cursor: pointer; border-radius: 8px;
+  font: 600 10.5px var(--fonte); letter-spacing: 0.06em; color: var(--texto-2); }
+.cab-painel:hover { background: rgba(0, 0, 0, 0.04); }
+.cab-painel i { font-style: normal; display: inline-block; transition: transform 0.15s; width: 10px; color: var(--texto-3); }
+.painel.aberto .cab-painel i { transform: rotate(90deg); }
+.cab-painel span { flex: 1; text-align: left; }
+.cab-painel small { font-weight: 500; letter-spacing: 0; color: var(--texto-3); font-variant-numeric: tabular-nums; }
+.corpo-painel { display: none; padding: 0 6px 10px; }
+.painel.aberto .corpo-painel { display: block; }
+.barra-painel { display: flex; justify-content: flex-end; margin: -4px 0 4px; }
+.botao.pequeno { padding: 3px 10px; font-size: 12px; }
+.bandeja .inspetor { position: static; width: auto; max-height: none; overflow: visible; padding: 2px 4px 0; background: transparent; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.nada-sel { color: var(--texto-3); font-size: 12px; margin: 0 0 4px; line-height: 1.5; }
+.lista .pinta { display: inline-block; width: 9px; height: 9px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, 0.12); margin-right: 7px; vertical-align: -1px; }
+.lista.arvore li { padding-top: 3px; padding-bottom: 3px; }
+.lista.arvore li i { font-style: normal; display: inline-block; width: 12px; color: var(--texto-3); transition: transform 0.15s; }
+.lista.arvore li.aberto > span > i { transform: rotate(90deg); }
+.lista.arvore li.arv-n { font-weight: 600; }
+.lista.arvore li.arv-c { padding-left: 18px; }
+.lista.arvore li.arv-e { padding-left: 42px; font-size: 12px; }
+.lista.arvore li.apagada { opacity: 0.45; }
+.bib-bandeja .biblioteca { grid-template-columns: 1fr 1fr; }
+
+/* status (ferramenta ativa) no rodapé */
+.rodape { left: 264px; right: 308px; justify-content: space-between; }
+.status { pointer-events: none; font: 600 11px var(--fonte); letter-spacing: 0.04em; color: var(--texto-2); background: var(--vidro-forte); border: 1px solid var(--borda); border-radius: 999px; padding: 5px 12px; box-shadow: var(--sombra); }
+.bussola { right: 312px; }
+
+/* catálogo (Ajuda) */
+.cat-grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0 12px; }
+.cat-item { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid var(--borda); border-radius: 10px; background: #fff; font-size: 12px; font-weight: 500; }
+.cat-item svg { width: 18px; height: 18px; flex: none; }
+.cat-item span { flex: 1; }
+.cat-item em { font: 600 10px var(--fonte); font-style: normal; color: var(--texto-3); }
+.cat-item.em-breve { color: var(--texto-3); background: rgba(255, 255, 255, 0.5); }
+.tabela td.num, .tabela th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tabela tr.total td { font-weight: 600; }
+.dialogo kbd { font: 600 11px var(--fonte); background: rgba(118, 118, 128, 0.12); padding: 1px 6px; border-radius: 5px; }
+
+/* esconder painéis (Vista → Mostrar/ocultar) */
+body.sem-navegador .navegador { display: none; }
+body.sem-navegador .opcoes-rapidas { left: 12px; }
+body.sem-navegador .rodape { left: 12px; }
+body.sem-bandeja .bandeja { display: none; }
+body.sem-bandeja .rodape { right: 12px; }
+body.sem-bandeja .bussola { right: 22px; }
+@media (max-width: 1100px) { .bandeja { width: 240px; } .rodape { right: 264px; } .bussola { right: 268px; } .dock .itens button span { display: none; } .dock .itens button { width: 40px; } }
+@media (max-width: 900px) { .bandeja { display: none; } .opcoes-rapidas { left: 12px; } .rodape { right: 12px; } .menus .menu-bt { padding: 5px 6px; } }
+
+.dica { bottom: 104px; }
+.painel-sol { bottom: 106px; }
+.grupo-caixa:last-child .pop-grupo, .grupo-caixa:nth-last-child(2) .pop-grupo { left: auto; right: 0; }
+
+/* barra de status (embaixo, de ponta a ponta), como no SketchUp e no ArchiCAD */
+.rodape { left: 0; right: 0; bottom: 0; height: 34px; padding: 0 12px; display: flex; align-items: center; gap: 12px; justify-content: flex-start; pointer-events: auto;
+  background: var(--vidro); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-top: 1px solid var(--borda); }
+.rodape .status { box-shadow: none; padding: 3px 10px; flex: none; }
+.rodape .dica { position: static; transform: none; flex: 1; text-align: left; max-width: none; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rodape .dica:empty { display: block; }
+.rodape .vcb { padding: 3px 4px 3px 10px; box-shadow: none; flex: none; }
+.rodape .vcb input { padding: 3px 8px; }
+.dock { bottom: 44px; }
+.lateral, .bandeja { bottom: 44px; }
+.pop-grupo { bottom: calc(100% + 10px); }
+.painel-sol { bottom: 136px; }
+.bussola { bottom: 140px; }
+body.sem-navegador .rodape, body.sem-bandeja .rodape { left: 0; right: 0; }
+@media (max-width: 1100px) { .rodape { right: 0; } }
+@media (max-width: 900px) { .rodape { left: 0; right: 0; } }
+.rotulo-grupo { display: flex; align-items: center; justify-content: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.grupo-caixa[data-g=selecao] .rotulo-grupo { visibility: hidden; }
+.dock .itens button.previa { opacity: 0.38; cursor: pointer; }
+.dock .rotulo-grupo { width: auto; height: 20px; flex-direction: row; gap: 3px; font-size: 9.5px; font-weight: 600; color: var(--texto-3); position: static; }
+.dock .rotulo-grupo:hover, .dock .grupo-caixa.aberto .rotulo-grupo { background: rgba(0, 0, 0, 0.05); color: var(--texto); }
+.dock .grupo-caixa.tem-ativa .rotulo-grupo { color: var(--texto); }
+/* caixa de ferramentas: só ícones (nomes no rótulo do grupo, na dica e no menu do grupo); centrada entre os painéis */
+.dock { left: calc(264px + (100vw - 264px - 308px) / 2); }
+.dock .itens button { width: 40px; height: 40px; }
+.dock .itens button span { display: none; }
+.dock .itens button kbd { top: 2px; right: 3px; font-size: 8.5px; }
+@media (min-width: 1760px) { .dock .itens button { width: 50px; height: 48px; } .dock .itens button span { display: block; } }
+body.sem-navegador .dock { left: calc(12px + (100vw - 12px - 308px) / 2); }
+body.sem-bandeja .dock { left: calc(264px + (100vw - 264px - 12px) / 2); }
+/* barra de edição ao lado das opções rápidas, como a Pet Palette surge junto do elemento */
+.barra-edicao { top: 62px; left: 596px; transform: translateY(-8px); }
+.barra-edicao.visivel { transform: translateY(0); }
+body.sem-navegador .barra-edicao { left: 344px; }
+.grupo-caixa { padding: 0 3px; }
+@media (max-width: 1600px) { .barra-edicao button span { display: none; } .barra-edicao button { padding: 0 8px; } }

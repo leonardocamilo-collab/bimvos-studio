@@ -2,6 +2,29 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.5.1 · 30/11/2026 · Estrutura do software
+
+Pedido do Leonardo: antes de mais ferramentas, organizar o software como o ArchiCAD e o SketchUp. Nada de ferramentas soltas: cada uma com o seu lugar.
+
+- **Catálogo único** (`js/ui/catalogo.js`): grupos, ferramentas (prontas e previstas, com a versão do roteiro), barra de edição, atalhos, menus, abas do Navegador e painéis da Bandeja. A interface é montada a partir dele.
+- **Barra de menus:** Arquivo, Editar, Vista, Criar, Documentar, Projeto, Ajuda. Os comandos futuros aparecem em cinza com a versão (Importar IFC/DWG 0.7, Tipos e Combinações de camadas 0.6).
+- **Caixa de ferramentas em grupos**, como a Toolbox do ArchiCAD:
+  - Desenho livre, Construção, Aberturas, Interiores, Documentação, Medição e eixos, Paramétrico;
+  - cada grupo abre o seu catálogo completo (▾).
+- **Navegador com os quatro mapas:** Projeto, Vistas, Pranchas, Publicar.
+  - O Mapa do Projeto ganhou Listas e quadros (áreas, esquadrias, estatísticas) que abrem ao vivo.
+  - As vistas salvas guardam as camadas visíveis e as restauram ao abrir. Dois cliques renomeiam ou apagam.
+  - Publicar reúne o caderno em PDF, o IFC 2x3/4/4.3, o .bimvos e a imagem.
+- **Bandeja à direita**, como a Default Tray do SketchUp:
+  - Informações (o antigo inspetor) sempre em cima;
+  - Camadas, Estrutura (Outliner: nível → classe → elemento, com seleção), Materiais, Biblioteca (escolher um móvel já ativa Objeto), Ambientes, Quantitativos;
+  - cada painel abre e fecha, e o estado é lembrado.
+- **Opções rápidas** (3D/Planta, nível, sol) e **barra de status** (ferramenta ativa, dica, Medida).
+- **Ajuda:** Catálogo de ferramentas e Atalhos de teclado.
+- **Código:** a interface saiu do `app.js` para `js/ui/` (catálogo, ícones, menus, caixa, navegador, bandeja).
+- **Documentação:** `docs/ARQUITETURA.md` com o mapa ArchiCAD/SketchUp → Studio e o passo a passo para entrar uma ferramenta nova.
+- **Testes:** `test/catalogo.test.js` (12 verificações): toda ferramenta pronta existe, tem ícone e grupo, e os atalhos não colidem.
+
 ## 0.5.0 · 30/11/2026 · Caderno de Pranchas, quadros e Projeto legal
 
 Pedido do Leonardo: o estudo de sol e depois a 0.5.

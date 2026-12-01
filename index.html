@@ -12,71 +12,38 @@
 <header class="topo">
   <div class="marca">
     <svg viewBox="0 0 24 24" class="logo" aria-hidden="true"><defs><linearGradient id="gLogo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d8ff5a"/><stop offset="1" stop-color="#8fd400"/></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#gLogo)"/><path d="M7 16V8h5.2a2.3 2.3 0 0 1 0 4.6H7m5.6 0a2.3 2.3 0 0 1 0 4.6H7" fill="none" stroke="#1b1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <span class="nome-app">BIMVOS Studio</span>
-    <span class="sep">/</span>
-    <input id="nomeProjeto" class="nome-projeto" spellcheck="false" aria-label="Nome do projeto">
+    <nav class="menus" id="menus" aria-label="Menus"></nav>
   </div>
   <div class="centro">
-    <div class="segmentado" role="tablist">
-      <button data-modo="3d" class="ativo" role="tab">3D</button>
-      <button data-modo="planta" role="tab">Planta</button>
-    </div>
-    <button class="icone sol-bt" id="bSol" title="Estudo de sol e sombras"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
-    <label class="nivel-pill"><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5-9-5z M3 14l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-      <select id="nivel" aria-label="Nível atual"></select></label>
+    <input id="nomeProjeto" class="nome-projeto" spellcheck="false" aria-label="Nome do projeto">
   </div>
   <div class="acoes">
     <button class="icone" id="bDesfazer" title="Desfazer (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="icone" id="bRefazer" title="Refazer (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <div class="menu-wrap">
-      <button class="botao" id="bProjeto">Projeto</button>
-      <div class="menu" id="menuProjeto">
-        <button data-acao="local">Local, norte e levantamento…</button>
-        <button data-acao="materiais">Materiais…</button>
-        <hr>
-        <button data-acao="eixoReset">Voltar ao eixo do projeto</button>
-      </div>
-    </div>
-    <div class="menu-wrap">
-      <button class="botao" id="bArquivo">Arquivo</button>
-      <div class="menu" id="menuArquivo">
-        <button data-acao="novo">Novo projeto</button>
-        <button data-acao="exemplo">Abrir o exemplo (casa)</button>
-        <button data-acao="abrir">Abrir…</button>
-        <button data-acao="skp">Importar SketchUp (.skp)…</button>
-        <hr>
-        <button data-acao="salvar">Salvar (.bimvos)</button>
-        <button data-acao="ifc">Exportar IFC (2x3, 4, 4.3)…</button>
-        <button data-acao="pdf">Pranchas em PDF…<kbd>Ctrl P</kbd></button>
-        <button data-acao="png">Salvar imagem da vista</button>
-      </div>
-    </div>
     <button class="licenca" id="bLicenca" title="Licença"><i></i>Educacional</button>
   </div>
 </header>
 
-<aside class="lateral" id="lateral">
-  <section>
-    <div class="titulo-sec"><span>MAPA DO PROJETO</span><button class="mini" id="bSalvarVista" title="Salvar a vista 3D atual">+</button></div>
-    <ul id="mapaProjeto" class="lista mapa"></ul>
-  </section>
-  <section>
-    <div class="titulo-sec"><span>CAMADAS</span><button class="mini" id="bNovaCamada" title="Nova camada">+</button></div>
-    <ul id="listaCamadas" class="lista camadas"></ul>
-  </section>
-  <section>
-    <div class="titulo-sec"><span>AMBIENTES</span></div>
-    <ul id="listaAmbientes" class="lista ambientes"></ul>
-  </section>
-  <section>
-    <div class="titulo-sec"><span>MODELO</span></div>
-    <ul id="listaElementos" class="lista"></ul>
-  </section>
-  <section>
-    <div class="titulo-sec"><span>QUANTITATIVOS</span></div>
-    <div id="quantitativos" class="quant"></div>
-  </section>
+<!-- barra de opções rápidas (Quick Options do ArchiCAD): o que vale para a vista inteira -->
+<div class="opcoes-rapidas" id="opcoesRapidas">
+  <div class="segmentado" role="tablist">
+    <button data-modo="3d" class="ativo" role="tab">3D</button>
+    <button data-modo="planta" role="tab">Planta</button>
+  </div>
+  <label class="nivel-pill"><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5-9-5z M3 14l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    <select id="nivel" aria-label="Nível atual"></select></label>
+  <button class="icone sol-bt" id="bSol" title="Estudo de sol e sombras"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+</div>
+
+<!-- NAVEGADOR (ArchiCAD): Projeto · Vistas · Pranchas · Publicar -->
+<aside class="lateral navegador" id="lateral" aria-label="Navegador">
+  <div class="abas" id="abasNav" role="tablist"></div>
+  <div class="titulo-sec"><span id="tituloNav">MAPA DO PROJETO</span></div>
+  <ul id="mapaProjeto" class="lista mapa"></ul>
 </aside>
+
+<!-- BANDEJA (SketchUp): Informações, Camadas, Estrutura, Materiais, Biblioteca, Ambientes, Quantitativos -->
+<aside class="bandeja" id="bandeja" aria-label="Bandeja"></aside>
 
 <main class="palco">
   <canvas id="vista"></canvas>
@@ -86,12 +53,11 @@
   <div id="bussola" class="bussola" title="Norte verdadeiro (Projeto ▸ Local)"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-opacity=".18"/><path d="M20 5l5 15h-10z" fill="#1d1d1f"/><path d="M20 35l-5-15h10z" fill="#c7c7cc"/></svg><b>N</b></div>
   <div id="vazio" class="vazio">
     <h1>Comece pelo desenho.</h1>
-    <p>Escolha <b>Parede</b> no dock e clique na grade. Digite a medida a qualquer momento.</p>
+    <p>Escolha <b>Parede</b> na caixa de ferramentas e clique na grade. Digite a medida a qualquer momento.</p>
     <div class="vazio-acoes"><button class="botao primario" id="bComecar">Desenhar paredes</button><button class="botao" id="bExemplo">Ver o exemplo</button></div>
   </div>
 </main>
 
-<aside class="inspetor" id="inspetor" hidden></aside>
 
 <nav class="barra-edicao" id="barraEdicao" aria-label="Edição"></nav>
 <div class="painel-sol" id="painelSol" hidden>
@@ -106,7 +72,7 @@
 <nav class="dock" id="dock" aria-label="Ferramentas"></nav>
 
 <div class="rodape">
-  <div id="dica" class="dica"></div>
+  <span id="status" class="status">Selecionar</span><div id="dica" class="dica"></div>
   <label class="vcb"><span id="vcbRotulo">Medida</span><input id="vcb" autocomplete="off" spellcheck="false"></label>
 </div>
 
