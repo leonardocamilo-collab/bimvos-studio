@@ -1,6 +1,6 @@
 # MANUAL DE USO · BIMVOS STUDIO
 
-> Versão do manual: 0.6.2 · 30/11/2026 · acompanha o BIMVOS Studio 0.6.2 (protótipo)
+> Versão do manual: 0.6.3 · 30/11/2026 · acompanha o BIMVOS Studio 0.6.3 (protótipo)
 
 O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você desenha como num croqui, e cada traço já é informação: o tipo da parede, o material, a área, o volume, a porta com sua medida. Dessa informação saem a planta, os quantitativos e o arquivo IFC.
 
@@ -209,6 +209,26 @@ As anotações ficam na planta do nível (camada Cotas e cortes) e saem no PDF. 
 - **Elevação:** como o Corte, mas a vista não corta o modelo. Desenhe a linha de onde se olha (F inverte). Ela entra no Navegador em Fachadas, ao lado das quatro automáticas.
 - **Câmera:** clique onde está o olho e depois para onde ele olha. A vista 3D, a 1,60 m do piso, abre na hora e fica no Mapa de Vistas, com as camadas. O símbolo da câmera aparece na planta do nível.
 - **Axonometria:** Navegador → Projeto → 3D → Axonometria, ou Vista → Axonometria. É uma projeção paralela, sem perspectiva, que já abre num ângulo isométrico.
+
+## 4b4. ABERTURA, TIPOS E PRANCHAS-MODELO
+
+### Abertura (vão e furo)
+Na barra de informações há dois métodos:
+- **Na parede:** vão sem esquadria, como passagem ou shaft. Passe sobre a parede e clique, ou digite a distância da ponta. Os tipos prontos são Vão 80 × 210, Passagem 150 × 240 e Shaft 40 × 40. No IFC, sai só o IfcOpeningElement, sem porta nem janela.
+- **Na laje:** furo para shaft ou vão de escada. Dois cantos opostos dentro da laje do nível (ou digite "1,2;2,8"). A planta mostra o furo com o X de vazio, a área da laje desconta o furo e o IFC leva o perfil vazado.
+
+### Tipos (Projeto → Tipos…)
+Como as Estruturas Compostas do ArchiCAD e os Tipos do Revit: mudar um tipo muda todos os elementos dele.
+- **Seis abas:** Paredes, Lajes, Esquadrias, Pilares, Vigas e Pele de vidro.
+- **Edição:** nome, medidas, cor e material, direto na tabela. A coluna "Usos" mostra quantos elementos usam o tipo.
+- **Novo, Duplicar (⧉) e Apagar (×).** Só se apaga um tipo sem uso.
+- **Paredes:** clique numa linha para ver as **camadas**, de uma face à outra (material e espessura). A espessura da parede é a soma das camadas.
+
+### Pranchas-modelo (mestres)
+No Navegador, aba Pranchas, há quatro mestres: A4 vertical, A3, A2 e A1 horizontais.
+- **O que o mestre define:** o formato e o carimbo (escritório, linha de baixo, responsável técnico, registro no CAU ou CREA e proprietário).
+- **Alcance:** mudar o mestre muda todas as pranchas que o usam.
+- **Na prancha:** em Informações, troque a **Prancha-modelo**; o formato vem junto.
 
 ## 4c. VISTAS: MAPA DO PROJETO, CORTES, FACHADAS E COTAS
 

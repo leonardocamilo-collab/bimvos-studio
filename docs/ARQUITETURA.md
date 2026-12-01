@@ -43,11 +43,11 @@ As seções seguem a Toolbox do ArchiCAD. Cada seção mostra as ferramentas pro
 | Seção | Referência | Prontas | Previstas |
 |---|---|---|---|
 | Seleção | todos | Seta (V), Medir (T) | — |
-| Modelagem | ArchiCAD, Revit | Parede (W), Laje (S), Pilar (I), Viga (G), Porta (D), Janela (J), Objeto (O), Cobertura (A), Escada, Guarda-corpo, Parede cortina, Terreno, Ambiente (Z) | Abertura 0.6.2, Claraboia 0.6, Luminária 0.7 |
-| Desenho livre | SketchUp, Morph | Forma (R/L/C), Empurrar/Puxar (U) | Escala 0.6, Siga-me 0.7 |
-| Ponto de vista | ArchiCAD | Corte (N), Elevação, Câmera | Vista interna 0.6, Detalhe 0.7 |
+| Modelagem | ArchiCAD, Revit | Parede (W), Laje (S), Pilar (I), Viga (G), Porta (D), Janela (J), Objeto (O), Cobertura (A), Escada, Guarda-corpo, Parede cortina, Abertura (parede e laje), Terreno, Ambiente (Z) | Claraboia 0.6.4, Luminária 0.7 |
+| Desenho livre | SketchUp, Morph | Forma (R/L/C), Empurrar/Puxar (U) | Escala 0.6.4, Siga-me 0.7 |
+| Ponto de vista | ArchiCAD | Corte (N), Elevação, Câmera | Vista interna 0.6.4, Detalhe 0.7 |
 | Documentação | ArchiCAD | Cota (H), Cota de nível, Cota radial, Cota de ângulo, Texto, Etiqueta | — |
-| Eixos e guias | SketchUp | Eixo de trabalho (Y) | Linha guia 0.6, Sistema de grelha 0.7 |
+| Eixos e guias | SketchUp | Eixo de trabalho (Y) | Linha guia 0.6.4, Sistema de grelha 0.7 |
 | Paramétrico | Grasshopper, Rhino | — | Nós paramétricos e Superfície NURBS: 0.7 |
 
 A barra de edição fica à direita da barra de informações e acende quando há algo selecionado. As ferramentas de edição não ficam na caixa, porque agem sobre o que já existe.
@@ -68,6 +68,7 @@ js/
     icones.js          62 ícones no desenho das SF Symbols (traço 1,5 pelo invólucro icone())
     menus.js           barra de menus e o mapa comando → ação
     caixa.js           caixa de ferramentas em pé (seções) e barra de edição
+    tipos.js           Projeto → Tipos (paredes com camadas, lajes, esquadrias, pilares, vigas, perfis)
     infobox.js         barra de informações (ferramenta ou seleção, tipo, camada, método, medida)
     abas.js            abas das vistas abertas
     inicio.js          Início: modelos de projeto, continuar, abrir, aprendizado, novidades

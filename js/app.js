@@ -5,12 +5,12 @@ import { pontoRotulo, detectarAmbiente } from './ambientes.js';
 import { camCorte, fachadasAuto, resolverCota, desenhoCota, cotarParede } from './vistas.js';
 import { simboloCorte } from './tools.js';
 import { posicaoSol, direcaoSol, horaTexto, rumo } from './sol.js';
-import { exportarCaderno, conteudoFolha, caixaVista, nomeVista, arrumar, montarProjetoLegal, novaVista, areaUtil, escalaQueCabe, estatisticasLegal, quadroDe } from './pranchas.js';
+import { exportarCaderno, conteudoFolha, caixaVista, nomeVista, arrumar, montarProjetoLegal, novaVista, areaUtil, escalaQueCabe, estatisticasLegal, quadroDe, mestreDe } from './pranchas.js';
 import { pdfParaSvg } from './svgpdf.js';
 const detectarAmbienteApp = (obs, p) => detectarAmbiente(obs, p, obs.flat());
 import { construirTudo, quantitativos, caminho } from './geom.js';
 import { Renderer } from './renderer.js';
-import { FORMATOS as FORMATOS_PDF } from './pdf.js';
+import { FORMATOS as FORMATOS_PDF, NOME_FORMATO } from './pdf.js';
 import { Ferramentas } from './tools.js';
 import { exportarIFC, ESQUEMAS } from './ifc.js';
 import { exportarPDF, FORMATOS, ESCALAS } from './pdf.js';
@@ -47,6 +47,7 @@ class App {
     this.opcoesLaje = { type: 'LJ-12', offset: 0 };
     this.opcoesPorta = { type: 'P-80' };
     this.opcoesJanela = { type: 'J-120' };
+    this.opcoesVao = { type: 'V-80' };
     this.opcoesObjeto = { type: 'OB-CAMA-C' };
     this.opcoesPilar = { type: 'PIL-14x30' };
     this.opcoes06 = OPCOES06();
@@ -752,7 +753,7 @@ class App {
 
   novaFolha() {
     const n = (this.modelo.doc.sheets || []).length + 1;
-    const id = this.modelo.operar('Nova prancha', (d) => { const f = { id: 'F' + d.seq++, numero: `A${String(n).padStart(2, '0')}`, nome: `Prancha ${n}`, formato: 'A3', vistas: [] }; d.sheets.push(f); return f.id; });
+    const id = this.modelo.operar('Nova prancha', (d) => { const f = { id: 'F' + d.seq++, numero: `A${String(n).padStart(2, '0')}`, nome: `Prancha ${n}`, formato: 'A3', mestre: 'MS-A3', vistas: [] }; d.sheets.push(f); return f.id; });
     this.abrirFolha(id);
   }
 
@@ -953,6 +954,29 @@ class UI {
       }); dlg.querySelector('#tNiv').innerHTML = linhas(); ligar(); };
       dlg.querySelector('#nAcima').onclick = () => novo(true);
       dlg.querySelector('#nAbaixo').onclick = () => novo(false);
+    });
+  }
+
+  // Prancha-modelo (mestre): formato e carimbo de todas as pranchas que a usam
+  dialogoMestre(id) {
+    const m = this.app.modelo, ms = (m.doc.masters || []).find((x) => x.id === id);
+    if (!ms) return;
+    const usam = (m.doc.sheets || []).filter((f) => mestreDe(m, f)?.id === id).length;
+    const F = [['nome', 'Nome'], ['escritorio', 'Escritório (no carimbo)'], ['subtitulo', 'Linha de baixo'], ['responsavel', 'Responsável técnico'], ['registro', 'Registro (CAU / CREA)'], ['proprietario', 'Proprietário']];
+    this.abrirDialogo(`<h2>PRANCHA-MODELO · ${esc(ms.nome.toUpperCase())}</h2><p class="sub">O mestre do Livro de Leiautes: o formato e o carimbo de ${usam} prancha${usam === 1 ? '' : 's'}. Mudar aqui muda todas.</p>` +
+      campoSel('Formato', 'msFmt', Object.keys(FORMATOS).map((k) => [k, NOME_FORMATO[k] || k]), ms.formato) +
+      F.map(([k, r]) => campo(r, 'ms_' + k, ms[k] ?? '')).join('') +
+      '<div class="linha-acoes"><button class="botao" id="msPrev">Ver o carimbo (PDF)</button><button class="botao primario" data-fechar>Pronto</button></div>', (dlg) => {
+      const salvar = (k, v) => m.operar('Prancha-modelo', (d) => {
+        const x = d.masters.find((y) => y.id === id); x[k] = v;
+        if (k === 'formato') for (const f of d.sheets || []) if (f.mestre === id) f.formato = v;
+      });
+      dlg.querySelector('#msFmt').onchange = (ev) => salvar('formato', ev.target.value);
+      F.forEach(([k]) => { dlg.querySelector('#ms_' + k).onchange = (ev) => salvar(k, ev.target.value); });
+      dlg.querySelector('#msPrev').onclick = () => {
+        const f = (m.doc.sheets || []).find((x) => mestreDe(m, x)?.id === id);
+        if (f) this.app.publicarCaderno([f.id]); else this.app.aviso('Nenhuma prancha usa este mestre ainda');
+      };
     });
   }
 
@@ -1174,6 +1198,10 @@ class UI {
         '<div class="linha-acoes"><button class="botao" data-acao="eixoReset">Voltar ao eixo do projeto</button></div>';
     } else if (FERR06[f]) {
       h = painelFerramenta06(app, f);
+    } else if (f === 'abertura') {
+      const t = app.ferramentas.lista.abertura;
+      h = `<h2>Abertura</h2><p class="sub">${t.modo === 'parede' ? 'Vão sem esquadria na parede (passagem, shaft) · troque para Laje na barra de informações' : 'Furo na laje do nível: dois cantos opostos · o vão de escada atravessa a laje'}</p>` +
+        (t.modo === 'parede' ? campoSel('Tipo', 'op_tipo', m.doc.openingTypes.filter((x) => x.kind === 'vao').map((x) => [x.id, x.name]), app.opcoesVao.type) : '');
     } else if (f === 'porta' || f === 'janela') {
       const kind = f === 'porta' ? 'door' : 'window', o = f === 'porta' ? app.opcoesPorta : app.opcoesJanela;
       h = `<h2>${f === 'porta' ? 'Porta' : 'Janela'}</h2><p class="sub">Passe sobre uma parede · F inverte o lado</p>` +
@@ -1202,7 +1230,7 @@ class UI {
       const ops = [...m.niveisOrdenados().map((l) => [`planta|${l.id}`, `Planta ${l.name}`]), ...secs.map((s) => [`corte|${s.id}`, s.name]),
         ['quadro|areas', 'Quadro de áreas'], ['quadro|esquadrias', 'Quadro de esquadrias'], ['quadro|legal', 'Estatísticas do projeto']];
       h = `<h2>${esc(f.numero)} · ${esc(f.nome)}</h2><p class="sub">${f.vistas.length} vista${f.vistas.length === 1 ? '' : 's'} · o carimbo mostra "Indicada" quando as escalas são diferentes</p>` +
-        campo('Número', 'fNum', f.numero) + campo('Nome', 'fNome', f.nome) + campoSel('Formato', 'fFmt', Object.keys(FORMATOS).map((k) => [k, k]), f.formato) +
+        campo('Número', 'fNum', f.numero) + campo('Nome', 'fNome', f.nome) + campoSel('Prancha-modelo', 'fMestre', (m.doc.masters || []).map((x) => [x.id, x.nome]), mestreDe(m, f)?.id || '') +
         '<div class="grupo"><div class="grupo-tit">PÔR UMA VISTA</div>' + campoSel('Vista', 'fAddV', ops, ops[0][0]) + campoSel('Escala', 'fAddE', escOps, '50') +
         '<div class="linha-acoes"><button class="botao primario" data-fa="addVista">Pôr na prancha</button></div></div>' +
         '<div class="linha-acoes"><button class="botao" data-fa="arrumar">Arrumar as vistas</button><button class="botao" data-fa="publicarFolha">PDF desta prancha</button></div>' +
@@ -1214,7 +1242,7 @@ class UI {
     ao('vEsc', (x) => mudarF('Escala da vista', (ff) => { ff.vistas.find((y) => y.id === v.id).escala = parseInt(x, 10); }));
     ao('fNum', (x) => mudarF('Número da prancha', (ff) => { ff.numero = x.trim() || ff.numero; }));
     ao('fNome', (x) => mudarF('Nome da prancha', (ff) => { ff.nome = x.trim() || ff.nome; }));
-    ao('fFmt', (x) => mudarF('Formato da prancha', (ff) => { ff.formato = x; }));
+    ao('fMestre', (x) => { const ms = (m.doc.masters || []).find((y) => y.id === x); if (ms) mudarF('Prancha-modelo', (ff) => { ff.mestre = ms.id; ff.formato = ms.formato; }); });
     box.querySelectorAll('[data-fa]').forEach((b) => (b.onclick = () => {
       const a = b.dataset.fa;
       if (a === 'tirarVista') { mudarF('Tirar vista', (ff) => { ff.vistas = ff.vistas.filter((y) => y.id !== v.id); }); app.vistaFolhaSel = null; this.inspetor(); }
@@ -1265,7 +1293,7 @@ class UI {
     }
     if (e.cls === 'opening') {
       const md = m.medidasAbertura(e), t = m.tipoAbertura(e.type);
-      return `<h2>${md.kind === 'door' ? 'Porta' : 'Janela'}</h2><p class="sub"><span class="etiqueta">${md.kind === 'door' ? 'IfcDoor' : 'IfcWindow'}</span> ${e.id} · na ${e.wall}</p>` +
+      return `<h2>${{ door: 'Porta', window: 'Janela', vao: 'Vão' }[md.kind]}</h2><p class="sub"><span class="etiqueta">${{ door: 'IfcDoor', window: 'IfcWindow', vao: 'IfcOpeningElement' }[md.kind]}</span> ${e.id} · na ${e.wall}</p>` +
         campoSel('Tipo', 'tipo', m.doc.openingTypes.filter((x) => x.kind === t.kind).map((x) => [x.id, x.name]), e.type) +
         campo('Largura', 'larg', e.width == null ? '' : fmt(e.width), fmt(t.width) + ' (do tipo)') +
         campo('Altura', 'altA', e.height == null ? '' : fmt(e.height), fmt(t.height) + ' (do tipo)') +
@@ -1417,6 +1445,7 @@ class UI {
       if (f === 'laje') { ao('op_tipo', (x) => { app.opcoesLaje.type = x; }); ao('op_off', () => { app.opcoesLaje.offset = num('op_off') || 0; }); }
       if (f === 'porta') ao('op_tipo', (x) => { app.opcoesPorta.type = x; });
       if (f === 'janela') ao('op_tipo', (x) => { app.opcoesJanela.type = x; });
+      if (f === 'abertura') ao('op_tipo', (x) => { app.opcoesVao.type = x; });
       if (f === 'pilar') ao('op_tipo', (x) => { app.opcoesPilar.type = x; });
       if (f === 'viga') { ao('op_tipo', (x) => { app.opcoesViga.type = x; }); ao('op_off', () => { app.opcoesViga.offset = num('op_off') || 0; }); }
       if (f === 'ambiente') { ao('op_nome', (x) => { app.opcoesAmbiente.nome = x.trim(); }); ao('op_cat', (x) => { app.opcoesAmbiente.cat = x; }); }

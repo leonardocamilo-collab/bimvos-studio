@@ -21,7 +21,7 @@ export class Ferramentas {
     this.atual = null;
     this.lista = {
       selecionar: new Selecionar(app), mover: new Mover(app), parede: new Parede(app), laje: new Laje(app),
-      porta: new Abertura(app, 'door'), janela: new Abertura(app, 'window'), medir: new Medir(app),
+      porta: new Abertura(app, 'door'), janela: new Abertura(app, 'window'), abertura: new AberturaVao(app), medir: new Medir(app),
       objeto: new Objeto(app), girar: new Girar(app), espelhar: new Espelhar(app), paralela: new Paralela(app),
       estender: new Estender(app), aparar: new Aparar(app), dividir: new Dividir(app), eixos: new Eixos(app),
       forma: new Forma(app), empurrar: new Empurrar(app),
@@ -1148,9 +1148,9 @@ const retangulo = (a, b) => [a, [b[0], a[1]], b, [a[0], b[1]]];
 // ---------- porta / janela ----------
 class Abertura {
   constructor(app, kind) { this.app = app; this.kind = kind; this.flip = false; }
-  ativar() { this.app.dica(`Passe sobre uma parede e clique para pôr a ${this.kind === 'door' ? 'porta' : 'janela'} · F inverte o lado · H troca a mão`); }
+  ativar() { this.app.dica(this.kind === 'vao' ? 'Abertura: passe sobre uma parede e clique para abrir o vão (sem esquadria) · digite a distância da ponta' : `Passe sobre uma parede e clique para pôr a ${this.kind === 'door' ? 'porta' : 'janela'} · F inverte o lado · H troca a mão`); }
   desativar() { this.app.temp([]); }
-  tipo() { return this.kind === 'door' ? this.app.opcoesPorta.type : this.app.opcoesJanela.type; }
+  tipo() { return this.kind === 'door' ? this.app.opcoesPorta.type : this.kind === 'vao' ? this.app.opcoesVao.type : this.app.opcoesJanela.type; }
   achar(ev) {
     const app = this.app, z = app.nivelAtual().elevation;
     const r = app.renderer.noPlano(ev.x, ev.y, z);
@@ -1193,18 +1193,63 @@ class Abertura {
     const a = this.ultimo;
     if (!a) return;
     const lado = a.lado < 0;
-    this.app.modelo.operar(this.kind === 'door' ? 'Porta' : 'Janela', (d) => this.app.modelo.criarAbertura(d, a.w.id, this.tipo(), a.s, { flip: this.flip ? !lado : lado }));
+    this.app.modelo.operar({ door: 'Porta', window: 'Janela', vao: 'Vão' }[this.kind], (d) => this.app.modelo.criarAbertura(d, a.w.id, this.tipo(), a.s, { flip: this.flip ? !lado : lado }));
   }
   valor(txt) {
     const v = parseNum(txt);
     const a = this.ultimo;
     if (!a || isNaN(v)) return;
-    this.app.modelo.operar(this.kind === 'door' ? 'Porta' : 'Janela', (d) => this.app.modelo.criarAbertura(d, a.w.id, this.tipo(), v + a.m.width / 2, {}));
+    this.app.modelo.operar({ door: 'Porta', window: 'Janela', vao: 'Vão' }[this.kind], (d) => this.app.modelo.criarAbertura(d, a.w.id, this.tipo(), v + a.m.width / 2, {}));
   }
   tecla(e) {
     if (e.key.toLowerCase() === 'f') { this.flip = !this.flip; return true; }
     return false;
   }
+}
+
+// ---------- abertura (como a do ArchiCAD): vão sem esquadria na parede, ou furo na laje ----------
+class AberturaVao {
+  constructor(app) { this.app = app; this.parede = new Abertura(app, 'vao'); this.modo = 'parede'; this.a = null; }
+  ativar() { this.a = null; if (this.modo === 'parede') this.parede.ativar(); else this.app.dica('Furo na laje (shaft, vão de escada): dois cantos opostos dentro da laje do nível · digite "1,2;2,8"'); }
+  desativar() { this.a = null; this.parede.desativar(); this.app.vcb('', ''); }
+  metodo(m) { this.modo = m; this.ativar(); }
+  lajeEm(p) { const m = this.app.modelo; return m.elementos.find((e) => e.cls === 'slab' && e.level === this.app.nivelAtualId && m.visivel(e) && dentroPoligono(p, e.pts)); }
+  mover(ev) {
+    if (this.modo === 'parede') return this.parede.mover(ev);
+    const e = encaixar(this.app, ev.x, ev.y, this.a);
+    if (!e) return;
+    this.ultimo = e;
+    const z = this.app.nivelAtual().elevation, g = marcarEncaixe(this.app, e);
+    if (this.a) {
+      const r = retangulo(this.a, e.p);
+      g.push({ segs: [...r.map((p, i) => [L3(p, z), L3(r[(i + 1) % 4], z)]), [L3(r[0], z), L3(r[2], z)], [L3(r[1], z), L3(r[3], z)]], cor: COR.sel });
+      this.app.vcb('Lados', `${fmt(Math.abs(e.p[0] - this.a[0]))};${fmt(Math.abs(e.p[1] - this.a[1]))}`);
+    }
+    this.app.temp(g, e);
+  }
+  baixar(ev) {
+    if (this.modo === 'parede') return this.parede.baixar(ev);
+    const e = encaixar(this.app, ev.x, ev.y, this.a);
+    if (e) this.clicar(e.p);
+  }
+  clicar(p) {
+    if (!this.a) { this.a = p; return; }
+    const r = retangulo(this.a, p), c = v2.lerp(this.a, p, 0.5), laje = this.lajeEm(c), m = this.app.modelo;
+    this.a = null; this.app.temp([]);
+    if (!laje) { this.app.aviso('Desenhe o furo dentro de uma laje deste nível'); return; }
+    if (!r.every((q) => dentroPoligono(q, laje.pts))) { this.app.aviso('O furo precisa ficar inteiro dentro da laje'); return; }
+    m.operar('Furo na laje', (d) => m.furarLaje(d, laje.id, r));
+    this.app.aviso(`Furo de ${fmt(Math.abs(p[0] - r[0][0]))} × ${fmt(Math.abs(p[1] - r[0][1]))} na laje`);
+  }
+  valor(txt) {
+    if (this.modo === 'parede') return this.parede.valor(txt);
+    if (!this.a || !txt.includes(';')) return;
+    const [x, y] = txt.split(';').map(parseNum);
+    if (isNaN(x) || isNaN(y)) return;
+    const sx = this.ultimo ? Math.sign(this.ultimo.p[0] - this.a[0]) || 1 : 1, sy = this.ultimo ? Math.sign(this.ultimo.p[1] - this.a[1]) || 1 : 1;
+    this.clicar([this.a[0] + sx * x, this.a[1] + sy * y]);
+  }
+  tecla(e) { if (e.key === 'Escape' && this.a) { this.a = null; this.app.temp([]); return true; } return this.modo === 'parede' ? this.parede.tecla(e) : false; }
 }
 
 // ---------- medir ----------

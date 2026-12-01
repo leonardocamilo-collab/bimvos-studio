@@ -24,6 +24,7 @@ function tiposDe(app, f) {
   const T = {
     parede: [d.wallTypes, app.opcoesParede], laje: [d.slabTypes, app.opcoesLaje], pilar: [d.columnTypes, app.opcoesPilar], viga: [d.beamTypes, app.opcoesViga],
     porta: [d.openingTypes.filter((t) => t.kind === 'door'), app.opcoesPorta], janela: [d.openingTypes.filter((t) => t.kind === 'window'), app.opcoesJanela],
+    abertura: [d.openingTypes.filter((t) => t.kind === 'vao'), app.opcoesVao],
     objeto: [d.objectTypes, app.opcoesObjeto], cortina: [d.curtainTypes, app.opcoes06.curtain],
   };
   return T[f] || null;
@@ -46,6 +47,7 @@ function metodosDe(app, f) {
     M('circulo', 'm_circ', 'Círculo (C)', () => t.modo === 'circulo', () => { t.modo = 'circulo'; t.pts = []; t.dicaModo(); })];
   if (f === 'ambiente') return [M('clique', 'm_vara', 'Clique dentro das paredes', () => t.modo === 'clique', () => { t.modo = 'clique'; t.pts = []; t.dicaModo(); }),
     M('contorno', 'm_poli', 'Contorno pelos cantos (L)', () => t.modo === 'contorno', () => { t.modo = 'contorno'; t.pts = []; t.dicaModo(); })];
+  if (f === 'abertura') return [M('parede', 'abertura', 'Vão na parede', () => t.modo === 'parede', () => t.metodo('parede')), M('laje', 'laje', 'Furo na laje (shaft, vão de escada)', () => t.modo === 'laje', () => t.metodo('laje'))];
   if (f === 'escada') { const o = app.opcoes06.stair; return [['reta', 'm_reta', 'Reta (I)'], ['L', 'm_l', 'Em L (L)'], ['U', 'm_u', 'Em U (U)']].map(([k, i, r]) => M(k, i, r, () => o.kind === k, () => { o.kind = k; })); }
   if (f === 'guarda') { const o = app.opcoes06.railing; return [['vidro', 'm_vidro', 'Vidro'], ['barras', 'm_barras', 'Barras']].map(([k, i, r]) => M(k, i, r, () => o.kind === k, () => { o.kind = k; })); }
   return null;
@@ -78,8 +80,8 @@ export function desenharInfobox(app) {
     h = `<div class="ib-ferr">${ico('folha')}Prancha <small>${esc(fl ? fl.numero + ' · ' + fl.nome : '')}</small></div>`;
   } else if (selc.length === 1) {
     const e = selc[0], c = CLASSES[e.cls] || { nome: e.cls };
-    const porta = e.cls === 'opening' && m.tipoAbertura(e.type).kind === 'door';
-    const nome = e.cls === 'opening' ? (porta ? 'Porta' : 'Janela') : e.cls === 'anot' ? ({ nivel: 'Cota de nível', texto: 'Texto', etiqueta: 'Etiqueta', raio: 'Cota radial', angulo: 'Cota de ângulo' }[e.kind] || c.nome) : c.nome, ic = e.cls === 'opening' ? (porta ? 'porta' : 'janela') : (ICO_CLASSE[e.cls] || 'selecionar');
+    const ka = e.cls === 'opening' ? m.tipoAbertura(e.type).kind : '', porta = ka === 'door';
+    const nome = e.cls === 'opening' ? ({ door: 'Porta', window: 'Janela', vao: 'Vão' }[ka]) : e.cls === 'anot' ? ({ nivel: 'Cota de nível', texto: 'Texto', etiqueta: 'Etiqueta', raio: 'Cota radial', angulo: 'Cota de ângulo' }[e.kind] || c.nome) : c.nome, ic = e.cls === 'opening' ? (porta ? 'porta' : ka === 'vao' ? 'abertura' : 'janela') : (ICO_CLASSE[e.cls] || 'selecionar');
     h = `<div class="ib-ferr">${ico(ic)}${esc(nome)} <small>${esc(e.id)}</small></div>`;
     const tipos = { wall: m.doc.wallTypes, slab: m.doc.slabTypes, column: m.doc.columnTypes, beam: m.doc.beamTypes, curtain: m.doc.curtainTypes, object: m.doc.objectTypes,
       opening: m.doc.openingTypes.filter((t) => t.kind === m.tipoAbertura(e.type).kind) }[e.cls];

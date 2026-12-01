@@ -4,6 +4,7 @@ import { MENUS, FERRAMENTAS } from './catalogo.js';
 import { abrirInicio } from './inicio.js';
 import { abrirPainel } from './bandeja.js';
 import { fecharOutras } from './abas.js';
+import { dialogoTipos } from './tipos.js';
 
 // marcas (✓): ajudas de desenho e painéis visíveis
 const PAINEL = { caixa: 'sem-caixa', navegador: 'sem-navegador', bandeja: 'sem-bandeja', infobox: 'sem-infobox', abas: 'sem-abas' };
@@ -52,6 +53,7 @@ export function comandos(app, ui) {
     caixaCompacta: () => { document.body.classList.toggle('caixa-compacta'); app.renderer.redimensionar?.(); },
     foco: () => document.body.classList.toggle('foco'),
     fecharAbas: () => fecharOutras(app),
+    tipos: () => dialogoTipos(ui),
   };
 }
 

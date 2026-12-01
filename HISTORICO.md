@@ -2,6 +2,25 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.6.3 · 30/11/2026 · Abertura, Tipos e pranchas-modelo
+
+Pedido do Leonardo: seguir. A 0.6.3 fecha o que a caixa e os menus ainda mostravam como "em breve" na Modelagem e na Documentação.
+
+- **Abertura**, com dois métodos na barra de informações:
+  - **na parede:** vão sem esquadria, em três tipos (Vão 80 × 210, Passagem 150 × 240, Shaft 40 × 40); no IFC é só o IfcOpeningElement;
+  - **na laje:** furo para shaft ou vão de escada. A laje é subtraída furo a furo (sólido fechado, volume exato), mostra o X de vazio em planta, desconta a área e vai ao IFC com IfcArbitraryProfileDefWithVoids.
+- **Tipos** (Projeto → Tipos…):
+  - seis abas: paredes, lajes, esquadrias, pilares, vigas e perfis de pele de vidro;
+  - edição na tabela, contagem de usos, novo, duplicar e apagar (só sem uso);
+  - **camadas da parede** por material, com a espessura somada.
+- **Pranchas-modelo** (mestres):
+  - A4 vertical (formato novo), A3, A2 e A1;
+  - o carimbo passa a vir do mestre: escritório, linha de baixo, responsável técnico com registro (CAU/CREA) e proprietário;
+  - a prancha escolhe o mestre em Informações, e o Navegador mostra quantas pranchas usa cada um.
+- **Arquivos antigos** ganham os tipos de vão e os mestres ao abrir.
+- **Roteiro:** Vista interna, Claraboia, Linha guia e Escala marcadas para a 0.6.4.
+- **Testes:** `test/vaos.test.js` (15 verificações) — vão sem esquadria, laje com dois furos (área, volume, planta, quantitativos), IFC 2x3 e 4, camadas da parede, migração, mestre por prancha e por formato, carimbo no PDF, A4 vertical.
+
 ## 0.6.2 · 30/11/2026 · Documentação e Ponto de vista completos
 
 Pedido do Leonardo: seguir. Entraram as ferramentas que a caixa já mostrava nas seções Documentação e Ponto de vista.

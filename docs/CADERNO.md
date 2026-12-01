@@ -243,9 +243,22 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 
 ---
 
+## EXERCÍCIO 22 · VÃO DE ESCADA E CARIMBO (20 min)
+
+1. No modelo **Edifício de 4 pavimentos** (Início), desenhe uma caixa de 10 × 8 m no Térreo e a laje do Tipo 1.
+2. No Térreo, ponha uma **Escada em U** de 1,10 m de largura.
+3. Vá ao Tipo 1. Use **Abertura → Laje** e desenhe o furo sobre a escada, com folga de 10 cm.
+4. Em 3D, confira a escada passando pelo furo. Na planta do Tipo 1, o furo aparece com o X.
+5. **Projeto → Tipos → Paredes:** duplique "Alvenaria 14 cm", acrescente 3 cm de revestimento cerâmico e confira a espessura total (0,17).
+6. **Navegador → Pranchas → A3 horizontal:** escreva o seu escritório, o seu nome e o registro no CAU. Monte o Projeto legal e publique.
+
+**Confira:** a área da laje no Quadro de quantitativos diminui exatamente a área do furo.
+
+---
+
 ### Próximos exercícios (com as próximas versões)
 - 0.3: forma livre e empurrar/puxar; pilares, vigas e ambientes; tipos.
 - 0.4: mapa de vistas, cortes, fachadas e cotas.
 - 0.5: caderno de pranchas e Projeto legal.
-- 0.6.3: abertura (vão), tipos e pranchas-modelo.
+- 0.6.4: vista interna, claraboia, linha guia e escala.
 - 0.7: fachada paramétrica com nós.

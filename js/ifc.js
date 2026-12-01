@@ -200,6 +200,7 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
       const vao = e(x3 ? `IFCOPENINGELEMENT(${G('vao-' + o.id)},${OH},${str('Vão ' + o.id)},$,$,${lpv},${fv},$)`
         : `IFCOPENINGELEMENT(${G('vao-' + o.id)},${OH},${str('Vão ' + o.id)},$,$,${lpv},${fv},$,.OPENING.)`);
       e(`IFCRELVOIDSELEMENT(${G('rv-' + o.id)},${OH},$,$,${parede},${vao})`);
+      if (m.kind === 'vao') continue; // vão sem esquadria: só o IfcOpeningElement
       const lpe = lugar(lpv);
       const ret2 = e(`IFCRECTANGLEPROFILEDEF(.AREA.,$,${ax2},${R(a.s1 - a.s0)},${R(0.05)})`);
       const geo = forma(extrusao(ret2, a.z1 - a.z0));
@@ -223,7 +224,9 @@ export function exportarIFC(modelo, geos, opcoes = {}) {
     const P = pav[s.level];
     const lp = lugar(P.lp);
     const t = modelo.tipoLaje(s.type);
-    const perfil = e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${poli(s.pts)})`);
+    const furos = (s.furos || []).filter((f) => f.length >= 3);
+    const perfil = furos.length ? e(`IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,$,${poli(s.pts)},(${furos.map((f) => poli(f)).join(',')}))`)
+      : e(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${poli(s.pts)})`);
     const fl = forma(extrusao(perfil, t.thickness, (s.offset || 0) - t.thickness));
     naCamada(s, ultimaRep);
     const laje = e(`IFCSLAB(${G(s.id)},${OH},${str(s.name || t.name)},$,${str(t.name)},${lp},${fl},${str(s.id)},.FLOOR.)`);

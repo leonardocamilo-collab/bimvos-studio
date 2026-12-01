@@ -109,6 +109,8 @@ export function migrar(doc) {
   doc.materials ||= n.materials;
   for (const m of n.materials) if (!doc.materials.some((x) => x.id === m.id)) doc.materials.push(m);
   doc.curtainTypes ||= n.curtainTypes;
+  for (const t of n.openingTypes) if (!doc.openingTypes.some((x) => x.id === t.id)) doc.openingTypes.push(t);
+  doc.masters ||= n.masters;
   doc.objectTypes ||= n.objectTypes;
   doc.columnTypes ||= n.columnTypes;
   doc.views ||= [];
@@ -149,6 +151,9 @@ export function novoDocumento() {
       { id: 'L-FAC', name: 'Fachada (pele de vidro)', grupo: PASTA_CAMADA['L-FAC'], visible: true, locked: false },
       { id: 'L-TER', name: 'Terreno', grupo: PASTA_CAMADA['L-TER'], visible: true, locked: false },
     ],
+    // pranchas-modelo (mestres do Livro de Leiautes): formato e carimbo
+    masters: [['MS-A4V', 'A4 vertical', 'A4V'], ['MS-A3', 'A3 horizontal', 'A3'], ['MS-A2', 'A2 horizontal', 'A2'], ['MS-A1', 'A1 horizontal', 'A1']]
+      .map(([id, nome, formato]) => ({ id, nome, formato, escritorio: 'BIMVOS STUDIO', subtitulo: 'Projeto modelado em BIM · bimvos.com.br', responsavel: '', registro: '', proprietario: '' })),
     layerCombos: COMBINACOES_PADRAO.map((c) => ({ ...c, on: c.on ? [...c.on] : null })),
     views: [], // vistas salvas (Mapa de Vistas): câmera 3D, nome
     sheets: [], // Caderno de Pranchas: { id, numero, nome, formato, vistas: [{ id, tipo, ref, escala, x, y }] }
@@ -198,6 +203,9 @@ export function novoDocumento() {
       { id: 'J-120', kind: 'window', name: 'Janela de correr 120 × 120', width: 1.20, height: 1.20, sill: 1.00 },
       { id: 'J-200', kind: 'window', name: 'Janela de correr 200 × 120', width: 2.00, height: 1.20, sill: 1.00 },
       { id: 'PJ-240', kind: 'window', name: 'Porta-janela 240 × 220', width: 2.40, height: 2.20, sill: 0 },
+      { id: 'V-80', kind: 'vao', name: 'Vão 80 × 210', width: 0.80, height: 2.10, sill: 0 },
+      { id: 'V-150', kind: 'vao', name: 'Passagem 150 × 240', width: 1.50, height: 2.40, sill: 0 },
+      { id: 'V-40', kind: 'vao', name: 'Vão de passagem 40 × 40 (shaft)', width: 0.40, height: 0.40, sill: 1.80 },
     ],
     elements: {},
     seq: 1,
@@ -324,7 +332,7 @@ export class Modelo {
   }
 
   criarAbertura(d, wall, type, s, props = {}) {
-    const id = this.novoId(this.tipoAbertura(type).kind === 'door' ? 'POR' : 'JAN');
+    const id = this.novoId({ door: 'POR', window: 'JAN', vao: 'VAO' }[this.tipoAbertura(type).kind] || 'JAN');
     d.elements[id] = { id, cls: 'opening', wall, type, s: r4(s), flip: !!props.flip, hand: props.hand || 'esquerda',
       width: null, height: null, sill: null, name: '' };
     return id;
@@ -404,6 +412,14 @@ export class Modelo {
     d.elements[id] = { id, cls: 'anot', kind, level: props.level || d.levels[0].id, p: P(props.p), q: P(props.q), a: P(props.a), b: P(props.b),
       ref: props.ref || null, z: props.z ?? null, txt: props.txt ?? '', tam: props.tam ?? 0.25, rot: props.rot || 0, name: '', layer: props.layer || CAMADA_PADRAO.anot };
     return id;
+  }
+
+  // furo na laje (shaft, vão de escada): polígono convexo dentro do contorno
+  furarLaje(d, lajeId, pts) {
+    const s = d.elements[lajeId];
+    if (!s) return false;
+    (s.furos ||= []).push(pts.map((p) => [r4(p[0]), r4(p[1])]));
+    return true;
   }
 
   criarCorte(d, a, b, props = {}) {

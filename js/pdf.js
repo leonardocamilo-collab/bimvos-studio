@@ -6,7 +6,8 @@ import { pontoRotulo } from './ambientes.js';
 import { resolverCota, desenhoCota, camCorte } from './vistas.js';
 import { desenhoAnotacao } from './anotacoes.js';
 
-export const FORMATOS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594] };
+export const FORMATOS = { A4: [297, 210], A4V: [210, 297], A3: [420, 297], A2: [594, 420], A1: [841, 594] };
+export const NOME_FORMATO = { A4: 'A4 horizontal', A4V: 'A4 vertical', A3: 'A3 horizontal', A2: 'A2 horizontal', A1: 'A1 horizontal' };
 export const ESCALAS = [25, 50, 75, 100, 125, 200, 250, 500];
 const PT = 72 / 25.4;
 
@@ -34,7 +35,7 @@ function pranchaCorte(modelo, img, op, num, total) {
   const k = 1000 / img.escala, wmm = img.larguraM * k, hmm = img.alturaM * k;
   desenharImagem(c, img, (ax0 + ax1) / 2 - wmm / 2 - 12, (ay0 + ay1) / 2 - hmm / 2, 'Im1');
   tituloVista(c, ax0, ay0 - 4, img.nome, `Escala 1:${img.escala}`);
-  c.push(carimbo(modelo, op, W, H, String(img.nome).toUpperCase(), img.escala, num, total));
+  c.push(carimbo(modelo, { ...op, mestre: op.mestre || (modelo.doc.masters || []).find((x) => x.formato === (op.formato || 'A3')) }, W, H, String(img.nome).toUpperCase(), img.escala, num, total));
   return { W, H, conteudo: c.join('\n'), escala: img.escala, imagens: [img] };
 }
 
@@ -52,10 +53,11 @@ function carimbo(modelo, op, W, H, conteudo, esc, num, total) {
   c.push(`${mm(cx0)} ${mm(cy0 + 11)} m ${mm(cx0 + carW)} ${mm(cy0 + 11)} l S`);
   c.push(`${mm(cx0 + 70)} ${mm(cy0)} m ${mm(cx0 + 70)} ${mm(cy0 + 22)} l S`);
   for (const xv of [cx0 + 120, cx0 + 145]) c.push(`${mm(xv)} ${mm(cy0 + 11)} m ${mm(xv)} ${mm(cy0 + 22)} l S`);
+  const ms = op.mestre || {};
   c.push(`0.106 0.102 0.102 rg ${mm(cx0 + 3)} ${mm(cy0 + 24)} ${mm(8)} ${mm(8)} re f`);
   c.push('0.749 1 0.012 rg'); tx(cx0 + 4.9, cy0 + 25.6, 6.4, 'B', true); c.push('0 g');
-  tx(cx0 + 14, cy0 + 28.6, 3.6, 'BIMVOS STUDIO', true);
-  tx(cx0 + 14, cy0 + 24.6, 2.2, 'Projeto modelado em BIM · bimvos.com.br');
+  tx(cx0 + 14, cy0 + 28.6, 3.6, String(ms.escritorio || 'BIMVOS STUDIO').toUpperCase().slice(0, 30), true);
+  tx(cx0 + 14, cy0 + 24.6, 2.2, String(ms.subtitulo ?? 'Projeto modelado em BIM · bimvos.com.br').slice(0, 52));
   tx(cx0 + 70, cy0 + 28.6, 2, 'PROJETO');
   tx(cx0 + 70, cy0 + 24.4, 3.2, String(modelo.doc.name || '').toUpperCase().slice(0, 40), true);
   const cel = (x, rot2, val, tam = 2.8) => { tx(x + 2, cy0 + 18.6, 1.8, rot2); tx(x + 2, cy0 + 13.4, tam, val, true); };
@@ -63,11 +65,11 @@ function carimbo(modelo, op, W, H, conteudo, esc, num, total) {
   cel(cx0 + 70, 'ESCALA', typeof esc === 'number' ? `1:${esc}` : String(esc));
   cel(cx0 + 120, 'DATA', op.data || new Date().toLocaleDateString('pt-BR'), 2.4);
   cel(cx0 + 145, 'PRANCHA', `A${String(num).padStart(2, '0')}/${String(total).padStart(2, '0')}`);
-  tx(cx0 + 2, cy0 + 7, 1.8, 'AUTOR');
-  tx(cx0 + 2, cy0 + 2.6, 2.6, modelo.doc.author || '—');
+  tx(cx0 + 2, cy0 + 7, 1.8, 'RESPONSÁVEL TÉCNICO');
+  tx(cx0 + 2, cy0 + 2.6, 2.6, ([ms.responsavel || modelo.doc.author, ms.registro].filter(Boolean).join(' · ') || '—').slice(0, 44));
   const loc = modelo.doc.project?.location;
-  tx(cx0 + 72, cy0 + 7, 1.8, 'LOCAL');
-  tx(cx0 + 72, cy0 + 2.6, 2.6, [loc?.address, loc?.city].filter(Boolean).join(' · ') || '—');
+  tx(cx0 + 72, cy0 + 7, 1.8, ms.proprietario ? 'PROPRIETÁRIO · LOCAL' : 'LOCAL');
+  tx(cx0 + 72, cy0 + 2.6, 2.6, ([ms.proprietario, loc?.address, loc?.city].filter(Boolean).join(' · ') || '—').slice(0, 66));
   return c.join('\n');
 }
 
@@ -289,7 +291,7 @@ function prancha(modelo, geos, nivel, op, num, total) {
   tituloVista(c, ax0, ay0 - 4, `PLANTA ${nivel.name}`, `Escala 1:${esc} · cota ${nivel.elevation >= 0 ? '+' : ''}${nivel.elevation.toFixed(2).replace('.', ',')}`);
   escalaGrafica(c, ax0 + 70, ay0 - 6, esc);
   norte(c, modelo, W - m - 14, H - m - 16);
-  c.push(carimbo(modelo, op, W, H, `PLANTA ${String(nivel.name).toUpperCase()}`, esc, num, total));
+  c.push(carimbo(modelo, { ...op, mestre: op.mestre || (modelo.doc.masters || []).find((x) => x.formato === (op.formato || 'A3')) }, W, H, `PLANTA ${String(nivel.name).toUpperCase()}`, esc, num, total));
   return { W, H, conteudo: c.join('\n'), escala: esc, imagens: [] };
 }
 

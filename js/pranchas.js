@@ -96,6 +96,12 @@ export function nomeVista(modelo, v, secoes = []) {
 }
 
 // conteúdo PDF de uma folha do caderno; imgs: Map(chave → imagem do corte), chave = `${ref}|${escala}`
+// prancha-modelo (mestre) da folha: a escolhida, ou a do formato
+export function mestreDe(modelo, folha) {
+  const ms = modelo.doc.masters || [];
+  return ms.find((x) => x.id === folha.mestre) || ms.find((x) => x.formato === folha.formato) || null;
+}
+
 export function conteudoFolha(modelo, geos, folha, imgs, num, total, secoes = []) {
   const [W, H] = FORMATOS[folha.formato] || FORMATOS.A3;
   const c = [], imagens = [];
@@ -123,7 +129,7 @@ export function conteudoFolha(modelo, geos, folha, imgs, num, total, secoes = []
   }
   if (temPlanta) norte(c, modelo, W - MARGEM - 14, H - MARGEM - 16);
   const esc = escalas.size === 1 ? [...escalas][0] : escalas.size ? 'INDICADA' : '—';
-  c.push(carimbo(modelo, { data: folha.data }, W, H, String(folha.nome).toUpperCase(), esc, num, total));
+  c.push(carimbo(modelo, { data: folha.data, mestre: mestreDe(modelo, folha) }, W, H, String(folha.nome).toUpperCase(), esc, num, total));
   return { W, H, conteudo: c.join('\n'), imagens, escala: esc };
 }
 

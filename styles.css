@@ -603,3 +603,9 @@ svg .f { fill: currentColor; stroke: none; }
 .rot-anot { position: absolute; white-space: nowrap; color: #1d1d1f; font-weight: 500; line-height: 1; transform-origin: 50% 100%; text-shadow: 0 0 3px #fff, 0 0 3px #fff; pointer-events: none; }
 .rot-anot.esq { transform-origin: 0 100%; }
 .rot-anot.sel { color: #3d6b00; }
+.tipos-abas { grid-template-columns: repeat(6, 1fr); margin: 4px 0 8px; }
+.tabela tr.sel td { background: rgba(0, 113, 227, 0.07); }
+.tabela select { border: 0; background: transparent; font: inherit; padding: 4px 2px; max-width: 150px; }
+.tabela input[type=color] { width: 28px; height: 22px; border: 0; padding: 0; background: none; }
+.tabela .acoes-linha { white-space: nowrap; }
+.dialogo.largo { width: min(860px, calc(100vw - 40px)); }

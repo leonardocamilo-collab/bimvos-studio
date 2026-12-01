@@ -314,6 +314,7 @@ function caixaOrientada(mb, c, u, hu, hv, z0, z1) {
 
 function esquadria(cm, a, t, zbase, caix, vidro, folha, plan) {
   const { o, m } = a;
+  if (m.kind === 'vao') return; // vão sem esquadria: a parede só fica aberta
   const sm = (a.s0 + a.s1) / 2, w = a.s1 - a.s0;
   const c = cm.P(sm), u = cm.T(sm), n = v2.perp(u);
   const za = zbase + a.z0, zb = zbase + a.z1;
@@ -367,13 +368,55 @@ export function geometriaLaje(modelo, s) {
   let pts = s.pts;
   if (area2d(pts) < 0) pts = [...pts].reverse();
   const mb = new MalhaBuilder();
-  mb.polyPlano(pts.map((p) => [p[0], p[1], ztop]), [0, 0, 1]);
-  mb.polyPlano([...pts].reverse().map((p) => [p[0], p[1], zbot]), [0, 0, -1]);
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i], q = pts[(i + 1) % pts.length];
-    mb.poly([[p[0], p[1], zbot], [q[0], q[1], zbot], [q[0], q[1], ztop], [p[0], p[1], ztop]]);
+  // furos (shafts, vão de escada): cada furo convexo é subtraído dos triângulos da laje
+  const furos = (s.furos || []).filter((f) => f.length >= 3).map((f) => (area2d(f) < 0 ? [...f].reverse() : f));
+  let pecas = earcut2d(pts).map((tr) => tr.map((k) => pts[k]));
+  for (const f of furos) {
+    const novas = [];
+    for (const pc of pecas) {
+      let dentro = pc;
+      for (let i = 0; i < f.length; i++) {
+        const a = f[i], b = f[(i + 1) % f.length];
+        // fora do lado i: à direita da aresta (o furo é CCW)
+        const fora = recortarSemi(dentro, a, b, false);
+        if (fora.length >= 3 && Math.abs(area2d(fora)) > 1e-9) novas.push(fora);
+        dentro = recortarSemi(dentro, a, b, true);
+        if (dentro.length < 3) break;
+      }
+    }
+    pecas = novas;
   }
-  return { solid: mb.finalizar(30), area: Math.abs(area2d(pts)), t };
+  for (const pc of pecas) {
+    const q = area2d(pc) < 0 ? [...pc].reverse() : pc;
+    for (let i = 1; i < q.length - 1; i++) {
+      mb.poly([q[0], q[i], q[i + 1]].map((p) => [p[0], p[1], ztop]));
+      mb.poly([q[0], q[i + 1], q[i]].map((p) => [p[0], p[1], zbot]));
+    }
+  }
+  const borda = (anel, inv) => {
+    for (let i = 0; i < anel.length; i++) {
+      let p = anel[i], q = anel[(i + 1) % anel.length];
+      if (inv) [p, q] = [q, p];
+      mb.poly([[p[0], p[1], zbot], [q[0], q[1], zbot], [q[0], q[1], ztop], [p[0], p[1], ztop]]);
+    }
+  };
+  borda(pts, false);
+  furos.forEach((f) => borda(f, true));
+  // planta: furo com o X de vazio
+  const plan = [];
+  for (const f of furos) { f.forEach((p, i) => plan.push([p, f[(i + 1) % f.length]])); if (f.length === 4) plan.push([f[0], f[2]], [f[1], f[3]]); }
+  const area = Math.abs(area2d(pts)) - furos.reduce((acc, f) => acc + Math.abs(area2d(f)), 0);
+  return { solid: mb.finalizar(30), area, t, plan, z0: zbot, z1: ztop, furos: furos.length };
+}
+function recortarSemi(pts, a, b, esquerda) {
+  const out = [], d = v2.sub(b, a);
+  const f = (p) => (esquerda ? 1 : -1) * v2.cross(d, v2.sub(p, a));
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[(i + 1) % pts.length], fp = f(p), fq = f(q);
+    if (fp >= -1e-9) out.push(p);
+    if ((fp >= -1e-9) !== (fq >= -1e-9)) out.push(v2.lerp(p, q, fp / (fp - fq)));
+  }
+  return out.filter((p, i) => v2.dist(p, out[(i + 1) % out.length]) > 1e-7);
 }
 
 // ---------- forma livre (massa) ----------
