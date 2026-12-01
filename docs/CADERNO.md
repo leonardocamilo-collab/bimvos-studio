@@ -172,6 +172,16 @@ Exercícios curtos, na ordem em que um arquiteto aprende o software. Cada um tem
 
 **Confira:** um PDF de 3 pranchas (A01 a A03), todas em 1:50, com o carimbo.
 
+## EXERCÍCIO 16 · ESTUDO DE SOL (10 min)
+
+**Objetivo:** ver o sol da casa nas estações.
+
+1. Abra o exemplo. Em **Projeto → Local**, confira Londrina e o norte em `0`.
+2. Clique no **☀**. Escolha **Inverno**, hora 9:00: o sol vem de nordeste e a sombra cai para sudoeste.
+3. Aperte **▶** e acompanhe a sombra ao longo do dia.
+4. Troque para **Verão** e ao meio-dia: o sol fica quase a pino (cerca de 90° em Londrina).
+5. Mude o norte para `30` em Projeto e veja a sombra girar junto.
+
 ---
 
 ### Próximos exercícios (com as próximas versões)

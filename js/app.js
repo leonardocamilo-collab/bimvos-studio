@@ -4,6 +4,7 @@ import { Modelo, novoDocumento, CLASSES, CATEGORIAS_AMBIENTE } from './model.js'
 import { pontoRotulo, detectarAmbiente } from './ambientes.js';
 import { camCorte, fachadasAuto, resolverCota, desenhoCota, cotarParede } from './vistas.js';
 import { simboloCorte } from './tools.js';
+import { posicaoSol, direcaoSol, horaTexto, rumo } from './sol.js';
 const detectarAmbienteApp = (obs, p) => detectarAmbiente(obs, p, obs.flat());
 import { construirTudo, quantitativos, caminho } from './geom.js';
 import { Renderer } from './renderer.js';
@@ -87,6 +88,7 @@ class App {
     this.geos = construirTudo(this.modelo);
     this.renderer.definirCena(this.itensCena());
     this.renderer.ucs = this.modelo.doc.workAxes;
+    if (this.renderer.sol.ativo) this.atualizarSol();
     // aberturas: selecionáveis pela esquadria dentro da parede (o clique na esquadria seleciona a abertura)
     this.mapaAberturas();
     this.aplicarVisibilidade();
@@ -171,12 +173,43 @@ class App {
   }
 
   modo(m) {
+    if (m !== '3d' && this.renderer.sol?.ativo) this.ligarSol(false);
     this.renderer.modo = m;
     if (m !== 'corte') this.vistaAtual = null;
     document.querySelectorAll('.segmentado button').forEach((b) => b.classList.toggle('ativo', b.dataset.modo === m));
     this.aplicarVisibilidade();
     this.ui?.atualizar();
   }
+
+  // ---------- estudo de sol ----------
+  ligarSol(ligar) {
+    this.renderer.sol.ativo = ligar;
+    $('#painelSol').hidden = !ligar;
+    $('#bSol').classList.toggle('ativo', ligar);
+    if (ligar && this.renderer.modo !== '3d') this.modo('3d');
+    if (ligar) {
+      if (!this.solEstado) { const h = new Date(); this.solEstado = { data: `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`, hora: 10 }; }
+      $('#solData').value = this.solEstado.data;
+      $('#solHora').value = this.solEstado.hora;
+    } else this.pararSol();
+    this.atualizarSol();
+  }
+  atualizarSol() {
+    const r = this.renderer;
+    r.sol.caixa = this.caixa();
+    r.sol.zChao = Math.min(...this.modelo.doc.levels.map((l) => l.elevation));
+    if (!r.sol.ativo || !this.solEstado) { this.pedirDesenho(); return; }
+    const prj = this.modelo.doc.project, [ano, mes, dia] = this.solEstado.data.split('-').map(Number);
+    const p = posicaoSol(prj.location, ano, mes, dia, this.solEstado.hora);
+    r.sol.dir = direcaoSol(p.alt, p.az, prj.northAngle || 0);
+    $('#solHoraTxt').textContent = horaTexto(this.solEstado.hora);
+    $('#solLocal').textContent = prj.location.city || `${fmt(prj.location.lat, 2)}°, ${fmt(prj.location.lon, 2)}°`;
+    $('#solInfo').innerHTML = p.alt > 0
+      ? `<span>Altura <b>${fmt(p.alt, 1)}°</b></span><span>Azimute <b>${fmt(p.az, 1)}° ${rumo(p.az)}</b></span><span>Nasce <b>${horaTexto(p.nascer)}</b></span><span>Põe <b>${horaTexto(p.por)}</b></span>`
+      : `<span>Sol abaixo do horizonte · nasce ${horaTexto(p.nascer)} · põe ${horaTexto(p.por)}</span>`;
+    this.pedirDesenho();
+  }
+  pararSol() { clearInterval(this.solAnim); this.solAnim = null; const b = $('#solPlay'); if (b) b.textContent = '▶'; }
 
   // todas as vistas de corte: os cortes desenhados e as quatro fachadas automáticas
   secoes() {
@@ -571,6 +604,21 @@ class UI {
       if (a === 'local') this.dialogoProjeto();
       if (a === 'materiais') this.dialogoMateriais();
       if (a === 'eixoReset') app.modelo.operar('Eixo de trabalho', (d) => { d.workAxes = { origin: [0, 0], angle: 0 }; });
+    };
+    $('#bSol').onclick = () => app.ligarSol(!app.renderer.sol.ativo);
+    $('#solFechar').onclick = () => app.ligarSol(false);
+    $('#solData').onchange = (e) => { app.solEstado.data = e.target.value; app.atualizarSol(); };
+    $('#solHora').oninput = (e) => { app.solEstado.hora = parseFloat(e.target.value); app.atualizarSol(); };
+    document.querySelectorAll('.sol-atalhos button').forEach((b) => (b.onclick = () => {
+      const ano = (app.solEstado.data || '2026').slice(0, 4); app.solEstado.data = `${ano}-${b.dataset.d}`; $('#solData').value = app.solEstado.data; app.atualizarSol();
+    }));
+    $('#solPlay').onclick = () => {
+      if (app.solAnim) { app.pararSol(); return; }
+      $('#solPlay').textContent = '❚❚';
+      app.solAnim = setInterval(() => {
+        app.solEstado.hora += 0.1; if (app.solEstado.hora > 20) app.solEstado.hora = 5;
+        $('#solHora').value = app.solEstado.hora; app.atualizarSol();
+      }, 60);
     };
     $('#bSalvarVista').onclick = () => {
       if (app.renderer.modo !== '3d') app.modo('3d');

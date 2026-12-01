@@ -2,6 +2,17 @@
 
 Cada versão registra o que mudou, por quê, e o que muda no manual e no caderno.
 
+## 0.4.1 · 30/11/2026 · Estudo de sol
+
+- **Posição do sol** pelo algoritmo da NOAA:
+  - entra a latitude, a longitude, o fuso, a data e a hora do projeto;
+  - saem a altura, o azimute, o nascer, o pôr e o meio-dia solar;
+  - conferido com a referência da NOAA (São Paulo, 21/6, 9h: 24,5° e 47,5° NE).
+- **Sombras reais** no 3D, por mapa de sombras de 2048 px com suavização, e um chão para recebê-las.
+- **Painel do sol:** data, atalhos de verão, equinócio e inverno, hora e animação do dia.
+- A direção do sol segue o **norte verdadeiro** do projeto.
+- **Testes:** `test/sol.test.js` (11 verificações).
+
 ## 0.4.0 · 30/11/2026 · Vistas: Mapa do Projeto, cortes, fachadas e cotas
 
 Pedido do Leonardo: seguir para a 0.4.

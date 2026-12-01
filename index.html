@@ -21,6 +21,7 @@
       <button data-modo="3d" class="ativo" role="tab">3D</button>
       <button data-modo="planta" role="tab">Planta</button>
     </div>
+    <button class="icone sol-bt" id="bSol" title="Estudo de sol e sombras"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
     <label class="nivel-pill"><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5-9-5z M3 14l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
       <select id="nivel" aria-label="Nível atual"></select></label>
   </div>
@@ -92,6 +93,15 @@
 <aside class="inspetor" id="inspetor" hidden></aside>
 
 <nav class="barra-edicao" id="barraEdicao" aria-label="Edição"></nav>
+<div class="painel-sol" id="painelSol" hidden>
+  <div class="sol-topo"><b>ESTUDO DE SOL</b><span id="solLocal"></span><button class="mini" id="solFechar" title="Fechar">×</button></div>
+  <div class="sol-linha">
+    <input type="date" id="solData" aria-label="Data">
+    <div class="sol-atalhos"><button data-d="12-21">Verão</button><button data-d="03-20">Equinócio</button><button data-d="06-21">Inverno</button></div>
+  </div>
+  <div class="sol-linha"><button class="mini sol-play" id="solPlay" title="Animar o dia">▶</button><input type="range" id="solHora" min="4" max="21" step="0.25" aria-label="Hora"><b id="solHoraTxt">12:00</b></div>
+  <div class="sol-info" id="solInfo"></div>
+</div>
 <nav class="dock" id="dock" aria-label="Ferramentas"></nav>
 
 <div class="rodape">

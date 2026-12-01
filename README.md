@@ -25,6 +25,7 @@ Também roda no GitHub Pages (Settings → Pages → branch `main`, pasta `/`).
 - Biblioteca de objetos (18), camadas, materiais com prioridade.
 - Local do projeto, norte verdadeiro, ponto de levantamento, eixo de trabalho.
 - IFC 2x3, 4 e 4.3; pranchas em PDF.
+- **0.4.1:** estudo de sol com sombras reais (localização, norte, data e hora).
 - **0.4:** Mapa do Projeto, cortes vivos (N), fachadas automáticas, cotas presas ao modelo (H), pranchas de corte e fachada.
 - **0.3.1:** pilar (I), viga (G), ambiente por clique (Z) com quadro de áreas; IfcColumn, IfcBeam, IfcSpace.
 - **0.3:** forma livre (R, L, C), empurrar/puxar (U), Forma → Elemento e reconhecer as peças do SketchUp como parede ou laje.

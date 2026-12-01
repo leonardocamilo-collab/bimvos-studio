@@ -1,6 +1,6 @@
 # MANUAL DE USO · BIMVOS STUDIO
 
-> Versão do manual: 0.4 · 30/11/2026 · acompanha o BIMVOS Studio 0.2 (protótipo)
+> Versão do manual: 0.4.1 · 30/11/2026 · acompanha o BIMVOS Studio 0.2 (protótipo)
 
 O BIMVOS Studio é um software de modelagem BIM que roda no navegador. Você desenha como num croqui, e cada traço já é informação: o tipo da parede, o material, a área, o volume, a porta com sua medida. Dessa informação saem a planta, os quantitativos e o arquivo IFC.
 
@@ -160,6 +160,14 @@ Clique em dois pontos: a distância aparece no aviso e na caixa Medida.
 - A cota encaixa em pontas de parede, centros de pilar e **bordas de vão**, e fica **presa** a eles: se a parede crescer ou a porta andar, a cota acompanha sozinha.
 - **Cotar a parede** (no inspetor da parede) faz a cadeia completa: cada trecho entre os vãos e a cota total, mais afastada.
 - Clique na linha da cota para selecionar; o inspetor mostra o afastamento e se ela está presa.
+
+### Estudo de sol (botão ☀, ao lado de 3D/Planta)
+- Liga as **sombras reais** no 3D, pela localização do projeto (Projeto → Local), pelo norte verdadeiro e pela data e hora.
+- No painel:
+  - escolha a data, ou um dos atalhos **Verão** (21/12), **Equinócio** (20/03) e **Inverno** (21/06);
+  - arraste a hora, ou aperte **▶** para animar o dia inteiro.
+- O painel mostra a altura e o azimute do sol, o rumo (N, NE, L…) e a hora em que ele nasce e se põe.
+- Um chão claro recebe as sombras. **Salvar imagem da vista** (Arquivo) grava a cena com as sombras.
 
 ## 5. EDITAR
 

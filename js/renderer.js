@@ -13,7 +13,17 @@ const FS = `#version 300 es
 precision highp float;
 in vec3 vNor; in vec3 vPos;
 uniform vec4 uCor; uniform vec4 uPlano; uniform float uCortando; uniform vec3 uPoche; uniform float uSel; uniform vec3 uSelCor; uniform vec3 uOlho; uniform float uDupla;
+uniform float uSol; uniform vec3 uSolDir; uniform mat4 uLuzVP; uniform highp sampler2DShadow uSombra; uniform float uTexel;
 out vec4 cor;
+// 1 = iluminado, 0 = na sombra (PCF 3 × 3 com comparação em hardware)
+float sombra(vec3 n){
+  vec4 lp = uLuzVP * vec4(vPos + n * 0.02, 1.0);
+  vec3 q = lp.xyz / lp.w * 0.5 + 0.5;
+  if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0 || q.z > 1.0) return 1.0;
+  float b = 0.0015, s = 0.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) s += texture(uSombra, vec3(q.xy + vec2(i, j) * uTexel, q.z - b));
+  return s / 9.0;
+}
 void main(){
   if (dot(uPlano.xyz, vPos) > uPlano.w) discard;
   // poché no corte; peças importadas (faces às vezes invertidas no SketchUp) aparecem dos dois lados no 3D
@@ -21,6 +31,11 @@ void main(){
   vec3 n = normalize(gl_FrontFacing ? vNor : -vNor);
   vec3 l1 = normalize(vec3(-0.45, -0.6, 0.85)), l2 = normalize(vec3(0.6, 0.35, 0.45));
   float d = 0.58 + 0.34 * max(dot(n, l1), 0.0) + 0.16 * max(dot(n, l2), 0.0) + 0.06 * n.z;
+  if (uSol > 0.5) {
+    float lam = max(dot(n, uSolDir), 0.0);
+    float s = lam > 0.0 ? sombra(n) : 0.0;
+    d = 0.6 + 0.06 * n.z + 0.55 * pow(lam, 0.7) * s;
+  }
   vec3 c = uCor.rgb * d;
   c = mix(c, uSelCor, uSel * 0.35);
   cor = vec4(c, uCor.a);
@@ -76,6 +91,11 @@ export class Renderer {
     this.prog = compilar(gl, VS, FS);
     this.progL = compilar(gl, VSL, FSL);
     this.progP = compilar(gl, VS, FSPICK);
+    this.progS = compilar(gl, VS, `#version 300 es
+precision highp float;
+void main(){}`);
+    // estudo de sol: { ativo, dir: [x, y, z] (para o sol), caixa: [[min], [max]] }
+    this.sol = { ativo: false, dir: [0.3, -0.5, 0.8], caixa: null };
     this.itens = new Map(); // id → { solid, frame, glass, leaf, cor, sel, hover, pickCor }
     this.linhasFixas = null; // planta: símbolos 2D
     this.temp = { linhas: [], pontos: [] }; // prévia da ferramenta
@@ -265,6 +285,62 @@ export class Renderer {
     this.precisa = true;
   }
 
+  // ---------- sombras: mapa de profundidade visto do sol ----------
+  _mapaSombra() {
+    const gl = this.gl, N = 2048;
+    if (!this.sombraFbo) {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, N, N);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+      const fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0);
+      gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+      this.sombraFbo = { fb, tex, N };
+    }
+    const [mn, mx] = this.sol.caixa;
+    const c = [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2];
+    const r = Math.max(4, Math.hypot(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) / 2) * 1.6;
+    const d = this.sol.dir, up = Math.abs(d[2]) > 0.98 ? [0, 1, 0] : [0, 0, 1];
+    const V = lookAt([c[0] + d[0] * r * 2, c[1] + d[1] * r * 2, c[2] + d[2] * r * 2], c, up);
+    const P = ortho(-r, r, -r, r, 0.1, r * 4);
+    this.luzVP = mul4(P, V);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.sombraFbo.fb);
+    gl.viewport(0, 0, N, N);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    const S = this.progS;
+    gl.useProgram(S.p);
+    gl.uniformMatrix4fv(S.u.uVP, false, this.luzVP);
+    gl.uniform1f(S.u.uOffset, 0);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4);
+    for (const it of this.itens.values()) {
+      if (it.oculto || it.semSombra) continue;
+      for (const k of ['solid', 'frame', 'leaf']) { const m = it[k]; if (m && m.tri) { gl.bindVertexArray(m.tri.vao); gl.drawArrays(gl.TRIANGLES, 0, m.tri.n); } }
+    }
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  // chão para receber as sombras (só no estudo de sol)
+  _chao() {
+    const [mn, mx] = this.sol.caixa, f = Math.max(mx[0] - mn[0], mx[1] - mn[1], 8) * 1.2, z = this.sol.zChao ?? 0;
+    const k = `${mn}|${mx}|${z}`;
+    if (this.chao && this.chao.k === k) return this.chao.m;
+    if (this.chao) this._soltar(this.chao.m);
+    const x0 = mn[0] - f, x1 = mx[0] + f, y0 = mn[1] - f, y1 = mx[1] + f, zz = z - 0.004;
+    const pos = new Float32Array([x0, y0, zz, x1, y0, zz, x1, y1, zz, x0, y0, zz, x1, y1, zz, x0, y1, zz]);
+    const nor = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]);
+    const m = this._malha({ pos, nor, edges: new Float32Array(0) });
+    this.chao = { k, m };
+    return m;
+  }
+
   // plano de corte: descarta o que fica do lado de fora (dot(n, p) > d)
   plano() {
     if (this.modo === 'planta') return { v: [0, 0, 1, this.clip], cortando: 1 };
@@ -290,6 +366,8 @@ export class Renderer {
   // ---------- desenho ----------
   desenhar() {
     const gl = this.gl;
+    const usarSol = this.sol.ativo && this.modo === '3d' && this.sol.caixa && this.sol.dir[2] > 0.01;
+    if (usarSol) this._mapaSombra();
     const { VP, olho } = this.matrizes();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -300,7 +378,7 @@ export class Renderer {
     const selCor = [0.62, 0.86, 0.0];
 
     // grade
-    if (this.mostrarGrade && this.modo !== 'corte') this._grade(VP, planta);
+    if (this.mostrarGrade && this.modo !== 'corte' && !usarSol) this._grade(VP, planta);
 
     const P = this.prog;
     gl.useProgram(P.p);
@@ -310,10 +388,25 @@ export class Renderer {
     gl.uniform3fv(P.u.uPoche, this.poche);
     gl.uniform3fv(P.u.uSelCor, selCor);
     gl.uniform3fv(P.u.uOlho, olho);
+    gl.uniform1f(P.u.uSol, usarSol ? 1 : 0);
+    // a sombra fica sempre na unidade 1 (nada ligado quando o sol está desligado)
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, usarSol ? this.sombraFbo.tex : null); gl.activeTexture(gl.TEXTURE0);
+    if (P.u.uSombra) gl.uniform1i(P.u.uSombra, 1);
+    if (usarSol) {
+      gl.uniform3fv(P.u.uSolDir, this.sol.dir);
+      gl.uniformMatrix4fv(P.u.uLuzVP, false, this.luzVP);
+      gl.uniform1f(P.u.uTexel, 1 / this.sombraFbo.N);
+    }
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1, 1);
     gl.disable(gl.CULL_FACE);
     gl.uniform1f(P.u.uOffset, 0);
+    if (usarSol) { // chão claro que recebe as sombras
+      const ch = this._chao();
+      gl.uniform1f(P.u.uSel, 0); if (P.u.uDupla) gl.uniform1f(P.u.uDupla, 1);
+      gl.uniform4f(P.u.uCor, 0.97, 0.965, 0.945, 1);
+      gl.bindVertexArray(ch.tri.vao); gl.drawArrays(gl.TRIANGLES, 0, ch.tri.n);
+    }
     for (const it of this.itens.values()) {
       if (it.oculto) continue;
       const tint = it.sel ? 1 : it.hover ? 0.45 : 0;
